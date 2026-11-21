@@ -1,0 +1,243 @@
+// MediAgent AI — database schema.
+// See context/architecture-context.md → Data Model.
+// Constraints Prisma can't express (check constraints, exclusion constraints) live in raw SQL inside migrations.
+// Every tenant-owned table carries `hospitalId`; repositories always filter by it (Invariant 4).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum StaffRole {
+  HOSPITAL_ADMIN
+  RECEPTIONIST
+  DOCTOR
+}
+
+enum Locale {
+  en
+  rw
+  fr
+}
+
+enum ContactChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum SessionSubject {
+  STAFF
+  PATIENT
+}
+
+enum OtpPurpose {
+  PATIENT_LOGIN
+}
+
+enum UserTokenType {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+enum ActorType {
+  USER
+  PATIENT
+  SYSTEM
+  AGENT
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy
+// ---------------------------------------------------------------------------
+
+/// A hospital, clinic, or independent practice — the tenant.
+model Hospital {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  slug          String   @unique
+  name          String
+  address       String?
+  phone         String?
+  email         String?
+  timezone      String   @default("Africa/Kigali")
+  defaultLocale Locale   @default(en) @map("default_locale")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  patients    Patient[]
+  otpCodes    OtpCode[]
+  auditLogs   AuditLog[]
+
+  @@map("hospitals")
+}
+
+// ---------------------------------------------------------------------------
+// Staff identity
+// ---------------------------------------------------------------------------
+
+/// A staff account (admin, receptionist, doctor) or the platform super admin.
+/// Email is stored lowercase (normalised by the API).
+model User {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String    @unique
+  phone           String?
+  fullName        String    @map("full_name")
+  passwordHash    String?   @map("password_hash")
+  locale          Locale    @default(en)
+  isSuperAdmin    Boolean   @default(false) @map("is_super_admin")
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  tokens        UserToken[]
+
+  @@map("users")
+}
+
+/// A user's role inside one hospital. One role per user per hospital.
+model Membership {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  hospitalId String    @map("hospital_id") @db.Uuid
+  role       StaffRole
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, hospitalId])
+  @@index([hospitalId])
+  @@map("memberships")
+}
+
+/// Single-use tokens for password reset and email verification. Only the SHA-256 hash is stored.
+model UserToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      UserTokenType
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?     @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("user_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Patients (tenant-owned)
+// ---------------------------------------------------------------------------
+
+/// A patient of one hospital. Identified by phone (E.164) within that hospital.
+/// No medical records (Invariant 9). `fullName` is collected before the first booking.
+model Patient {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  hospitalId        String         @map("hospital_id") @db.Uuid
+  phoneE164         String         @map("phone_e164")
+  fullName          String?        @map("full_name")
+  email             String?
+  dateOfBirth       DateTime?      @map("date_of_birth") @db.Date
+  preferredChannel  ContactChannel @default(SMS) @map("preferred_channel")
+  locale            Locale         @default(en)
+  hospitalPatientId String?        @map("hospital_patient_id")
+  phoneVerifiedAt   DateTime?      @map("phone_verified_at") @db.Timestamptz(3)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital      Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@unique([hospitalId, phoneE164])
+  @@unique([hospitalId, hospitalPatientId])
+  @@map("patients")
+}
+
+/// One-time codes sent by SMS for patient login. Only the hash is stored.
+model OtpCode {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  hospitalId String     @map("hospital_id") @db.Uuid
+  phoneE164  String     @map("phone_e164")
+  purpose    OtpPurpose @default(PATIENT_LOGIN)
+  codeHash   String     @map("code_hash")
+  attempts   Int        @default(0)
+  expiresAt  DateTime   @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, phoneE164, createdAt])
+  @@map("otp_codes")
+}
+
+// ---------------------------------------------------------------------------
+// Sessions
+// ---------------------------------------------------------------------------
+
+/// Rotating refresh tokens. Each login starts a family; reusing a revoked token revokes the whole family.
+/// Exactly one of userId / patientId is set (CHECK constraint in the migration).
+model RefreshToken {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  tokenHash    String         @unique @map("token_hash")
+  familyId     String         @map("family_id") @db.Uuid
+  subject      SessionSubject
+  userId       String?        @map("user_id") @db.Uuid
+  patientId    String?        @map("patient_id") @db.Uuid
+  expiresAt    DateTime       @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?        @map("replaced_by_id") @db.Uuid
+  userAgent    String?        @map("user_agent")
+  ip           String?
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient Patient? @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([patientId])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Audit
+// ---------------------------------------------------------------------------
+
+/// Append-only record of security-relevant and booking-relevant actions.
+model AuditLog {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  hospitalId String?   @map("hospital_id") @db.Uuid
+  actorType  ActorType @map("actor_type")
+  actorId    String?   @map("actor_id") @db.Uuid
+  action     String
+  entityType String?   @map("entity_type")
+  entityId   String?   @map("entity_id")
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital? @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, createdAt])
+  @@index([actorType, actorId])
+  @@map("audit_logs")
+}

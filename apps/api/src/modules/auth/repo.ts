@@ -1,0 +1,151 @@
+import type {
+  Locale,
+  OtpPurpose,
+  Prisma,
+  PrismaClient,
+  StaffRole,
+  UserTokenType,
+} from '@mediagent/db';
+
+/** All Prisma access for authentication. Services never call Prisma directly. */
+export function createAuthRepo(prisma: PrismaClient) {
+  return {
+    // ---------- users ----------
+    findUserByEmail: (email: string) => prisma.user.findUnique({ where: { email } }),
+
+    findUserById: (id: string) => prisma.user.findUnique({ where: { id } }),
+
+    findUserProfile: (id: string) =>
+      prisma.user.findUnique({
+        where: { id },
+        include: {
+          memberships: {
+            where: { isActive: true, hospital: { isActive: true } },
+            include: { hospital: { select: { id: true, name: true, slug: true } } },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      }),
+
+    async findActiveMembershipRole(userId: string, hospitalId: string): Promise<StaffRole | null> {
+      const membership = await prisma.membership.findFirst({
+        where: {
+          userId,
+          hospitalId,
+          isActive: true,
+          user: { isActive: true },
+          hospital: { isActive: true },
+        },
+        select: { role: true },
+      });
+      return membership?.role ?? null;
+    },
+
+    touchLastLogin: (userId: string, at: Date) =>
+      prisma.user.update({ where: { id: userId }, data: { lastLoginAt: at } }),
+
+    updatePassword: (userId: string, passwordHash: string) =>
+      prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+
+    markEmailVerified: (userId: string, at: Date) =>
+      prisma.user.update({ where: { id: userId }, data: { emailVerifiedAt: at } }),
+
+    // ---------- refresh tokens ----------
+    createRefreshToken: (data: Prisma.RefreshTokenUncheckedCreateInput) =>
+      prisma.refreshToken.create({ data }),
+
+    findRefreshTokenByHash: (tokenHash: string) =>
+      prisma.refreshToken.findUnique({ where: { tokenHash } }),
+
+    /** Atomically revokes an active token. Returns false if another request revoked it first. */
+    async claimRefreshToken(id: string, at: Date): Promise<boolean> {
+      const { count } = await prisma.refreshToken.updateMany({
+        where: { id, revokedAt: null },
+        data: { revokedAt: at },
+      });
+      return count === 1;
+    },
+
+    setReplacedBy: (id: string, replacedById: string) =>
+      prisma.refreshToken.update({ where: { id }, data: { replacedById } }),
+
+    revokeFamily: (familyId: string, at: Date) =>
+      prisma.refreshToken.updateMany({
+        where: { familyId, revokedAt: null },
+        data: { revokedAt: at },
+      }),
+
+    revokeAllForUser: (userId: string, at: Date) =>
+      prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: at },
+      }),
+
+    // ---------- single-use user tokens ----------
+    createUserToken: (data: Prisma.UserTokenUncheckedCreateInput) =>
+      prisma.userToken.create({ data }),
+
+    invalidateUserTokens: (userId: string, type: UserTokenType, at: Date) =>
+      prisma.userToken.updateMany({ where: { userId, type, usedAt: null }, data: { usedAt: at } }),
+
+    /** Marks a valid token used and returns its user id; null if unknown, expired, used, or wrong type. */
+    async consumeUserToken(
+      tokenHash: string,
+      type: UserTokenType,
+      at: Date,
+    ): Promise<string | null> {
+      const token = await prisma.userToken.findUnique({ where: { tokenHash } });
+      if (!token || token.type !== type || token.usedAt || token.expiresAt <= at) return null;
+      const { count } = await prisma.userToken.updateMany({
+        where: { id: token.id, usedAt: null },
+        data: { usedAt: at },
+      });
+      return count === 1 ? token.userId : null;
+    },
+
+    // ---------- hospitals & patients ----------
+    findActiveHospitalBySlug: (slug: string) =>
+      prisma.hospital.findFirst({ where: { slug, isActive: true } }),
+
+    findPatientWithHospital: (patientId: string) =>
+      prisma.patient.findUnique({
+        where: { id: patientId },
+        include: { hospital: { select: { isActive: true } } },
+      }),
+
+    upsertVerifiedPatient: (hospitalId: string, phoneE164: string, locale: Locale, at: Date) =>
+      prisma.patient.upsert({
+        where: { hospitalId_phoneE164: { hospitalId, phoneE164 } },
+        update: { phoneVerifiedAt: at },
+        create: { hospitalId, phoneE164, locale, phoneVerifiedAt: at },
+      }),
+
+    // ---------- one-time codes ----------
+    createOtp: (data: Prisma.OtpCodeUncheckedCreateInput) => prisma.otpCode.create({ data }),
+
+    invalidateOtps: (hospitalId: string, phoneE164: string, purpose: OtpPurpose, at: Date) =>
+      prisma.otpCode.updateMany({
+        where: { hospitalId, phoneE164, purpose, consumedAt: null },
+        data: { consumedAt: at },
+      }),
+
+    findLatestActiveOtp: (hospitalId: string, phoneE164: string, purpose: OtpPurpose, at: Date) =>
+      prisma.otpCode.findFirst({
+        where: { hospitalId, phoneE164, purpose, consumedAt: null, expiresAt: { gt: at } },
+        orderBy: { createdAt: 'desc' },
+      }),
+
+    incrementOtpAttempts: (id: string) =>
+      prisma.otpCode.update({ where: { id }, data: { attempts: { increment: 1 } } }),
+
+    async consumeOtp(id: string, at: Date): Promise<boolean> {
+      const { count } = await prisma.otpCode.updateMany({
+        where: { id, consumedAt: null },
+        data: { consumedAt: at },
+      });
+      return count === 1;
+    },
+  };
+}
+
+export type AuthRepo = ReturnType<typeof createAuthRepo>;

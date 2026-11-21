@@ -1,0 +1,120 @@
+import type { Locale, PatientProfile } from '@mediagent/shared';
+
+import type { SmsSender } from '@/infra/messaging';
+import { addSeconds, type Clock } from '@/lib/clock';
+import { generateOtp, sha256 } from '@/lib/crypto';
+import { AppError } from '@/lib/errors';
+import type { AuditLogger } from '@/modules/audit/service';
+import type { RequestMeta } from '@/types/auth';
+
+import type { AuthRepo } from './repo';
+import type { SessionService } from './session.service';
+import { authTemplates } from './templates';
+
+export const OTP_TTL_SECONDS = 5 * 60;
+export const OTP_MAX_ATTEMPTS = 5;
+
+const invalidCode = () =>
+  new AppError('OTP_INVALID', 400, 'The code is incorrect or has expired. Request a new one.');
+
+/** Codes are bound to hospital + phone, so a code can't be replayed against another hospital. */
+function hashOtp(hospitalId: string, phone: string, code: string): string {
+  return sha256(`${hospitalId}:${phone}:${code}`);
+}
+
+export function createPatientAuthService(deps: {
+  repo: AuthRepo;
+  sessions: SessionService;
+  audit: AuditLogger;
+  sms: SmsSender;
+  clock: Clock;
+}) {
+  const { repo, sessions, audit, sms, clock } = deps;
+
+  async function getHospital(slug: string) {
+    const hospital = await repo.findActiveHospitalBySlug(slug);
+    if (!hospital) throw new AppError('HOSPITAL_NOT_FOUND', 404, 'Hospital not found');
+    return hospital;
+  }
+
+  return {
+    async requestOtp(input: { hospitalSlug: string; phone: string; locale?: Locale | undefined }) {
+      const hospital = await getHospital(input.hospitalSlug);
+      const now = clock();
+      const code = generateOtp();
+
+      await repo.invalidateOtps(hospital.id, input.phone, 'PATIENT_LOGIN', now);
+      await repo.createOtp({
+        hospitalId: hospital.id,
+        phoneE164: input.phone,
+        purpose: 'PATIENT_LOGIN',
+        codeHash: hashOtp(hospital.id, input.phone, code),
+        expiresAt: addSeconds(now, OTP_TTL_SECONDS),
+      });
+
+      const locale = input.locale ?? hospital.defaultLocale;
+      await sms.send(input.phone, authTemplates(locale).otpSms(code, hospital.name));
+      return { expiresIn: OTP_TTL_SECONDS };
+    },
+
+    async verifyOtp(
+      input: { hospitalSlug: string; phone: string; code: string },
+      meta: RequestMeta,
+    ) {
+      const hospital = await getHospital(input.hospitalSlug);
+      const now = clock();
+      const otp = await repo.findLatestActiveOtp(hospital.id, input.phone, 'PATIENT_LOGIN', now);
+      if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) throw invalidCode();
+
+      if (otp.codeHash !== hashOtp(hospital.id, input.phone, input.code)) {
+        await repo.incrementOtpAttempts(otp.id);
+        throw invalidCode();
+      }
+      if (!(await repo.consumeOtp(otp.id, now))) throw invalidCode();
+
+      const patient = await repo.upsertVerifiedPatient(
+        hospital.id,
+        input.phone,
+        hospital.defaultLocale,
+        now,
+      );
+      await audit.record({
+        action: 'auth.patient_login',
+        actorType: 'PATIENT',
+        actorId: patient.id,
+        hospitalId: hospital.id,
+        ip: meta.ip,
+      });
+
+      const session = await sessions.issueForPatient(patient, meta);
+      return { session, patient: toProfile(patient) };
+    },
+
+    async profile(patientId: string): Promise<PatientProfile> {
+      const patient = await repo.findPatientWithHospital(patientId);
+      if (!patient || !patient.hospital.isActive) {
+        throw new AppError('UNAUTHORIZED', 401, 'Account unavailable');
+      }
+      return toProfile(patient);
+    },
+  };
+}
+
+function toProfile(patient: {
+  id: string;
+  hospitalId: string;
+  phoneE164: string;
+  fullName: string | null;
+  locale: Locale;
+}): PatientProfile {
+  return {
+    id: patient.id,
+    hospitalId: patient.hospitalId,
+    phone: patient.phoneE164,
+    fullName: patient.fullName,
+    locale: patient.locale,
+    hasCompletedProfile: patient.fullName !== null,
+  };
+}
+
+export type PatientAuthService = ReturnType<typeof createPatientAuthService>;

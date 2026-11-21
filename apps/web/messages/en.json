@@ -1,0 +1,27 @@
+{
+  "common": {
+    "appName": "MediAgent AI",
+    "skipToContent": "Skip to content",
+    "myAppointments": "My appointments",
+    "localeSwitcher": {
+      "label": "Language",
+      "en": "English",
+      "rw": "Kinyarwanda",
+      "fr": "Français"
+    }
+  },
+  "metadata": {
+    "title": "MediAgent AI",
+    "description": "Book, reschedule, and manage hospital appointments with an AI assistant — on the web, WhatsApp, or by phone."
+  },
+  "home": {
+    "status": "In development",
+    "title": "Hospital appointments, without the phone queue",
+    "description": "MediAgent AI helps patients book, reschedule, and cancel appointments at any time — on the web, WhatsApp, or by phone."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist.",
+    "backHome": "Back to home"
+  }
+}

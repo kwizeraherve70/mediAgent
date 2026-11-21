@@ -1,0 +1,28 @@
+import type { ErrorRequestHandler } from 'express';
+import { ZodError } from 'zod';
+
+import type { ApiError } from '@mediagent/shared';
+
+import { AppError } from '@/lib/errors';
+
+/** Formats every error into the shared `ApiError` shape. Registered last. */
+export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
+  let status = 500;
+  let body: ApiError = { error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } };
+
+  if (err instanceof AppError) {
+    status = err.status;
+    body = { error: { code: err.code, message: err.message, details: err.details } };
+  } else if (err instanceof ZodError) {
+    status = 400;
+    body = {
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: err.issues },
+    };
+  }
+
+  if (status >= 500) {
+    req.log.error({ err }, 'unhandled error');
+  }
+
+  res.status(status).json(body);
+};

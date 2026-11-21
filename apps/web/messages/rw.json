@@ -1,0 +1,27 @@
+{
+  "common": {
+    "appName": "MediAgent AI",
+    "skipToContent": "Jya ku bikubiyemo",
+    "myAppointments": "Gahunda zanjye",
+    "localeSwitcher": {
+      "label": "Ururimi",
+      "en": "English",
+      "rw": "Kinyarwanda",
+      "fr": "Français"
+    }
+  },
+  "metadata": {
+    "title": "MediAgent AI",
+    "description": "Fata, uhindure kandi ucunge gahunda zo kwa muganga ukoresheje umufasha wa AI — kuri murandasi, WhatsApp, cyangwa kuri telefoni."
+  },
+  "home": {
+    "status": "Iri gutegurwa",
+    "title": "Gahunda zo kwa muganga, nta gutegereza kuri telefoni",
+    "description": "MediAgent AI ifasha abarwayi gufata, guhindura no guhagarika gahunda igihe icyo ari cyo cyose — kuri murandasi, WhatsApp, cyangwa kuri telefoni."
+  },
+  "notFound": {
+    "title": "Paji ntiyabonetse",
+    "description": "Paji ushaka ntibaho.",
+    "backHome": "Subira ahabanza"
+  }
+}

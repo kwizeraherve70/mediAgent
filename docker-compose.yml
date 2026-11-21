@@ -1,0 +1,35 @@
+# Local infrastructure only — the apps run on the host with `pnpm dev`.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: mediagent-postgres
+    environment:
+      POSTGRES_USER: mediagent
+      POSTGRES_PASSWORD: mediagent
+      POSTGRES_DB: mediagent
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mediagent -d mediagent']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: mediagent-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:

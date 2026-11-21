@@ -1,0 +1,104 @@
+# Code Standards
+
+## General
+
+- Keep modules small and single-purpose. Fix root causes rather than layering workarounds.
+- Respect the system boundaries and invariants in `architecture-context.md`.
+- `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` must pass with zero errors and zero warnings.
+- Secrets come from env only, validated in `apps/api/src/config/env.ts`. Never commit `.env*`.
+
+## TypeScript
+
+- `strict: true` everywhere, extending `packages/config/tsconfig.base.json`.
+- No `any`. Use `unknown` and narrow it. No non-null `!` except in tests.
+- `interface` for object contracts and props. `type` for unions.
+- Shared contracts (request/response bodies, statuses, roles) live in `packages/shared`. Infer types from Zod with `z.infer`.
+- Use `import type` for type-only imports.
+
+## Backend (Express)
+
+- Each module has `routes.ts → controller.ts → service.ts → repo.ts`. Controllers never import Prisma.
+- Every request body, query, and params object is parsed with a Zod schema from `@mediagent/shared`.
+- The error shape is `{ error: { code: string, message: string, details?: unknown } }`. Throw `AppError(code, status)` and let one error middleware format it.
+- Error codes are `SCREAMING_SNAKE` (`SLOT_UNAVAILABLE`, `HOLD_EXPIRED`, `FORBIDDEN_TENANT`).
+- Booking-related writes run in `prisma.$transaction`. A Postgres exclusion violation (`23P01`) maps to `SLOT_UNAVAILABLE` (409).
+- Mutating booking endpoints accept an `Idempotency-Key` header.
+- Every tenant-scoped service function takes `ctx: TenantContext` (from `getTenant(req)`), and repositories take `hospitalId` as an explicit argument. A `hospitalId` from the request body or query is never trusted.
+- Large modules split the service by concern: `<concern>.service.ts` (e.g. `auth/staff.service.ts`, `auth/patient.service.ts`, `auth/session.service.ts`).
+- Time comes from the injected `Clock` (`deps.clock()`), never `new Date()` in services, so expiry is testable.
+- Secrets and one-time values (refresh tokens, OTPs, reset tokens) are stored only as hashes (`lib/crypto.ts`).
+- Log with the structured logger (pino). Never log OTP codes, tokens, or full phone numbers (mask them as `+2507****123`).
+
+## Database (Prisma)
+
+- Models use PascalCase and columns use camelCase in Prisma, mapped to snake_case with `@@map` and `@map`.
+- Constraints Prisma can't express (exclusion, partial indexes, `btree_gist`) go in hand-written SQL inside a migration.
+- Use `pnpm db:migrate` for development migrations. Never edit an applied migration.
+- Seed data (`pnpm db:seed`) uses obviously fake data. The brief's examples (CityCare, Dr. John Doe) are fine here.
+
+## AI agent
+
+- One tool per file in `agent/tools/`, each with a Zod input schema and a short, specific description.
+- Tools return structured data (`{ ok: true, data } | { ok: false, code }`). They never return prose and never throw raw errors to the LLM.
+- Tools receive `ctx` (hospitalId, patientId, conversationId) from the graph state, never from model arguments.
+- System prompts live in `agent/prompts/<locale>.ts`. Guardrails (emergency detection, scope check) live in `agent/guardrails/` and run before the model call.
+- Every change to a prompt or tool requires `pnpm eval` to pass. Add an eval case for every bug found.
+
+## Frontend (Next.js)
+
+- Server Components by default. Add `"use client"` only for interactivity (chat, forms, editors).
+- Data fetching goes through `lib/api.ts` (a typed client). Use TanStack Query in client components.
+- Function components with named exports. `page.tsx` and `layout.tsx` use default exports as Next requires.
+- One component per file, and the file name matches the component. The props interface is `<Component>Props`.
+- Feature code lives in `features/<feature>/`. Only reusable pieces go in `components/`.
+
+## Internationalization
+
+- Never hardcode visible text. Use `t('area.key')`, including `alt`, `aria-label`, and placeholder text.
+- Namespaces: `common`, then one per feature (`booking`, `chat`, `schedule`, `inbox`, `admin`).
+- Keys are camelCase. A new key goes into `en.json`, `rw.json`, and `fr.json` in the same change. `src/i18n/messages.test.ts` fails if the key sets differ.
+- Use `Link`, `redirect`, `useRouter`, `usePathname` from `@/i18n/navigation`, never from `next/link` or `next/navigation`.
+- Statuses and roles are translated through keys (`status.CONFIRMED`) and never displayed as raw enum values.
+
+## Styling
+
+- Tailwind utilities only. No per-component CSS files.
+- Use theme tokens only (`bg-brand-700`, `text-ink-muted`, `border-line`). No hex values and no default palette colours.
+- New colours go into `globals.css` `@theme` and `ui-context.md` in the same change.
+- Mobile first. Write class names in full and use `cn()` for conditional classes.
+
+## Dates and time
+
+- Store times as `timestamptz` UTC. Transport them as ISO 8601 strings.
+- Display them through `formatDate()` / `formatTime()` in `lib/`, using the hospital timezone (`Africa/Kigali`) and the current locale.
+- Slot math uses date-fns + `@date-fns/tz` in the API. Never use `new Date()` arithmetic on local strings.
+
+## Imports
+
+- Use `@/` for anything outside the current folder. Packages are `@mediagent/*`.
+- Order: external packages, blank line, `@mediagent/*`, blank line, `@/`, blank line, relative imports.
+
+## Accessibility
+
+- Use semantic elements. Use `button` for actions and links for navigation.
+- One h1 per page. Every control is keyboard reachable with a visible focus style.
+- Status is never conveyed by colour alone.
+
+## Testing
+
+- **Unit (Vitest):** availability calculation, the status state machine, guardrails. These sit next to the code as `*.test.ts`.
+- **Integration (Vitest + Supertest):** in `apps/api/test/`, against the real `mediagent_test` database. `test/setup/global-setup.ts` creates it and runs `prisma migrate deploy`. Each test calls `resetDatabase()`. Files run serially. Build the app with `createTestApp()`, which uses fakes for SMS, email, time (`clock.advanceSeconds`), and rate limiting.
+- **Required tests:** a concurrency test (50 parallel bookings, exactly 1 success), and every tenant-scoped route added to the matrix in `test/tenancy.test.ts`.
+- **Agent evals:** `apps/api/evals/*.eval.ts`, run with `pnpm eval`.
+- **E2E (Playwright):** `apps/web/e2e/` covers manual booking, chat booking, reschedule/cancel, and receptionist takeover.
+
+## File Organization
+
+- `apps/web/src/app/[locale]/(public|patient|dashboard)/`: routes only, composing features.
+- `apps/web/src/features/<feature>/`: feature components and hooks (`useSlots.ts`).
+- `apps/web/src/components/{ui,layout,common}/`: shared UI.
+- `apps/api/src/modules/<module>/`: `routes.ts`, `controller.ts`, `service.ts`, `repo.ts`.
+- `apps/api/src/{agent,channels,jobs,middleware,config,infra,lib}/`: as described in `architecture-context.md`.
+- Inside a module, files are factories: `create<Module>Router(deps)`, `create<Module>Controller(service)`, `create<Module>Service(deps)`. Dependencies are injected, never imported from `infra/`.
+- `packages/{db,shared,config}/`: shared packages.
+- Name files after the responsibility they contain, not the technology.

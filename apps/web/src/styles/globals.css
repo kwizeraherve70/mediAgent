@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+/*
+ * MediAgent AI theme tokens — the ONLY place colours and fonts are defined.
+ * Keep in sync with context/ui-context.md. The default Tailwind palette is
+ * disabled on purpose: components may use these tokens only.
+ */
+@theme {
+  --color-*: initial;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-brand-50: #f0fdfa;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-line: #e2e8f0;
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+  --color-info: #1d4ed8;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-plus-jakarta), var(--font-inter), ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply ring-2 ring-brand-700 ring-offset-2 outline-none;
+  }
+}

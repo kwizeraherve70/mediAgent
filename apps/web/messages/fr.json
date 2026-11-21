@@ -1,0 +1,27 @@
+{
+  "common": {
+    "appName": "MediAgent AI",
+    "skipToContent": "Aller au contenu",
+    "myAppointments": "Mes rendez-vous",
+    "localeSwitcher": {
+      "label": "Langue",
+      "en": "English",
+      "rw": "Kinyarwanda",
+      "fr": "Français"
+    }
+  },
+  "metadata": {
+    "title": "MediAgent AI",
+    "description": "Prenez, déplacez et gérez vos rendez-vous à l'hôpital avec un assistant IA — sur le web, WhatsApp ou par téléphone."
+  },
+  "home": {
+    "status": "En développement",
+    "title": "Vos rendez-vous à l'hôpital, sans attente au téléphone",
+    "description": "MediAgent AI aide les patients à prendre, déplacer et annuler leurs rendez-vous à tout moment — sur le web, WhatsApp ou par téléphone."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "description": "La page que vous cherchez n'existe pas.",
+    "backHome": "Retour à l'accueil"
+  }
+}

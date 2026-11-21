@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # Integration tests run against a real Postgres (no database mocks).
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mediagent
+          POSTGRES_PASSWORD: mediagent
+          POSTGRES_DB: mediagent
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mediagent -d mediagent"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://mediagent:mediagent@localhost:5432/mediagent
+      TEST_DATABASE_URL: postgresql://mediagent:mediagent@localhost:5432/mediagent_test
+      REDIS_URL: redis://localhost:6379
+      # CI-only value; tests sign tokens with their own secret.
+      JWT_ACCESS_SECRET: ci-only-secret-not-used-anywhere-else-000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build

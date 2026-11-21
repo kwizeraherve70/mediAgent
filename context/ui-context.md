@@ -1,0 +1,95 @@
+# UI Context
+
+## Design source
+
+**No design file yet.** The theme below is proposed and awaits the developer's approval. Every screen is built mobile-first from this spec. Patient screens are optimised for phones, and dashboards for desktop (with a usable mobile fallback).
+
+**Content rule:** every visible string comes from next-intl keys. Facts not yet confirmed (hospital names, contacts, emergency number) are shown as bracketed placeholders. The brief's sample names ("CityCare Hospital", "Dr. John Doe") are allowed only in seed and dev data, never in production copy.
+
+## Theme
+
+Calm, clinical, trustworthy: white surfaces on a cool-grey canvas, deep teal for primary actions and the brand, and semantic colours used only for status. There are no decorative gradients.
+
+Tokens are defined once in `apps/web/src/styles/globals.css` (`@theme`). The default Tailwind palette is **disabled** there (`--color-*: initial`), so `bg-blue-500` and similar classes don't exist. Components use these tokens only, plus `white` and `black`.
+
+| Role                                    | Token       | Hex       |
+| --------------------------------------- | ----------- | --------- |
+| **Primary**: buttons, links, active nav | `brand-700` | `#0F766E` |
+| Primary hover / pressed                 | `brand-800` | `#115E59` |
+| Primary subtle (selected rows, chips)   | `brand-50`  | `#F0FDFA` |
+| Page background                         | `canvas`    | `#F8FAFC` |
+| Cards, panels, inputs                   | `surface`   | `#FFFFFF` |
+| Borders, dividers                       | `line`      | `#E2E8F0` |
+| Body text                               | `ink`       | `#0F172A` |
+| Muted text (7:1 on white)               | `ink-muted` | `#475569` |
+| Success / `CONFIRMED`, `COMPLETED`      | `success`   | `#15803D` |
+| Warning / `PENDING`, `HELD`             | `warning`   | `#B45309` |
+| Danger / `CANCELLED`, `NO_SHOW`, errors | `danger`    | `#B91C1C` |
+| Info / AI handoff                       | `info`      | `#1D4ED8` |
+
+## Typography
+
+| Role             | Font                        | Token          |
+| ---------------- | --------------------------- | -------------- |
+| Headings         | Plus Jakarta Sans (600/700) | `font-display` |
+| Body, UI, tables | Inter (400/500/600)         | `font-sans`    |
+
+- Load fonts with `next/font`, subset `latin` and `latin-ext`. Kinyarwanda and French need no extra glyph sets.
+- Page h1: `text-2xl sm:text-3xl font-display font-bold`.
+- Section h2: `text-lg sm:text-xl font-display font-semibold`.
+- Body: `text-sm` in dashboards, `text-base` on patient screens. Times and numbers use `tabular-nums`.
+
+## Radius, borders, shadow
+
+- Buttons and inputs: `rounded-lg`. Badges: `rounded-full`.
+- Cards: `rounded-xl border border-line bg-surface`, with no shadow by default. Use `shadow-sm` only for floating elements (popover, chat composer).
+- Dialogs and sheets: `rounded-2xl`.
+
+## Layout
+
+- **Patient screens:** a single column `max-w-xl mx-auto px-4`, with a sticky bottom action bar on mobile.
+- **Dashboards:** `AppShell` with a left sidebar (collapses to a drawer below `lg`), a top bar with the hospital name, locale switcher, and user menu, and content at `max-w-7xl px-4 lg:px-8`.
+- Spacing scale: `gap-4` inside cards, `gap-6` between cards, `py-6` per page section.
+- Tap targets are at least 44 px on patient screens.
+
+## Components
+
+Primitives (`components/ui/`, from shadcn): **Button** (variants `primary`/`secondary`/`ghost`/`danger`; sizes `sm`/`md`/`lg`), **Input**, **Select**, **Textarea**, **Checkbox**, **Dialog**, **Sheet**, **Tabs**, **Toast**, **Skeleton**, **Badge**.
+
+Composites (`components/common/`):
+
+- **StatusBadge**: maps each appointment status to a semantic token. It always shows text, never colour alone.
+- **SlotCard**: time, doctor, and department, selectable. Used in chat, manual booking, and reception.
+- **AppointmentCard**: summary with actions (reschedule, cancel).
+- **ConfirmBookingCard**: the summary shown before the final "Confirm" press (web chat and manual booking).
+- **ChatThread / ChatComposer / HandoffBanner**: chat UI. The banner says when a human has taken over.
+- **DataTable**: sortable and paginated, for reception and admin lists.
+- **WeekScheduleEditor**: working hours, breaks, and blocks for doctors.
+- **EmptyState**, **ErrorState**, **LocaleSwitcher**.
+
+## Navigation
+
+- **Public header:** hospital name or logo, locale switcher, "My appointments".
+- **Dashboard sidebar:** items depend on role (see the routes in `architecture-context.md`). The active item uses `bg-brand-50 text-brand-700`.
+
+## Chat UI
+
+- Assistant messages sit on the left on `surface`, patient messages on the right on `brand-700` with white text.
+- Slots render as tappable `SlotCard`s, not plain text lists.
+- Booking always ends with `ConfirmBookingCard`, then a success state that shows a `StatusBadge`.
+- A persistent "Talk to a person" action is always visible.
+- Assistant replies stream in. A typing indicator respects `prefers-reduced-motion`.
+
+## Forms
+
+- Labels sit above inputs. Required fields are marked with `*` and an i18n "required" hint.
+- Errors appear below the field in `text-danger`. On submit, focus moves to the first invalid field.
+- Phone inputs default to `+250` and are validated to E.164.
+- Submit buttons show a pending state and prevent double submission.
+
+## Accessibility
+
+- Focus ring: `ring-2 ring-brand-700 ring-offset-2` on every interactive element.
+- One h1 per page. Headings are in order.
+- New chat messages and booking results are announced with `aria-live="polite"`.
+- Text contrast is at least 4.5:1. `ink-muted` is not used on `canvas` for small text below 12 px.
