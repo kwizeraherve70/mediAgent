@@ -9,10 +9,14 @@ import type { Logger } from '@/lib/logger';
 import type { RateLimiter } from '@/lib/rate-limiter';
 import { createAuthenticate } from '@/middleware/authenticate';
 import { createTenantMiddleware } from '@/middleware/tenant';
+import { createAppointmentsRouter } from '@/modules/appointments/routes';
+import { createAppointmentsService } from '@/modules/appointments/service';
 import { createAuditRepo } from '@/modules/audit/repo';
 import { createAuditLogger } from '@/modules/audit/service';
 import { createAuthRepo } from '@/modules/auth/repo';
 import { createAuthRouter } from '@/modules/auth/routes';
+import { createAvailabilityRouter } from '@/modules/availability/routes';
+import { createAvailabilityService } from '@/modules/availability/service';
 import { createDepartmentsRepo } from '@/modules/departments/repo';
 import { createDepartmentsRouter } from '@/modules/departments/routes';
 import { createDepartmentsService } from '@/modules/departments/service';
@@ -65,6 +69,8 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   });
   const doctors = createDoctorsService({ prisma: deps.prisma, staff, audit, clock: deps.clock });
   const hospitalsDeps = { repo: hospitalsRepo, audit, clock: deps.clock };
+  const availability = createAvailabilityService({ prisma: deps.prisma, clock: deps.clock });
+  const appointments = createAppointmentsService({ prisma: deps.prisma, audit, clock: deps.clock });
 
   // Every tenant-scoped router sits behind authenticate + tenant.
   const tenantRouter = Router({ mergeParams: true });
@@ -72,6 +78,8 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   tenantRouter.use('/staff', createStaffRouter(staff));
   tenantRouter.use('/departments', createDepartmentsRouter(departments));
   tenantRouter.use('/doctors', createDoctorsRouter(doctors));
+  tenantRouter.use('/availability', createAvailabilityRouter(availability));
+  tenantRouter.use('/appointments', createAppointmentsRouter(appointments));
   tenantRouter.use('/', createHospitalsRouter(hospitalsDeps));
 
   const router = Router();

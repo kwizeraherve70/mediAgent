@@ -32,6 +32,18 @@ export function createHospitalsRepo(prisma: PrismaClient) {
         orderBy: { date: 'asc' },
       }),
 
+    countActiveAppointmentsBetween: (hospitalId: string, start: Date, end: Date, now: Date) =>
+      prisma.appointment.count({
+        where: {
+          hospitalId,
+          startsAt: { gte: start, lt: end },
+          OR: [
+            { status: { in: ['PENDING', 'CONFIRMED'] } },
+            { status: 'HELD', holdExpiresAt: { gt: now } },
+          ],
+        },
+      }),
+
     createHoliday: (hospitalId: string, date: Date, name: string) =>
       prisma.holiday.create({ data: { hospitalId, date, name } }),
 

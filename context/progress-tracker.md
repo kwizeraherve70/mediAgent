@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 2 · Hospital & doctor configuration: done (2026-11-21).** API, admin dashboard, staff auth screens, and the doctor's own availability page are built and verified. Phase 0 open item: staging deploy (hosting not chosen).
+- **Phase 3 · Scheduling engine: done (2026-11-22).** The "done when" criterion is met: 50 concurrent bookings for one slot yield exactly 1 success (stable across repeated runs). Backend only; the booking UI is Phase 4.
 
 ## Current Goal
 
-- The developer reviews Phase 2 and commits (the CI install fix is still uncommitted). Then Phase 3 starts: the scheduling engine.
+- The developer reviews and commits Phase 3. Then Phase 4 starts: booking without AI (patient booking pages, my appointments, doctor dashboard, reception board), built on the Phase 3 API.
 
 ## Roadmap
 
@@ -19,7 +19,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 | 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider          |
 | 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)               |
 | 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors |
-| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | —                             | Booking policy defaults              |
+| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults              |
 | 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | —                             | —                                    |
 | 5 · Notifications            | Outbox, BullMQ workers, Resend, SMS, 24h/1h reminders, notification log                                                     | —                             | Provider accounts, sender ID         |
 | 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | —                             | Groq key, Kinyarwanda test result    |
@@ -102,6 +102,28 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
     - rw/fr wording (native review).
     - CI run of this phase (not pushed).
 
+- 2026-11-22: **CI fixed and pushed** (`200213d`): install scripts approved in `allowBuilds`, and env vars declared per task in `turbo.json` (Turbo strict env mode was hiding `DATABASE_URL` from tests in CI). Phase 2 pushed as `e3a0ae1`. CI green on both.
+- 2026-11-22: **Phase 3: scheduling engine.**
+  - Migration `appointments`: Appointment + AppointmentEvent, `btree_gist`, exclusion constraint `appointments_no_overlap`, range and hold-expiry CHECKs, composite tenant foreign keys, idempotency-key uniqueness.
+  - Shared: availability query, hold, reschedule, cancel, status, list, and patient-profile schemas, plus Slot/Availability/Appointment DTOs.
+  - API:
+    - Pure availability engine with 13 unit tests: the brief's example day, breaks, weekends, holidays, notice, horizon, blocks, bookings, daily cap by local day, split shifts, not bookable, DST day in New York.
+    - `availability` module (doctor and department).
+    - `appointments` module: hold with advisory lock + in-transaction slot check, confirm (CONFIRMED or PENDING), release, cancel with patient cutoff, atomic reschedule, staff status transitions, list/get with patient and doctor scoping.
+    - Pure state machine with 4 tests.
+    - Hold sweeper. Idempotency keys on hold and reschedule.
+    - `PATCH /auth/patient/me`.
+    - Time blocks and holidays are refused (409 with the affected bookings) when they overlap active bookings.
+    - Error mapping for exclusion violations (409) and transaction timeouts (503).
+  - **Verified:**
+    - 189 tests pass: API 176 (lifecycle 26, concurrency 7, tenancy matrix extended), shared 9, web 4.
+    - The concurrency file passed 5/5 repeated runs.
+    - `pnpm lint`, `typecheck`, `build`, and `format:check` pass.
+    - Live run against the dev API with seed data, replaying the brief's conversation: cardiologist tomorrow morning → 08:00–11:30 offered and lunch excluded → hold 10:30 → confirm refused until the name is given → CONFIRMED with Dr. John Doe · Cardiology → slot gone for others, a second hold gets 409 → cancelled for cleanup.
+  - **Not yet verified:**
+    - Notifications on confirm/cancel (outbox hook marked for Phase 5).
+    - Load beyond one API process (the sweeper runs per process; harmless, but it moves to BullMQ in Phase 5).
+
 ## In Progress
 
 - None.
@@ -109,8 +131,9 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 ## Next Up
 
 - Finish Phase 0: `git init` and push to GitHub so CI runs, and set up the staging deploy once hosting is chosen.
-- Phase 3, unit 1: the availability service. `getAvailableSlots(doctorId, range)` from working hours − breaks − time blocks − holidays − existing bookings, applying slot length, minimum notice, daily cap, and booking horizon, in the hospital timezone. Pure functions plus unit tests first.
-- Phase 3, unit 2: the Appointment migration with the `btree_gist` exclusion constraint, holds, and the 50-parallel-bookings concurrency test.
+- Phase 4, unit 1: public hospital booking page `/h/[slug]`. Public availability + departments/doctors endpoints (no auth), then the manual booking flow (department → doctor → slot → phone OTP → name → confirm).
+- Phase 4, unit 2: "My appointments" for patients (list, cancel, reschedule).
+- Phase 4, unit 3: reception board (day view, book on behalf, create patient) and doctor schedule view (approve/reject, attendance).
 
 ## Known Issues
 
@@ -140,8 +163,6 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 
 ### Decisions pending
 
-- **Time blocks over existing bookings:** when Phase 3 lands, should adding a block over booked appointments be refused, or trigger the bulk-reschedule flow?
-
 - **Production bootstrap:** how the first super admin and pilot hospital are created outside dev (a CLI script vs. the Phase 12 platform console). Needed before the pilot.
 
 - **Hosting:** where the web app, API, Redis, and workers run (e.g. Vercel + Railway, or a single VPS with Docker).
@@ -153,6 +174,12 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 - **Domain**, analytics tool, favicon.
 
 ## Architecture Decisions
+
+- 2026-11-22: **Double-booking protection is layered:** a per-doctor advisory lock (makes the daily-cap check atomic) plus the Postgres exclusion constraint (the final authority). A test inserts in parallel directly against the database, bypassing the lock, to prove the constraint alone is enough.
+- 2026-11-22: Holds require an identified patient (patient session, or staff with `patientId`). The patient flow is: identify by phone OTP → pick slot → hold → give name → confirm. One hold per patient; holds are deleted on release or expiry.
+- 2026-11-22: Time blocks and holidays over active bookings are **refused** (409 listing the bookings), not auto-rescheduled. The bulk-reschedule flow is deferred (see PLAN gaps).
+- 2026-11-22: Patients may cancel or reschedule only before the cutoff (`cancelCutoffMinutes`). Staff can always.
+- 2026-11-22: Slots are aligned to each working range's start. A requested `startsAt` must exactly match an offered slot.
 
 - 2026-11-21: Doctor profiles are independent of the membership role, so one person can be an admin and a doctor. Creating a doctor reuses an existing account (role unchanged) or invites a new one with the DOCTOR role.
 - 2026-11-21: Schedules are stored as local minutes-of-day + ISO weekday (not timestamps). Phase 3 converts them to UTC per date in the hospital timezone, which handles DST if a hospital outside Rwanda ever uses it.

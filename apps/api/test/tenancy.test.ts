@@ -283,3 +283,111 @@ describe('public hospital profile', () => {
     expect((await request(app).get('/api/v1/public/hospitals/unknown')).status).toBe(404);
   });
 });
+
+describe('Phase 3 routes: tenant isolation', () => {
+  it('blocks cross-hospital availability, appointments, and foreign ids', async () => {
+    const { bookingFixture, bookAs } = await import('./booking-helpers');
+    const f = await bookingFixture();
+    const b = `/api/v1/hospitals/${f.hospitalB.id}`;
+    const day = f.dayFromNow(1);
+
+    // A staff and A patients get 403 on Hospital B's booking routes.
+    const patientA = asUser(
+      f.ctx.app,
+      (await loginPatient(f.ctx, 'hospital-a', '+250788200001')).accessToken,
+    );
+    for (const client of [f.admin, f.reception, patientA]) {
+      expect((await client.get(`${b}/appointments`)).status).toBe(403);
+      expect(
+        (await client.get(`${b}/availability?doctorId=${f.doctor.id}&from=${day}&to=${day}`))
+          .status,
+      ).toBe(403);
+    }
+
+    // Hospital B's doctor, patient and appointment, reached through Hospital A's path.
+    const doctorB = await testPrisma.doctor.create({
+      data: {
+        hospitalId: f.hospitalB.id,
+        userId: f.users.adminB.id,
+        title: 'GP',
+        minNoticeMinutes: 0,
+      },
+    });
+    const patientB = await testPrisma.patient.create({
+      data: { hospitalId: f.hospitalB.id, phoneE164: '+250788200002', fullName: 'B Patient' },
+    });
+    const appointmentB = await testPrisma.appointment.create({
+      data: {
+        hospitalId: f.hospitalB.id,
+        doctorId: doctorB.id,
+        patientId: patientB.id,
+        startsAt: new Date(f.at(1, '10:00')),
+        endsAt: new Date(f.at(1, '10:30')),
+        status: 'CONFIRMED',
+        channel: 'RECEPTION',
+        createdByType: 'SYSTEM',
+      },
+    });
+
+    expect((await f.admin.get(`${f.base}/appointments/${appointmentB.id}`)).status).toBe(404);
+    expect((await f.admin.post(`${f.base}/appointments/${appointmentB.id}/cancel`)).status).toBe(
+      404,
+    );
+    expect(
+      (
+        await f.admin.post(`${f.base}/appointments/${appointmentB.id}/reschedule`, {
+          startsAt: f.at(1, '11:00'),
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (await f.admin.get(`${f.base}/availability?doctorId=${doctorB.id}&from=${day}&to=${day}`))
+        .status,
+    ).toBe(404);
+
+    const foreignDoctor = await f.reception.post(`${f.base}/appointments/holds`, {
+      doctorId: doctorB.id,
+      startsAt: f.at(1, '10:00'),
+      patientId: f.patient.id,
+    });
+    expect(foreignDoctor.status).toBe(404);
+    const foreignPatient = await f.reception.post(`${f.base}/appointments/holds`, {
+      doctorId: f.doctor.id,
+      startsAt: f.at(1, '10:00'),
+      patientId: patientB.id,
+    });
+    expect(foreignPatient.status).toBe(404);
+    expect(foreignPatient.body.error.code).toBe('PATIENT_NOT_FOUND');
+
+    // A's list never includes B's appointments.
+    await bookAs(f, f.at(1, '09:00'));
+    const list = await f.admin.get(`${f.base}/appointments`);
+    expect(list.body.items.map((a: { id: string }) => a.id)).not.toContain(appointmentB.id);
+    const unchanged = await testPrisma.appointment.findUniqueOrThrow({
+      where: { id: appointmentB.id },
+    });
+    expect(unchanged.status).toBe('CONFIRMED');
+  });
+
+  it('the database refuses an appointment mixing hospitals (composite foreign keys)', async () => {
+    const { bookingFixture } = await import('./booking-helpers');
+    const f = await bookingFixture();
+    const patientB = await testPrisma.patient.create({
+      data: { hospitalId: f.hospitalB.id, phoneE164: '+250788200003', fullName: 'B Patient' },
+    });
+    await expect(
+      testPrisma.appointment.create({
+        data: {
+          hospitalId: f.hospitalA.id,
+          doctorId: f.doctor.id,
+          patientId: patientB.id,
+          startsAt: new Date(f.at(1, '10:00')),
+          endsAt: new Date(f.at(1, '10:30')),
+          status: 'CONFIRMED',
+          channel: 'RECEPTION',
+          createdByType: 'SYSTEM',
+        },
+      }),
+    ).rejects.toThrow(/Foreign key constraint/);
+  });
+});

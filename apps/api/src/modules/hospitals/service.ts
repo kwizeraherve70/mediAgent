@@ -12,6 +12,7 @@ import type {
 
 import type { Clock } from '@/lib/clock';
 import { AppError } from '@/lib/errors';
+import { addDays, localToUtc } from '@/lib/time';
 import type { AuditLogger } from '@/modules/audit/service';
 import type { TenantContext } from '@/types/auth';
 
@@ -114,6 +115,22 @@ export function createHospitalsService(deps: {
     },
 
     async createHoliday(ctx: TenantContext, input: CreateHolidayInput): Promise<HolidayDto> {
+      const hospital = await repo.findById(ctx.hospitalId);
+      if (!hospital) throw notFound();
+      const booked = await repo.countActiveAppointmentsBetween(
+        ctx.hospitalId,
+        localToUtc(input.date, 0, hospital.timezone),
+        localToUtc(addDays(input.date, 1), 0, hospital.timezone),
+        deps.clock(),
+      );
+      if (booked > 0) {
+        throw new AppError(
+          'HOLIDAY_CONFLICT',
+          409,
+          `${booked} booking(s) exist on this date. Reschedule or cancel them first.`,
+          { count: booked },
+        );
+      }
       const holiday = await repo.createHoliday(ctx.hospitalId, toDate(input.date), input.name);
       await record(ctx, 'hospital.holiday_created', { date: input.date });
       return { id: holiday.id, date: fromDate(holiday.date), name: holiday.name };

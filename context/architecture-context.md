@@ -61,13 +61,13 @@ apps/
         ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (SMS/email senders)
         ├── middleware/          authenticate, tenant, guards (requireStaff/Patient/SuperAdmin, requireRole), rate-limit, error-handler, not-found
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
-        │                        health, audit, auth, hospitals, staff, departments, doctors (built); availability,
-        │                        appointments, patients, notifications, conversations, reports
+        │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments (built);
+        │                        patients, notifications, conversations, reports (planned)
         ├── agent/               graph.ts, tools/, prompts/, guardrails/
         ├── channels/            web.ts, whatsapp.ts, voice.ts (adapters → agent)
-        ├── jobs/                queues.ts, workers/ (notify, reminders, holds, outbox)
+        ├── jobs/                expire-holds.ts (built: timer in the API process); queues.ts, workers/ (notify, reminders, outbox) in Phase 5
         ├── types/               auth.ts (AuthContext, TenantContext), express.d.ts (req.auth, req.tenant)
-        └── lib/                 pure helpers: errors, logger, timeout, clock, crypto, password, jwt, rate-limiter, mask
+        └── lib/                 pure helpers: errors, logger, timeout, clock, crypto, password, jwt, rate-limiter, mask, time (hospital tz), db-errors
 packages/
 ├── db/                          prisma.config.ts, prisma/{schema.prisma,migrations/,seed.ts}, src/client.ts
 │                                (generated client in src/generated/ — gitignored)
@@ -113,12 +113,20 @@ Import alias: `@/` → `src/` in each app. Packages are imported as `@mediagent/
 | OutboxEvent · NotificationLog     | type, payload, processedAt · channel, template, status, providerId                                               |
 | AuditLog · RefreshToken · OtpCode | Built in Phase 1 (see below)                                                                                     |
 
-**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Appointment arrives in Phase 3.
+**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Migration `appointments` (Phase 3): Appointment, AppointmentEvent, the `btree_gist` extension, and the exclusion constraint.
 
 - **Phase 2 conventions:** times of day are minutes since local midnight (0–1440) in the hospital timezone, and weekdays are ISO (1 = Monday … 7 = Sunday). Several working ranges per day are allowed. A missing `BookingPolicy` row means the defaults (30 days / 120 min / 5 min).
 - **Composite foreign keys** `(doctor_id, hospital_id)` → `doctors(id, hospital_id)` on working_hours, schedule_breaks, and time_blocks, and `(department_id, hospital_id)` on doctors. The database itself refuses a row that mixes hospitals.
 - CHECK constraints: weekday 1–7, minute ranges with start < end, time block start < end, doctor slot 5–240 min, policy bounds.
 - A doctor profile is separate from the membership role: any staff member can have one (e.g. an admin who also sees patients). Doctor "self" means `doctor.userId === actor`.
+- **Appointments (Phase 3):**
+  - `appointments_no_overlap` is `EXCLUDE USING gist (doctor_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE status IN (HELD, PENDING, CONFIRMED)`. Half-open ranges, so back-to-back slots are allowed.
+  - Other CHECKs: `starts_at < ends_at`, and `(status = HELD) = (hold_expires_at IS NOT NULL)`.
+  - Composite foreign keys `(doctor_id, hospital_id)` and `(patient_id, hospital_id)`. `(hospital_id, idempotency_key)` is unique, and `rescheduled_from_id` links a rescheduled booking to its predecessor.
+  - `AppointmentEvent` is the append-only status history.
+- **Holds:** a hold is a HELD row with `hold_expires_at` (policy `holdMinutes`, default 5). Expired holds count as free everywhere. A new hold deletes the doctor's overlapping expired holds first, and the sweeper (`jobs/expire-holds.ts`, every 60 s) deletes the rest. Releasing or expiring a hold **deletes** it, because holds aren't appointments. Each patient keeps at most one hold per hospital: a new hold replaces the old one.
+- **Booking writes** run in a transaction that takes `pg_advisory_xact_lock(hash('doctor:<id>'))`, re-computes availability inside the lock (`findSlot`), then inserts. The lock makes the daily-cap check atomic. The exclusion constraint enforces overlap regardless. Postgres `23P01` (surfaced by Prisma as P2039) → 409 `SLOT_UNAVAILABLE`.
+- **Availability engine** (`modules/availability/engine.ts`, pure): working hours − breaks − time blocks − holidays − active appointments, slots aligned to each range start, `minNoticeMinutes`, `horizonDays`, and `maxDailyBookings` counted per **local** day. Local minutes are converted per date with `@date-fns/tz` (DST-safe).
 
 - `RefreshToken`: `familyId` groups a login's rotations. `subject` is `STAFF` or `PATIENT`, and a CHECK constraint requires exactly one of `userId`/`patientId`, matching `subject`.
 - Hand-written CHECK constraints: lowercase `users.email`, E.164 `patients.phone_e164` and `otp_codes.phone_e164`.
@@ -148,25 +156,32 @@ Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELL
 
 Built API routes:
 
-| Route                                                                                              | Auth                                                           |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `GET /health/live`, `GET /health/ready`                                                            | public                                                         |
-| `POST /auth/login`, `/auth/refresh`, `/auth/logout`                                                | public (refresh/logout use the cookie)                         |
-| `GET /auth/me`, `POST /auth/email/verification`                                                    | staff                                                          |
-| `POST /auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`                         | public (token in body)                                         |
-| `POST /auth/patient/otp`, `/auth/patient/verify`, `/auth/patient/refresh`, `/auth/patient/logout`  | public                                                         |
-| `GET /auth/patient/me`                                                                             | patient                                                        |
-| `GET /public/hospitals/:slug`                                                                      | public (public fields only)                                    |
-| `GET /hospitals/:hospitalId`                                                                       | tenant member or tenant patient                                |
-| `PATCH /hospitals/:hospitalId`                                                                     | admin                                                          |
-| `GET`/`PUT /hospitals/:id/operating-hours`, `GET`/`PUT /booking-policy`                            | GET staff · PUT admin                                          |
-| `GET`/`POST /hospitals/:id/holidays`, `DELETE /holidays/:holidayId`                                | GET staff · writes admin                                       |
-| `GET`/`POST /hospitals/:id/departments`, `PATCH /departments/:departmentId`                        | GET staff · writes admin                                       |
-| `GET`/`POST /hospitals/:id/doctors`, `GET /doctors/me`, `GET`/`PATCH /doctors/:doctorId`           | GET staff · writes admin                                       |
-| `GET`/`PUT /hospitals/:id/doctors/:doctorId/schedule`                                              | GET staff · PUT admin or the doctor themself                   |
-| `GET`/`POST /doctors/:doctorId/time-blocks`, `DELETE /time-blocks/:blockId`                        | GET staff · writes admin, receptionist, or the doctor themself |
-| `GET`/`POST /hospitals/:id/staff`, `PATCH /staff/:userId`, `POST /staff/:userId/resend-invitation` | admin                                                          |
-| `POST /auth/invitation/accept`                                                                     | public (token in body); sets the first password and signs in   |
+| Route                                                                                              | Auth                                                                                                                         |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health/live`, `GET /health/ready`                                                            | public                                                                                                                       |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout`                                                | public (refresh/logout use the cookie)                                                                                       |
+| `GET /auth/me`, `POST /auth/email/verification`                                                    | staff                                                                                                                        |
+| `POST /auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`                         | public (token in body)                                                                                                       |
+| `POST /auth/patient/otp`, `/auth/patient/verify`, `/auth/patient/refresh`, `/auth/patient/logout`  | public                                                                                                                       |
+| `GET /auth/patient/me`                                                                             | patient                                                                                                                      |
+| `GET /public/hospitals/:slug`                                                                      | public (public fields only)                                                                                                  |
+| `GET /hospitals/:hospitalId`                                                                       | tenant member or tenant patient                                                                                              |
+| `PATCH /hospitals/:hospitalId`                                                                     | admin                                                                                                                        |
+| `GET`/`PUT /hospitals/:id/operating-hours`, `GET`/`PUT /booking-policy`                            | GET staff · PUT admin                                                                                                        |
+| `GET`/`POST /hospitals/:id/holidays`, `DELETE /holidays/:holidayId`                                | GET staff · writes admin                                                                                                     |
+| `GET`/`POST /hospitals/:id/departments`, `PATCH /departments/:departmentId`                        | GET staff · writes admin                                                                                                     |
+| `GET`/`POST /hospitals/:id/doctors`, `GET /doctors/me`, `GET`/`PATCH /doctors/:doctorId`           | GET staff · writes admin                                                                                                     |
+| `GET`/`PUT /hospitals/:id/doctors/:doctorId/schedule`                                              | GET staff · PUT admin or the doctor themself                                                                                 |
+| `GET`/`POST /doctors/:doctorId/time-blocks`, `DELETE /time-blocks/:blockId`                        | GET staff · writes admin, receptionist, or the doctor themself                                                               |
+| `GET`/`POST /hospitals/:id/staff`, `PATCH /staff/:userId`, `POST /staff/:userId/resend-invitation` | admin                                                                                                                        |
+| `POST /auth/invitation/accept`                                                                     | public (token in body); sets the first password and signs in                                                                 |
+| `PATCH /auth/patient/me`                                                                           | patient: name, email, preferred channel, locale (name is required before confirming a booking)                               |
+| `GET /hospitals/:id/availability?doctorId=…\|departmentId=…&from=&to=`                             | staff + the hospital's patients; local dates, ≤ 31 days                                                                      |
+| `GET /hospitals/:id/appointments`                                                                  | patients: own · doctors: own · reception/admin: all (filters: from, to, doctorId, patientId, status; HELD hidden by default) |
+| `POST /hospitals/:id/appointments/holds`                                                           | staff (with `patientId`) or patient (from session); `Idempotency-Key` header supported                                       |
+| `GET /appointments/:id`, `POST /:id/confirm`, `DELETE /:id/hold`, `POST /:id/cancel`               | owner patient or staff; patients respect the cancellation cutoff                                                             |
+| `POST /appointments/:id/reschedule`                                                                | owner patient or staff; atomic; `Idempotency-Key` supported                                                                  |
+| `PATCH /appointments/:id/status`                                                                   | staff: approve (PENDING→CONFIRMED), reject, COMPLETED/NO_SHOW after start; doctors only their own                            |
 
 Nested resource ids from another hospital return **404** (they're looked up with `where: { id, hospitalId }`). A foreign `:hospitalId` returns 403.
 

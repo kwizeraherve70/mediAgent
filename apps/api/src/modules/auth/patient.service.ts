@@ -1,4 +1,4 @@
-import type { Locale, PatientProfile } from '@mediagent/shared';
+import type { Locale, PatientProfile, UpdatePatientProfileInput } from '@mediagent/shared';
 
 import type { SmsSender } from '@/infra/messaging';
 import { addSeconds, type Clock } from '@/lib/clock';
@@ -88,6 +88,15 @@ export function createPatientAuthService(deps: {
 
       const session = await sessions.issueForPatient(patient, meta);
       return { session, patient: toProfile(patient) };
+    },
+
+    /** Patients add their name (needed before a booking can be confirmed) and preferences. */
+    async updateProfile(
+      patientId: string,
+      input: UpdatePatientProfileInput,
+    ): Promise<PatientProfile> {
+      const updated = await repo.updatePatient(patientId, input);
+      return toProfile(updated);
     },
 
     async profile(patientId: string): Promise<PatientProfile> {

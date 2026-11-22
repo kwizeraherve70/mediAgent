@@ -69,6 +69,32 @@ export function createDoctorsRepo(db: Db) {
 
     createTimeBlock: (data: Prisma.TimeBlockUncheckedCreateInput) => db.timeBlock.create({ data }),
 
+    /** Active appointments (excluding expired holds) that overlap a period. */
+    activeAppointmentsBetween: (
+      hospitalId: string,
+      doctorId: string,
+      start: Date,
+      end: Date,
+      now: Date,
+    ) =>
+      db.appointment.findMany({
+        where: {
+          hospitalId,
+          doctorId,
+          startsAt: { lt: end },
+          endsAt: { gt: start },
+          OR: [
+            { status: { in: ['PENDING', 'CONFIRMED'] } },
+            { status: 'HELD', holdExpiresAt: { gt: now } },
+          ],
+        },
+        select: { id: true, startsAt: true },
+        orderBy: { startsAt: 'asc' },
+      }),
+
+    lockDoctor: (doctorId: string) =>
+      db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`doctor:${doctorId}`}, 0))`,
+
     async deleteTimeBlock(hospitalId: string, doctorId: string, id: string): Promise<number> {
       const { count } = await db.timeBlock.deleteMany({ where: { id, doctorId, hospitalId } });
       return count;

@@ -4,6 +4,7 @@ import { createDatabase, pingDatabase } from '@/infra/database';
 import { createLogMailer, createLogSmsSender } from '@/infra/messaging';
 import { createRedis, pingRedis } from '@/infra/redis';
 import { createRedisRateLimiter } from '@/infra/redis-rate-limiter';
+import { startHoldSweeper } from '@/jobs/expire-holds';
 import { systemClock } from '@/lib/clock';
 import { createTokenSigner } from '@/lib/jwt';
 import { createLogger } from '@/lib/logger';
@@ -41,12 +42,15 @@ async function main(): Promise<void> {
     },
   });
 
+  const stopHoldSweeper = startHoldSweeper(prisma, logger);
+
   const server = app.listen(env.API_PORT, () => {
     logger.info(`API listening on http://localhost:${env.API_PORT}/api/v1`);
   });
 
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
+    stopHoldSweeper();
     server.close(() => {
       void Promise.allSettled([prisma.$disconnect(), redis.quit()]).then(() => process.exit(0));
     });

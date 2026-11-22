@@ -50,6 +50,23 @@ enum UserTokenType {
   INVITATION
 }
 
+enum AppointmentStatus {
+  HELD
+  PENDING
+  CONFIRMED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum BookingChannel {
+  WEB_FORM
+  WEB_CHAT
+  WHATSAPP
+  VOICE
+  RECEPTION
+}
+
 enum ActorType {
   USER
   PATIENT
@@ -84,6 +101,7 @@ model Hospital {
   operatingHours OperatingHours[]
   holidays       Holiday[]
   bookingPolicy  BookingPolicy?
+  appointments   Appointment[]
 
   @@map("hospitals")
 }
@@ -172,9 +190,11 @@ model Patient {
 
   hospital      Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   refreshTokens RefreshToken[]
+  appointments  Appointment[]
 
   @@unique([hospitalId, phoneE164])
   @@unique([hospitalId, hospitalPatientId])
+  @@unique([id, hospitalId])
   @@map("patients")
 }
 
@@ -340,6 +360,7 @@ model Doctor {
   workingHours WorkingHours[]
   breaks       ScheduleBreak[]
   timeBlocks   TimeBlock[]
+  appointments Appointment[]
 
   @@unique([hospitalId, userId])
   @@unique([id, hospitalId])
@@ -392,4 +413,62 @@ model TimeBlock {
 
   @@index([doctorId, startsAt])
   @@map("time_blocks")
+}
+
+// ---------------------------------------------------------------------------
+// Appointments (Phase 3)
+// PostgreSQL is the authority on whether a booking succeeds (Invariant 1): an exclusion
+// constraint (hand-written in the migration) forbids two active appointments for the same
+// doctor with overlapping [starts_at, ends_at). Active = HELD, PENDING, CONFIRMED.
+// ---------------------------------------------------------------------------
+
+/// A booking. Starts life as a short HELD row while the patient confirms; expired holds are deleted.
+model Appointment {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  hospitalId        String            @map("hospital_id") @db.Uuid
+  doctorId          String            @map("doctor_id") @db.Uuid
+  patientId         String            @map("patient_id") @db.Uuid
+  startsAt          DateTime          @map("starts_at") @db.Timestamptz(3)
+  endsAt            DateTime          @map("ends_at") @db.Timestamptz(3)
+  status            AppointmentStatus
+  channel           BookingChannel
+  holdExpiresAt     DateTime?         @map("hold_expires_at") @db.Timestamptz(3)
+  idempotencyKey    String?           @map("idempotency_key")
+  rescheduledFromId String?           @unique @map("rescheduled_from_id") @db.Uuid
+  cancelReason      String?           @map("cancel_reason")
+  createdByType     ActorType         @map("created_by_type")
+  createdById       String?           @map("created_by_id") @db.Uuid
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital        Hospital           @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  doctor          Doctor             @relation(fields: [doctorId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
+  patient         Patient            @relation(fields: [patientId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
+  rescheduledFrom Appointment?       @relation("Reschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo   Appointment?       @relation("Reschedule")
+  events          AppointmentEvent[]
+
+  @@unique([hospitalId, idempotencyKey])
+  @@index([hospitalId, doctorId, startsAt])
+  @@index([hospitalId, patientId, startsAt])
+  @@index([status, holdExpiresAt])
+  @@map("appointments")
+}
+
+/// Append-only status history of an appointment.
+model AppointmentEvent {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  appointmentId String             @map("appointment_id") @db.Uuid
+  hospitalId    String             @map("hospital_id") @db.Uuid
+  fromStatus    AppointmentStatus? @map("from_status")
+  toStatus      AppointmentStatus  @map("to_status")
+  actorType     ActorType          @map("actor_type")
+  actorId       String?            @map("actor_id") @db.Uuid
+  note          String?
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([appointmentId, createdAt])
+  @@map("appointment_events")
 }

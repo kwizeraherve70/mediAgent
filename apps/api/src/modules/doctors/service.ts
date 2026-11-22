@@ -182,16 +182,43 @@ export function createDoctorsService(deps: {
       if (!isAdmin(ctx) && ctx.role !== 'RECEPTIONIST' && doctor.userId !== ctx.actorId) {
         throw forbidden();
       }
-      const block = await repo.createTimeBlock({
-        hospitalId: ctx.hospitalId,
-        doctorId: id,
-        startsAt: new Date(input.startsAt),
-        endsAt: new Date(input.endsAt),
-        reason: input.reason ?? null,
-        createdById: ctx.actorId,
+      const startsAt = new Date(input.startsAt);
+      const endsAt = new Date(input.endsAt);
+      // Same lock as booking, so no appointment can slip into the period while we check it.
+      const block = await prisma.$transaction(async (tx) => {
+        const txRepo = createDoctorsRepo(tx);
+        await txRepo.lockDoctor(id);
+        const conflicts = await txRepo.activeAppointmentsBetween(
+          ctx.hospitalId,
+          id,
+          startsAt,
+          endsAt,
+          clock(),
+        );
+        if (conflicts.length > 0) {
+          // Decision (Phase 3): refuse, and list the bookings to move first. Bulk rescheduling comes later.
+          throw new AppError(
+            'TIME_BLOCK_CONFLICT',
+            409,
+            `${conflicts.length} booking(s) fall in this period. Reschedule or cancel them first.`,
+            {
+              appointments: conflicts.map((c) => ({
+                id: c.id,
+                startsAt: c.startsAt.toISOString(),
+              })),
+            },
+          );
+        }
+        return txRepo.createTimeBlock({
+          hospitalId: ctx.hospitalId,
+          doctorId: id,
+          startsAt,
+          endsAt,
+          reason: input.reason ?? null,
+          createdById: ctx.actorId,
+        });
       });
       await record(ctx, 'doctor.time_block_created', id, { blockId: block.id });
-      // Phase 3: appointments inside this block will need rescheduling (bulk reschedule flow).
       return {
         id: block.id,
         startsAt: block.startsAt.toISOString(),

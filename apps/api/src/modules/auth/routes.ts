@@ -36,7 +36,7 @@ const bodyField = (req: Request, field: string): string => {
  * Staff:   POST /login · /refresh · /logout · /password/forgot · /password/reset · /email/verify
  *          POST /invitation/accept (sets the first password and signs in)
  *          GET /me · POST /email/verification (authenticated)
- * Patient: POST /patient/otp · /patient/verify · /patient/refresh · /patient/logout · GET /patient/me
+ * Patient: POST /patient/otp · /patient/verify · /patient/refresh · /patient/logout · GET|PATCH /patient/me
  */
 export function createAuthRouter(deps: AuthModuleDeps): Router {
   const sessions = createSessionService({
@@ -118,6 +118,7 @@ export function createAuthRouter(deps: AuthModuleDeps): Router {
   router.post('/patient/refresh', limit('refresh', 60, 15 * 60), controller.refreshPatient);
   router.post('/patient/logout', controller.logoutPatient);
   router.get('/patient/me', deps.authenticate, requirePatient, controller.patientMe);
+  router.patch('/patient/me', deps.authenticate, requirePatient, controller.updatePatientMe);
 
   return router;
 }

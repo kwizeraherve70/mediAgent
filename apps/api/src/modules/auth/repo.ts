@@ -120,6 +120,13 @@ export function createAuthRepo(prisma: PrismaClient) {
         create: { hospitalId, phoneE164, locale, phoneVerifiedAt: at },
       }),
 
+    updatePatient: (patientId: string, data: Prisma.PatientUpdateInput) =>
+      prisma.patient.update({
+        where: { id: patientId },
+        data,
+        include: { hospital: { select: { isActive: true } } },
+      }),
+
     // ---------- one-time codes ----------
     createOtp: (data: Prisma.OtpCodeUncheckedCreateInput) => prisma.otpCode.create({ data }),
 

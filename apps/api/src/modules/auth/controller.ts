@@ -7,6 +7,7 @@ import {
   patientOtpVerifySchema,
   resetPasswordSchema,
   staffLoginSchema,
+  updatePatientProfileSchema,
   verifyEmailSchema,
   type AccessTokenResponse,
 } from '@mediagent/shared';
@@ -142,7 +143,13 @@ export function createAuthController(deps: {
     res.json(await patients.profile(getPatientAuth(req).patientId));
   };
 
+  const updatePatientMe: RequestHandler = async (req, res) => {
+    const input = updatePatientProfileSchema.parse(req.body);
+    res.json(await patients.updateProfile(getPatientAuth(req).patientId, input));
+  };
+
   return {
+    updatePatientMe,
     login,
     refresh,
     logout,

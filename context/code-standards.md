@@ -21,7 +21,9 @@
 - Every request body, query, and params object is parsed with a Zod schema from `@mediagent/shared`.
 - The error shape is `{ error: { code: string, message: string, details?: unknown } }`. Throw `AppError(code, status)` and let one error middleware format it.
 - Error codes are `SCREAMING_SNAKE` (`SLOT_UNAVAILABLE`, `HOLD_EXPIRED`, `FORBIDDEN_TENANT`).
-- Booking-related writes run in `prisma.$transaction`. A Postgres exclusion violation (`23P01`) maps to `SLOT_UNAVAILABLE` (409).
+- Booking-related writes run in `prisma.$transaction(fn, { maxWait: 10_000, timeout: 15_000 })`. They take the doctor's advisory lock first (`repo.lockDoctor`), re-check the slot with `findSlot` **inside** the transaction, then write. Exclusion violations are detected with `isExclusionViolation()` from `lib/db-errors.ts` (Prisma reports them as P2039 with `originalCode: 23P01`) and mapped to 409 `SLOT_UNAVAILABLE`. The error handler also maps them as a safety net, and maps P2028 (transaction start timeout) to 503 `BUSY`.
+- Status changes are compare-and-set (`updateMany where status = from`), checked by `assertTransition()` from `appointments/state-machine.ts`, and always write an `AppointmentEvent`.
+- Patient identity for bookings comes from the session (`ctx.actorId`), never from the body. Staff must pass a `patientId` that belongs to the tenant.
 - Mutating booking endpoints accept an `Idempotency-Key` header.
 - Every tenant-scoped service function takes `ctx: TenantContext` (from `getTenant(req)`), and repositories take `hospitalId` as an explicit argument. A `hospitalId` from the request body or query is never trusted.
 - Large modules split the service by concern: `<concern>.service.ts` (e.g. `auth/staff.service.ts`, `auth/patient.service.ts`, `auth/session.service.ts`).
@@ -92,7 +94,7 @@
 
 - **Unit (Vitest):** availability calculation, the status state machine, guardrails. These sit next to the code as `*.test.ts`.
 - **Integration (Vitest + Supertest):** in `apps/api/test/`, against the real `mediagent_test` database. `test/setup/global-setup.ts` creates it and runs `prisma migrate deploy`. Each test calls `resetDatabase()`. Files run serially. Build the app with `createTestApp()`, which uses fakes for SMS, email, time (`clock.advanceSeconds`), and rate limiting.
-- **Required tests:** a concurrency test (50 parallel bookings, exactly 1 success), and every tenant-scoped route added to the matrix in `test/tenancy.test.ts`.
+- **Required tests:** concurrency tests in `test/concurrency.test.ts` (50 parallel holds on one slot → exactly 1 success, raw parallel inserts rejected by the constraint, daily cap under load, confirm and reschedule races), and every tenant-scoped route added to the matrix in `test/tenancy.test.ts`. Booking fixtures live in `test/booking-helpers.ts`.
 - **Agent evals:** `apps/api/evals/*.eval.ts`, run with `pnpm eval`.
 - **E2E (Playwright):** `apps/web/e2e/` covers manual booking, chat booking, reschedule/cancel, and receptionist takeover.
 
