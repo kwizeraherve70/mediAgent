@@ -120,6 +120,26 @@ export function createStaffAuthService(deps: {
       });
     },
 
+    /** Invited staff set their first password. Also confirms their email (the link proved access). */
+    async acceptInvitation(token: string, password: string, meta: RequestMeta) {
+      const now = clock();
+      const userId = await repo.consumeUserToken(sha256(token), 'INVITATION', now);
+      if (!userId) {
+        throw new AppError('TOKEN_INVALID', 400, 'This invitation is invalid or has expired');
+      }
+      await repo.updatePassword(userId, await hashPassword(password));
+      await repo.markEmailVerified(userId, now);
+      await audit.record({
+        action: 'auth.invitation_accepted',
+        actorType: 'USER',
+        actorId: userId,
+        ip: meta.ip,
+      });
+      const user = await repo.findUserById(userId);
+      if (!user?.isActive) throw invalidCredentials();
+      return sessions.issueForStaff(user, meta);
+    },
+
     async sendEmailVerification(userId: string): Promise<void> {
       const user = await repo.findUserById(userId);
       if (!user || !user.isActive) throw new AppError('UNAUTHORIZED', 401, 'Account unavailable');

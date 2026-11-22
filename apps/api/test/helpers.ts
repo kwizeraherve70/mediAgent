@@ -168,3 +168,26 @@ export function refreshCookie(res: request.Response, name: string): string {
   if (!cookie) throw new Error(`No ${name} cookie set`);
   return cookie.split(';')[0] ?? '';
 }
+
+/** A department + doctor profile for an existing user — used by Phase 2 tests. */
+export async function createDoctorFixture(hospitalId: string, userId: string, name = 'Cardiology') {
+  const department = await testPrisma.department.create({
+    data: { hospitalId, name, serviceKeywords: ['heart'] },
+  });
+  const doctor = await testPrisma.doctor.create({
+    data: { hospitalId, userId, departmentId: department.id, title: 'Cardiologist' },
+  });
+  return { department, doctor };
+}
+
+/** Authorised request helpers bound to an app. */
+export function asUser(app: ReturnType<typeof createTestApp>['app'], token: string) {
+  const auth = (r: request.Test) => r.set('Authorization', `Bearer ${token}`);
+  return {
+    get: (path: string) => auth(request(app).get(path)),
+    post: (path: string, body?: object) => auth(request(app).post(path)).send(body ?? {}),
+    put: (path: string, body: object) => auth(request(app).put(path)).send(body),
+    patch: (path: string, body: object) => auth(request(app).patch(path)).send(body),
+    delete: (path: string) => auth(request(app).delete(path)),
+  };
+}

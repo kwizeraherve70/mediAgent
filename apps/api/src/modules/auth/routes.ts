@@ -34,6 +34,7 @@ const bodyField = (req: Request, field: string): string => {
 
 /**
  * Staff:   POST /login · /refresh · /logout · /password/forgot · /password/reset · /email/verify
+ *          POST /invitation/accept (sets the first password and signs in)
  *          GET /me · POST /email/verification (authenticated)
  * Patient: POST /patient/otp · /patient/verify · /patient/refresh · /patient/logout · GET /patient/me
  */
@@ -92,6 +93,7 @@ export function createAuthRouter(deps: AuthModuleDeps): Router {
     controller.forgotPassword,
   );
   router.post('/password/reset', limit('reset', 10, 15 * 60), controller.resetPassword);
+  router.post('/invitation/accept', limit('invitation', 10, 15 * 60), controller.acceptInvitation);
   router.post(
     '/email/verification',
     deps.authenticate,

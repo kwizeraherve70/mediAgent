@@ -9,6 +9,8 @@ export type AuthContext =
 export interface TenantContext {
   hospitalId: string;
   role: StaffRole | 'SUPER_ADMIN' | 'PATIENT';
+  /** The caller: a user id for staff and super admins, a patient id for patients. */
+  actorId: string;
 }
 
 /** Request metadata recorded on sessions and audit entries. */

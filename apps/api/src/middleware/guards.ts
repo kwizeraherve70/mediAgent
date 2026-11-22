@@ -47,6 +47,9 @@ export const requireSuperAdmin: RequestHandler = (req, _res, next) => {
   next();
 };
 
+/** Any staff member of the hospital (excludes patients). */
+export const STAFF_ROLES_ALL: StaffRole[] = ['HOSPITAL_ADMIN', 'RECEPTIONIST', 'DOCTOR'];
+
 /**
  * Allows the given hospital roles. Must run after the tenant middleware.
  * Super admins are always allowed (they manage every hospital).

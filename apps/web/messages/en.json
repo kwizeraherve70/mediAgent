@@ -8,7 +8,31 @@
       "en": "English",
       "rw": "Kinyarwanda",
       "fr": "Français"
-    }
+    },
+    "actions": {
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "cancel": "Cancel",
+      "add": "Add",
+      "remove": "Remove",
+      "edit": "Edit",
+      "delete": "Delete",
+      "close": "Close",
+      "create": "Create",
+      "back": "Back",
+      "retry": "Try again",
+      "signOut": "Sign out",
+      "continue": "Continue"
+    },
+    "states": {
+      "loading": "Loading…",
+      "error": "Something went wrong while loading this page."
+    },
+    "optional": "optional",
+    "required": "required",
+    "minutes": "{count, plural, one {# minute} other {# minutes}}",
+    "days": "{count, plural, one {# day} other {# days}}"
   },
   "metadata": {
     "title": "MediAgent AI",
@@ -23,5 +47,276 @@
     "title": "Page not found",
     "description": "The page you are looking for does not exist.",
     "backHome": "Back to home"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "invalid": "This value is not valid.",
+    "tooShort": "This is too short.",
+    "tooLong": "This is too long.",
+    "email": "Enter a valid email address.",
+    "passwordLength": "Use at least 10 characters.",
+    "passwordMismatch": "The passwords don't match.",
+    "phone": "Use international format, for example +250788123456.",
+    "number": "Enter a number."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Can't reach the server. Check your connection and try again.",
+    "INVALID_CREDENTIALS": "Incorrect email or password.",
+    "RATE_LIMITED": "Too many attempts. Please wait a few minutes and try again.",
+    "TOKEN_INVALID": "This link is invalid or has expired.",
+    "INVALID_REFRESH_TOKEN": "Your session has expired. Please sign in again.",
+    "UNAUTHORIZED": "Your session has expired. Please sign in again.",
+    "CONFLICT": "Something with these details already exists.",
+    "ALREADY_MEMBER": "This person is already on your staff.",
+    "ALREADY_DOCTOR": "This person already has a doctor profile.",
+    "ALREADY_ACTIVE": "This person has already set up their account.",
+    "LAST_ADMIN": "A hospital must keep at least one active admin.",
+    "CANNOT_DEMOTE_SELF": "You can't remove your own admin access. Ask another admin.",
+    "DEPARTMENT_NOT_FOUND": "That department doesn't exist or is inactive.",
+    "FORBIDDEN_ROLE": "Your role doesn't allow this action.",
+    "FORBIDDEN_TENANT": "You don't have access to this hospital.",
+    "VALIDATION_ERROR": "Some details are not valid. Check the form and try again."
+  },
+  "weekdays": {
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday",
+    "7": "Sunday"
+  },
+  "roles": {
+    "HOSPITAL_ADMIN": "Hospital admin",
+    "RECEPTIONIST": "Receptionist",
+    "DOCTOR": "Doctor",
+    "SUPER_ADMIN": "Platform admin"
+  },
+  "staffStatus": {
+    "ACTIVE": "Active",
+    "INVITED": "Invited",
+    "INACTIVE": "Inactive"
+  },
+  "auth": {
+    "passwordHint": "At least 10 characters.",
+    "login": {
+      "title": "Staff sign in",
+      "subtitle": "Sign in to manage your hospital's appointments.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "Enter your email and we'll send you a link to choose a new password.",
+      "submit": "Send reset link",
+      "sent": "If an account exists for that email, a reset link is on its way. It expires in 30 minutes.",
+      "backToLogin": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "password": "New password",
+      "confirm": "Confirm new password",
+      "submit": "Save new password",
+      "success": "Your password has been changed. You can now sign in.",
+      "missingToken": "This reset link is incomplete. Request a new one."
+    },
+    "verify": {
+      "title": "Confirm your email",
+      "verifying": "Confirming your email address…",
+      "success": "Your email address is confirmed.",
+      "missingToken": "This confirmation link is incomplete."
+    },
+    "invitation": {
+      "title": "Set up your account",
+      "subtitle": "Choose a password to finish setting up your staff account.",
+      "submit": "Create password and sign in",
+      "missingToken": "This invitation link is incomplete. Ask your hospital admin to resend it."
+    }
+  },
+  "dashboard": {
+    "nav": {
+      "label": "Main navigation",
+      "overview": "Overview",
+      "hospital": "Hospital profile",
+      "departments": "Departments",
+      "doctors": "Doctors",
+      "staff": "Staff",
+      "holidays": "Holidays",
+      "policies": "Booking policy",
+      "myAvailability": "My availability"
+    },
+    "shell": {
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu",
+      "hospital": "Hospital",
+      "noHospital": "No hospital yet",
+      "noHospitalHelp": "Your account isn't linked to a hospital. Ask a hospital admin to add you."
+    },
+    "forbidden": {
+      "title": "Not available for your role",
+      "description": "Ask a hospital admin if you need access to this page."
+    },
+    "reception": {
+      "title": "Reception",
+      "description": "The appointments board and patient search arrive in the next phase. For now, doctors' schedules are managed by your hospital admin."
+    },
+    "doctor": {
+      "title": "My availability",
+      "description": "Set the hours patients can book with you, and block time you're away.",
+      "noProfile": "You don't have a doctor profile at this hospital yet. Ask your hospital admin to create one."
+    }
+  },
+  "admin": {
+    "overview": {
+      "title": "Overview",
+      "description": "Set up your hospital so patients can start booking.",
+      "setupTitle": "Setup checklist",
+      "steps": {
+        "hospital": "Add your hospital's contact details",
+        "departments": "Create at least one department",
+        "doctors": "Add your doctors",
+        "schedule": "Set each doctor's weekly hours",
+        "policy": "Review your booking policy"
+      },
+      "done": "Done",
+      "todo": "To do",
+      "counts": {
+        "departments": "Departments",
+        "doctors": "Doctors",
+        "staff": "Staff members"
+      }
+    },
+    "hospital": {
+      "title": "Hospital profile",
+      "description": "Contact details shown to patients, and when you're open.",
+      "profileTitle": "Details",
+      "name": "Hospital name",
+      "address": "Address",
+      "phone": "Phone",
+      "email": "Contact email",
+      "defaultLocale": "Default language for patients",
+      "bookingLink": "Booking page address",
+      "timezone": "Time zone",
+      "hoursTitle": "Opening hours",
+      "hoursDescription": "Days without hours are shown as closed.",
+      "open": "Opens",
+      "close": "Closes",
+      "isOpen": "Open on {day}",
+      "closed": "Closed"
+    },
+    "departments": {
+      "title": "Departments",
+      "description": "The AI assistant uses each department's description and keywords to suggest where a patient should book. Describe services, not diagnoses.",
+      "add": "Add department",
+      "createTitle": "New department",
+      "editTitle": "Edit department",
+      "name": "Name",
+      "descriptionLabel": "Description",
+      "keywords": "Keywords",
+      "keywordsHint": "Comma-separated words patients might use, in any language. For example: heart, umutima, cœur.",
+      "sortOrder": "Display order",
+      "doctors": "{count, plural, =0 {No doctors} one {# doctor} other {# doctors}}",
+      "inactive": "Inactive",
+      "deactivate": "Deactivate",
+      "activate": "Reactivate",
+      "showInactive": "Show inactive",
+      "empty": "No departments yet. Add your first one."
+    },
+    "doctors": {
+      "title": "Doctors",
+      "description": "Each doctor has a profile, weekly hours, and time off.",
+      "add": "Add doctor",
+      "createTitle": "New doctor",
+      "createHint": "If this email is new, we'll send an invitation to set a password. Existing staff keep their current role.",
+      "email": "Email",
+      "fullName": "Full name",
+      "phone": "Phone",
+      "department": "Department",
+      "noDepartment": "No department",
+      "titleField": "Specialty or title",
+      "titlePlaceholder": "e.g. Cardiologist",
+      "bio": "Short bio",
+      "slotMinutes": "Appointment length (minutes)",
+      "maxDailyBookings": "Maximum bookings per day",
+      "maxDailyHint": "Leave empty for no limit.",
+      "minNoticeMinutes": "Minimum notice before an appointment (minutes)",
+      "requiresApproval": "Doctor must approve each booking",
+      "requiresApprovalHint": "Bookings stay pending until the doctor approves them.",
+      "isBookable": "Patients can book this doctor",
+      "notBookable": "Not bookable",
+      "empty": "No doctors yet. Add your first one.",
+      "profileTitle": "Profile",
+      "back": "All doctors",
+      "open": "Manage"
+    },
+    "schedule": {
+      "title": "Weekly hours",
+      "description": "Recurring hours patients can book. Breaks must fall inside working hours.",
+      "working": "Working",
+      "off": "Day off",
+      "addHours": "Add hours",
+      "addBreak": "Add break",
+      "hours": "Hours",
+      "breaks": "Breaks",
+      "from": "From",
+      "to": "To",
+      "errors": {
+        "order": "{day}: each start time must be before its end time.",
+        "overlap": "{day}: these hours overlap.",
+        "breakOutside": "{day}: a break must be inside working hours."
+      }
+    },
+    "timeBlocks": {
+      "title": "Time off",
+      "description": "One-off periods when the doctor can't see patients, such as leave or a conference.",
+      "add": "Block time",
+      "start": "Starts",
+      "end": "Ends",
+      "reason": "Reason",
+      "empty": "No upcoming time off.",
+      "timezoneNote": "Times are in the hospital's time zone ({timezone}).",
+      "orderError": "The end must be after the start."
+    },
+    "staff": {
+      "title": "Staff",
+      "description": "Who can sign in to manage this hospital. Doctors are added from the Doctors page.",
+      "invite": "Invite staff",
+      "inviteTitle": "Invite a staff member",
+      "inviteHint": "They'll get an email to set their password.",
+      "email": "Email",
+      "fullName": "Full name",
+      "role": "Role",
+      "status": "Status",
+      "actions": "Actions",
+      "makeAdmin": "Make admin",
+      "makeReceptionist": "Make receptionist",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "resend": "Resend invitation",
+      "resent": "Invitation sent again.",
+      "you": "You",
+      "doctorProfile": "Has doctor profile"
+    },
+    "holidays": {
+      "title": "Holidays",
+      "description": "Days the whole hospital is closed. Patients can't book on these dates.",
+      "date": "Date",
+      "name": "Name",
+      "add": "Add holiday",
+      "empty": "No upcoming holidays."
+    },
+    "policies": {
+      "title": "Booking policy",
+      "description": "Rules that apply to every booking at this hospital.",
+      "horizonDays": "How far ahead patients can book (days)",
+      "horizonHint": "Between 1 and 365.",
+      "cancelCutoff": "Latest cancellation before an appointment (minutes)",
+      "cancelCutoffHint": "After this, patients must call the hospital to cancel.",
+      "holdMinutes": "How long a slot is held while a patient confirms (minutes)",
+      "holdHint": "Between 1 and 30."
+    }
   }
 }

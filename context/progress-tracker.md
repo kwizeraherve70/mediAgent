@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 1 · Data model, auth, multi-tenancy: done (2026-11-21).** Backend complete and verified. The Phase 1 "done when" criterion is met: `test/tenancy.test.ts` proves Hospital A staff and patients get 403 on Hospital B. Phase 0 still has two open items: staging deploy and CI running on GitHub.
+- **Phase 2 · Hospital & doctor configuration: done (2026-11-21).** API, admin dashboard, staff auth screens, and the doctor's own availability page are built and verified. Phase 0 open item: staging deploy (hosting not chosen).
 
 ## Current Goal
 
-- The developer reviews Phase 1, runs `git init` and pushes so CI runs, and picks hosting. Then Phase 2 starts: the admin dashboard, which includes the web login and reset/verify pages that consume the Phase 1 auth API.
+- The developer reviews Phase 2 and commits (the CI install fix is still uncommitted). Then Phase 3 starts: the scheduling engine.
 
 ## Roadmap
 
@@ -18,7 +18,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------ |
 | 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider          |
 | 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)               |
-| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | —                             | Pilot clinic departments and doctors |
+| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors |
 | 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | —                             | Booking policy defaults              |
 | 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | —                             | —                                    |
 | 5 · Notifications            | Outbox, BullMQ workers, Resend, SMS, 24h/1h reminders, notification log                                                     | —                             | Provider accounts, sender ID         |
@@ -72,6 +72,36 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
     - Real SMS/email delivery (Phase 5).
     - `rw`/`fr` auth message wording (native-speaker review).
 
+- 2026-11-21: **CI fix:** GitHub Actions failed at `pnpm install` because pnpm treats unapproved install scripts as an error in CI. `@parcel/watcher` and `@swc/core` are now explicitly denied in `allowBuilds` (prebuilt binaries). Verified locally with `CI=true pnpm install --frozen-lockfile`. Not committed yet.
+- 2026-11-21: **Phase 2: hospital & doctor configuration.**
+  - Migration `hospital_configuration`: departments, doctors, working_hours, schedule_breaks, time_blocks, holidays, operating_hours, booking_policies, the `INVITATION` token type, composite tenant foreign keys, and CHECK constraints. The seed adds CityCare departments, Dr. Doe (the brief's example: Cardiology, Mon–Fri 08:00–17:00, lunch 12–13, 30 min, 15/day, 2 h notice), opening hours, a sample holiday, and the policy.
+  - Shared: config schemas (hospital, hours, holidays, policy, departments, doctors, weekly schedule with overlap and break-containment rules, time blocks, staff invite/update, accept invitation), DTOs, and `time-ranges` helpers with tests.
+  - API:
+    - `hospitals` extended: profile, hours, holidays, policy.
+    - New `staff` module: list with ACTIVE/INVITED/INACTIVE status, invite, change role, deactivate, resend invitation. The last admin is protected and admins can't demote themselves. Emails are sent after commit.
+    - New `departments` module.
+    - New `doctors` module: create or invite, profile, `/me`, weekly schedule, time blocks. Permission rules: profile admin; schedule admin or self; time blocks admin, receptionist, or self.
+    - `POST /auth/invitation/accept`.
+    - The error handler maps Prisma P2002 → 409 `CONFLICT` and P2003 → 400.
+  - Web:
+    - Auth screens: login, forgot/reset password, verify email, accept invitation.
+    - `AuthProvider` (in-memory token, silent refresh), `RequireAuth`, current-hospital switcher, role-based `AppShell`.
+    - Admin pages: overview with setup checklist, hospital profile + opening hours, departments, doctors list + create, doctor detail (profile, weekly schedule editor, time off), staff, holidays, booking policy.
+    - Doctor page: "My availability". Reception: placeholder until Phase 4.
+    - All text in en/rw/fr.
+  - **Verified:**
+    - 134 tests pass: API 121, including the extended tenancy matrix (foreign hospital → 403, foreign resource ids → 404, composite-FK refusal, patients blocked from staff config). Shared 9, web 4 (including hospital-tz ↔ UTC conversion).
+    - `pnpm lint`, `typecheck`, `build`, and `format:check` pass.
+    - Headless Chrome check driven over the DevTools Protocol against the running dev servers with seed data, 15/15 passing, 0 console errors: guard redirect, wrong-password error, admin overview, session surviving a full reload via the refresh cookie, doctor detail with the seeded schedule, department select value, profile save keeping the department (confirmed in the DB), schedule editor rejecting a break outside hours (DB unchanged), staff list, rw locale, 375 px without horizontal scroll, sign out, doctor landing on My availability with only that nav item, doctor blocked from admin pages.
+  - **Bugs found and fixed during verification:**
+    - The department `<select>` lost its value before its options loaded, so saving would have cleared the doctor's department.
+    - `TZDate.toISOString()` returned `+02:00` instead of UTC `Z`, which broke start/end string comparison.
+  - **Not yet verified:**
+    - Real invitation and reset email delivery (dev mailer logs them; Phase 5).
+    - Screen-reader pass.
+    - rw/fr wording (native review).
+    - CI run of this phase (not pushed).
+
 ## In Progress
 
 - None.
@@ -79,8 +109,8 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 ## Next Up
 
 - Finish Phase 0: `git init` and push to GitHub so CI runs, and set up the staging deploy once hosting is chosen.
-- Phase 2, unit 1: web auth shell. Staff `/login`, `/reset-password`, `/verify-email` pages, a typed API client with access-token-in-memory + silent refresh, and a protected `(dashboard)` layout.
-- Phase 2, unit 2: Department + Doctor schema migration and admin CRUD endpoints (each added to the tenancy matrix).
+- Phase 3, unit 1: the availability service. `getAvailableSlots(doctorId, range)` from working hours − breaks − time blocks − holidays − existing bookings, applying slot length, minimum notice, daily cap, and booking horizon, in the hospital timezone. Pure functions plus unit tests first.
+- Phase 3, unit 2: the Appointment migration with the `btree_gist` exclusion constraint, holds, and the 50-parallel-bookings concurrency test.
 
 ## Known Issues
 
@@ -110,6 +140,8 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 
 ### Decisions pending
 
+- **Time blocks over existing bookings:** when Phase 3 lands, should adding a block over booked appointments be refused, or trigger the bulk-reschedule flow?
+
 - **Production bootstrap:** how the first super admin and pilot hospital are created outside dev (a CLI script vs. the Phase 12 platform console). Needed before the pilot.
 
 - **Hosting:** where the web app, API, Redis, and workers run (e.g. Vercel + Railway, or a single VPS with Docker).
@@ -121,6 +153,11 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 - **Domain**, analytics tool, favicon.
 
 ## Architecture Decisions
+
+- 2026-11-21: Doctor profiles are independent of the membership role, so one person can be an admin and a doctor. Creating a doctor reuses an existing account (role unchanged) or invites a new one with the DOCTOR role.
+- 2026-11-21: Schedules are stored as local minutes-of-day + ISO weekday (not timestamps). Phase 3 converts them to UTC per date in the hospital timezone, which handles DST if a hospital outside Rwanda ever uses it.
+- 2026-11-21: Department names are single-language (hospital-entered). Multilingual keywords cover AI routing. Per-locale department names are deferred.
+- 2026-11-21: UI primitives are hand-written (shadcn style, no Radix yet). The native `<dialog>` provides focus trapping and Esc handling.
 
 - 2026-11-21: **Tenant isolation:** tenant middleware + repositories that take `hospitalId` explicitly + the cross-tenant test matrix. Postgres RLS is deferred: it adds per-request `SET` plumbing that's awkward with a pooled Prisma adapter. Revisit in Phase 11 hardening as defense in depth.
 - 2026-11-21: Roles are looked up per request instead of embedded in the JWT, so membership changes apply immediately (one indexed query per tenant request).

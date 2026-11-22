@@ -1,6 +1,7 @@
 import type { Request, RequestHandler, Response } from 'express';
 
 import {
+  acceptInvitationSchema,
   forgotPasswordSchema,
   patientOtpRequestSchema,
   patientOtpVerifySchema,
@@ -91,6 +92,12 @@ export function createAuthController(deps: {
     res.status(204).end();
   };
 
+  const acceptInvitation: RequestHandler = async (req, res) => {
+    const input = acceptInvitationSchema.parse(req.body);
+    const session = await staff.acceptInvitation(input.token, input.password, metaOf(req));
+    respondWithSession(res, REFRESH_COOKIES.staff, session);
+  };
+
   const sendEmailVerification: RequestHandler = async (req, res) => {
     await staff.sendEmailVerification(getStaffAuth(req).userId);
     res.status(202).json({ status: 'accepted' });
@@ -142,6 +149,7 @@ export function createAuthController(deps: {
     me,
     forgotPassword,
     resetPassword,
+    acceptInvitation,
     sendEmailVerification,
     verifyEmail,
     requestPatientOtp,

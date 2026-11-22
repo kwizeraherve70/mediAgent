@@ -8,7 +8,31 @@
       "en": "English",
       "rw": "Kinyarwanda",
       "fr": "Français"
-    }
+    },
+    "actions": {
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "saved": "Enregistré",
+      "cancel": "Annuler",
+      "add": "Ajouter",
+      "remove": "Retirer",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "close": "Fermer",
+      "create": "Créer",
+      "back": "Retour",
+      "retry": "Réessayer",
+      "signOut": "Se déconnecter",
+      "continue": "Continuer"
+    },
+    "states": {
+      "loading": "Chargement…",
+      "error": "Une erreur s'est produite lors du chargement de cette page."
+    },
+    "optional": "facultatif",
+    "required": "obligatoire",
+    "minutes": "{count, plural, one {# minute} other {# minutes}}",
+    "days": "{count, plural, one {# jour} other {# jours}}"
   },
   "metadata": {
     "title": "MediAgent AI",
@@ -23,5 +47,276 @@
     "title": "Page introuvable",
     "description": "La page que vous cherchez n'existe pas.",
     "backHome": "Retour à l'accueil"
+  },
+  "validation": {
+    "required": "Ce champ est obligatoire.",
+    "invalid": "Cette valeur n'est pas valide.",
+    "tooShort": "C'est trop court.",
+    "tooLong": "C'est trop long.",
+    "email": "Saisissez une adresse e-mail valide.",
+    "passwordLength": "Utilisez au moins 10 caractères.",
+    "passwordMismatch": "Les mots de passe ne correspondent pas.",
+    "phone": "Utilisez le format international, par exemple +250788123456.",
+    "number": "Saisissez un nombre."
+  },
+  "errors": {
+    "generic": "Une erreur s'est produite. Veuillez réessayer.",
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    "INVALID_CREDENTIALS": "E-mail ou mot de passe incorrect.",
+    "RATE_LIMITED": "Trop de tentatives. Patientez quelques minutes puis réessayez.",
+    "TOKEN_INVALID": "Ce lien est invalide ou a expiré.",
+    "INVALID_REFRESH_TOKEN": "Votre session a expiré. Veuillez vous reconnecter.",
+    "UNAUTHORIZED": "Votre session a expiré. Veuillez vous reconnecter.",
+    "CONFLICT": "Un élément avec ces informations existe déjà.",
+    "ALREADY_MEMBER": "Cette personne fait déjà partie de votre personnel.",
+    "ALREADY_DOCTOR": "Cette personne a déjà un profil de médecin.",
+    "ALREADY_ACTIVE": "Cette personne a déjà configuré son compte.",
+    "LAST_ADMIN": "Un hôpital doit garder au moins un administrateur actif.",
+    "CANNOT_DEMOTE_SELF": "Vous ne pouvez pas retirer vos propres droits d'administrateur. Demandez à un autre administrateur.",
+    "DEPARTMENT_NOT_FOUND": "Ce service n'existe pas ou est inactif.",
+    "FORBIDDEN_ROLE": "Votre rôle ne permet pas cette action.",
+    "FORBIDDEN_TENANT": "Vous n'avez pas accès à cet hôpital.",
+    "VALIDATION_ERROR": "Certaines informations ne sont pas valides. Vérifiez le formulaire et réessayez."
+  },
+  "weekdays": {
+    "1": "Lundi",
+    "2": "Mardi",
+    "3": "Mercredi",
+    "4": "Jeudi",
+    "5": "Vendredi",
+    "6": "Samedi",
+    "7": "Dimanche"
+  },
+  "roles": {
+    "HOSPITAL_ADMIN": "Administrateur",
+    "RECEPTIONIST": "Réceptionniste",
+    "DOCTOR": "Médecin",
+    "SUPER_ADMIN": "Administrateur de la plateforme"
+  },
+  "staffStatus": {
+    "ACTIVE": "Actif",
+    "INVITED": "Invité",
+    "INACTIVE": "Inactif"
+  },
+  "auth": {
+    "passwordHint": "Au moins 10 caractères.",
+    "login": {
+      "title": "Connexion du personnel",
+      "subtitle": "Connectez-vous pour gérer les rendez-vous de votre hôpital.",
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "submit": "Se connecter",
+      "forgot": "Mot de passe oublié ?"
+    },
+    "forgot": {
+      "title": "Réinitialiser votre mot de passe",
+      "subtitle": "Saisissez votre e-mail et nous vous enverrons un lien pour choisir un nouveau mot de passe.",
+      "submit": "Envoyer le lien",
+      "sent": "Si un compte existe pour cet e-mail, un lien de réinitialisation est en route. Il expire dans 30 minutes.",
+      "backToLogin": "Retour à la connexion"
+    },
+    "reset": {
+      "title": "Choisissez un nouveau mot de passe",
+      "password": "Nouveau mot de passe",
+      "confirm": "Confirmez le nouveau mot de passe",
+      "submit": "Enregistrer le mot de passe",
+      "success": "Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter.",
+      "missingToken": "Ce lien de réinitialisation est incomplet. Demandez-en un nouveau."
+    },
+    "verify": {
+      "title": "Confirmez votre e-mail",
+      "verifying": "Confirmation de votre adresse e-mail…",
+      "success": "Votre adresse e-mail est confirmée.",
+      "missingToken": "Ce lien de confirmation est incomplet."
+    },
+    "invitation": {
+      "title": "Configurez votre compte",
+      "subtitle": "Choisissez un mot de passe pour terminer la configuration de votre compte.",
+      "submit": "Créer le mot de passe et se connecter",
+      "missingToken": "Ce lien d'invitation est incomplet. Demandez à l'administrateur de votre hôpital de le renvoyer."
+    }
+  },
+  "dashboard": {
+    "nav": {
+      "label": "Navigation principale",
+      "overview": "Vue d'ensemble",
+      "hospital": "Profil de l'hôpital",
+      "departments": "Services",
+      "doctors": "Médecins",
+      "staff": "Personnel",
+      "holidays": "Jours fériés",
+      "policies": "Règles de réservation",
+      "myAvailability": "Mes disponibilités"
+    },
+    "shell": {
+      "openMenu": "Ouvrir le menu",
+      "closeMenu": "Fermer le menu",
+      "hospital": "Hôpital",
+      "noHospital": "Aucun hôpital",
+      "noHospitalHelp": "Votre compte n'est lié à aucun hôpital. Demandez à un administrateur de vous ajouter."
+    },
+    "forbidden": {
+      "title": "Non disponible pour votre rôle",
+      "description": "Demandez à un administrateur si vous avez besoin d'accéder à cette page."
+    },
+    "reception": {
+      "title": "Réception",
+      "description": "Le tableau des rendez-vous et la recherche de patients arrivent à la prochaine étape. Pour l'instant, les horaires des médecins sont gérés par l'administrateur."
+    },
+    "doctor": {
+      "title": "Mes disponibilités",
+      "description": "Définissez les heures où les patients peuvent réserver et bloquez vos absences.",
+      "noProfile": "Vous n'avez pas encore de profil de médecin dans cet hôpital. Demandez à l'administrateur d'en créer un."
+    }
+  },
+  "admin": {
+    "overview": {
+      "title": "Vue d'ensemble",
+      "description": "Configurez votre hôpital pour que les patients puissent réserver.",
+      "setupTitle": "Étapes de configuration",
+      "steps": {
+        "hospital": "Ajoutez les coordonnées de l'hôpital",
+        "departments": "Créez au moins un service",
+        "doctors": "Ajoutez vos médecins",
+        "schedule": "Définissez les horaires de chaque médecin",
+        "policy": "Vérifiez vos règles de réservation"
+      },
+      "done": "Terminé",
+      "todo": "À faire",
+      "counts": {
+        "departments": "Services",
+        "doctors": "Médecins",
+        "staff": "Membres du personnel"
+      }
+    },
+    "hospital": {
+      "title": "Profil de l'hôpital",
+      "description": "Coordonnées affichées aux patients et horaires d'ouverture.",
+      "profileTitle": "Informations",
+      "name": "Nom de l'hôpital",
+      "address": "Adresse",
+      "phone": "Téléphone",
+      "email": "E-mail de contact",
+      "defaultLocale": "Langue par défaut pour les patients",
+      "bookingLink": "Adresse de la page de réservation",
+      "timezone": "Fuseau horaire",
+      "hoursTitle": "Heures d'ouverture",
+      "hoursDescription": "Les jours sans horaires sont affichés comme fermés.",
+      "open": "Ouverture",
+      "close": "Fermeture",
+      "isOpen": "Ouvert le {day}",
+      "closed": "Fermé"
+    },
+    "departments": {
+      "title": "Services",
+      "description": "L'assistant IA utilise la description et les mots-clés de chaque service pour orienter les patients. Décrivez des services, pas des diagnostics.",
+      "add": "Ajouter un service",
+      "createTitle": "Nouveau service",
+      "editTitle": "Modifier le service",
+      "name": "Nom",
+      "descriptionLabel": "Description",
+      "keywords": "Mots-clés",
+      "keywordsHint": "Mots séparés par des virgules que les patients pourraient utiliser, dans n'importe quelle langue. Par exemple : heart, umutima, cœur.",
+      "sortOrder": "Ordre d'affichage",
+      "doctors": "{count, plural, =0 {Aucun médecin} one {# médecin} other {# médecins}}",
+      "inactive": "Inactif",
+      "deactivate": "Désactiver",
+      "activate": "Réactiver",
+      "showInactive": "Afficher les inactifs",
+      "empty": "Aucun service pour l'instant. Ajoutez le premier."
+    },
+    "doctors": {
+      "title": "Médecins",
+      "description": "Chaque médecin a un profil, des horaires hebdomadaires et des absences.",
+      "add": "Ajouter un médecin",
+      "createTitle": "Nouveau médecin",
+      "createHint": "Si cet e-mail est nouveau, nous enverrons une invitation pour définir un mot de passe. Le personnel existant garde son rôle.",
+      "email": "E-mail",
+      "fullName": "Nom complet",
+      "phone": "Téléphone",
+      "department": "Service",
+      "noDepartment": "Aucun service",
+      "titleField": "Spécialité ou titre",
+      "titlePlaceholder": "ex. Cardiologue",
+      "bio": "Courte biographie",
+      "slotMinutes": "Durée d'un rendez-vous (minutes)",
+      "maxDailyBookings": "Nombre maximal de rendez-vous par jour",
+      "maxDailyHint": "Laissez vide pour aucune limite.",
+      "minNoticeMinutes": "Délai minimal avant un rendez-vous (minutes)",
+      "requiresApproval": "Le médecin doit approuver chaque réservation",
+      "requiresApprovalHint": "Les réservations restent en attente jusqu'à l'approbation du médecin.",
+      "isBookable": "Les patients peuvent réserver ce médecin",
+      "notBookable": "Non réservable",
+      "empty": "Aucun médecin pour l'instant. Ajoutez le premier.",
+      "profileTitle": "Profil",
+      "back": "Tous les médecins",
+      "open": "Gérer"
+    },
+    "schedule": {
+      "title": "Horaires hebdomadaires",
+      "description": "Heures récurrentes pendant lesquelles les patients peuvent réserver. Les pauses doivent être comprises dans les heures de travail.",
+      "working": "Travaille",
+      "off": "Repos",
+      "addHours": "Ajouter des heures",
+      "addBreak": "Ajouter une pause",
+      "hours": "Heures",
+      "breaks": "Pauses",
+      "from": "De",
+      "to": "À",
+      "errors": {
+        "order": "{day} : chaque heure de début doit précéder l'heure de fin.",
+        "overlap": "{day} : ces horaires se chevauchent.",
+        "breakOutside": "{day} : une pause doit être comprise dans les heures de travail."
+      }
+    },
+    "timeBlocks": {
+      "title": "Absences",
+      "description": "Périodes ponctuelles où le médecin ne reçoit pas, comme un congé ou une conférence.",
+      "add": "Bloquer une période",
+      "start": "Début",
+      "end": "Fin",
+      "reason": "Motif",
+      "empty": "Aucune absence à venir.",
+      "timezoneNote": "Les heures sont dans le fuseau horaire de l'hôpital ({timezone}).",
+      "orderError": "La fin doit être après le début."
+    },
+    "staff": {
+      "title": "Personnel",
+      "description": "Les personnes qui peuvent se connecter pour gérer cet hôpital. Les médecins s'ajoutent depuis la page Médecins.",
+      "invite": "Inviter",
+      "inviteTitle": "Inviter un membre du personnel",
+      "inviteHint": "Il ou elle recevra un e-mail pour définir son mot de passe.",
+      "email": "E-mail",
+      "fullName": "Nom complet",
+      "role": "Rôle",
+      "status": "Statut",
+      "actions": "Actions",
+      "makeAdmin": "Nommer administrateur",
+      "makeReceptionist": "Nommer réceptionniste",
+      "deactivate": "Désactiver",
+      "reactivate": "Réactiver",
+      "resend": "Renvoyer l'invitation",
+      "resent": "Invitation renvoyée.",
+      "you": "Vous",
+      "doctorProfile": "A un profil de médecin"
+    },
+    "holidays": {
+      "title": "Jours fériés",
+      "description": "Jours où tout l'hôpital est fermé. Les patients ne peuvent pas réserver à ces dates.",
+      "date": "Date",
+      "name": "Nom",
+      "add": "Ajouter un jour férié",
+      "empty": "Aucun jour férié à venir."
+    },
+    "policies": {
+      "title": "Règles de réservation",
+      "description": "Règles appliquées à chaque réservation dans cet hôpital.",
+      "horizonDays": "Jusqu'à combien de jours à l'avance les patients peuvent réserver",
+      "horizonHint": "Entre 1 et 365.",
+      "cancelCutoff": "Délai limite d'annulation avant un rendez-vous (minutes)",
+      "cancelCutoffHint": "Passé ce délai, les patients doivent appeler l'hôpital pour annuler.",
+      "holdMinutes": "Durée de réservation temporaire d'un créneau pendant la confirmation (minutes)",
+      "holdHint": "Entre 1 et 30."
+    }
   }
 }

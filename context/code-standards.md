@@ -47,7 +47,11 @@
 ## Frontend (Next.js)
 
 - Server Components by default. Add `"use client"` only for interactivity (chat, forms, editors).
-- Data fetching goes through `lib/api.ts` (a typed client). Use TanStack Query in client components.
+- Data fetching goes through `lib/api/client.ts` (`api<T>(path, { method, body })`). Each feature has an `api.ts` of TanStack Query hooks (`useDoctors`, `useSaveSchedule`…), with query keys starting `[resource, hospitalId, …]`. Mutations invalidate or set the affected keys.
+- Hospital-scoped hooks get their base path from `useHospitalApi()`. Never build `/hospitals/:id` paths by hand in components.
+- Forms use react-hook-form + `zodResolver`, reusing `@mediagent/shared` schemas where the shapes match. Show errors through `useFieldError()` (Zod's English messages are never displayed) and API errors through `useErrorMessage()`.
+- **A `<select>` whose options load asynchronously is registered only after the options exist.** Otherwise the browser falls back to the first option and a save silently overwrites the value (bug found and fixed in Phase 2, `DoctorFields.tsx`).
+- Pages that need URL tokens read the `searchParams` promise in the server page and pass a prop down. Don't use `useSearchParams` (it needs a Suspense boundary in Next 16).
 - Function components with named exports. `page.tsx` and `layout.tsx` use default exports as Next requires.
 - One component per file, and the file name matches the component. The props interface is `<Component>Props`.
 - Feature code lives in `features/<feature>/`. Only reusable pieces go in `components/`.

@@ -13,10 +13,17 @@ import { createAuditRepo } from '@/modules/audit/repo';
 import { createAuditLogger } from '@/modules/audit/service';
 import { createAuthRepo } from '@/modules/auth/repo';
 import { createAuthRouter } from '@/modules/auth/routes';
+import { createDepartmentsRepo } from '@/modules/departments/repo';
+import { createDepartmentsRouter } from '@/modules/departments/routes';
+import { createDepartmentsService } from '@/modules/departments/service';
+import { createDoctorsRouter } from '@/modules/doctors/routes';
+import { createDoctorsService } from '@/modules/doctors/service';
 import { createHealthRouter } from '@/modules/health/routes';
 import type { HealthCheck } from '@/modules/health/service';
 import { createHospitalsRepo } from '@/modules/hospitals/repo';
 import { createHospitalsRouter, createPublicHospitalsRouter } from '@/modules/hospitals/routes';
+import { createStaffRouter } from '@/modules/staff/routes';
+import { createStaffService } from '@/modules/staff/service';
 
 export interface ApiConfig {
   webUrl: string;
@@ -45,6 +52,28 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   const authenticate = createAuthenticate(deps.signer);
   const tenant = createTenantMiddleware(authRepo.findActiveMembershipRole);
 
+  const staff = createStaffService({
+    prisma: deps.prisma,
+    audit,
+    mailer: deps.mailer,
+    clock: deps.clock,
+    webUrl: deps.config.webUrl,
+  });
+  const departments = createDepartmentsService({
+    repo: createDepartmentsRepo(deps.prisma),
+    audit,
+  });
+  const doctors = createDoctorsService({ prisma: deps.prisma, staff, audit, clock: deps.clock });
+  const hospitalsDeps = { repo: hospitalsRepo, audit, clock: deps.clock };
+
+  // Every tenant-scoped router sits behind authenticate + tenant.
+  const tenantRouter = Router({ mergeParams: true });
+  tenantRouter.use(authenticate, tenant);
+  tenantRouter.use('/staff', createStaffRouter(staff));
+  tenantRouter.use('/departments', createDepartmentsRouter(departments));
+  tenantRouter.use('/doctors', createDoctorsRouter(doctors));
+  tenantRouter.use('/', createHospitalsRouter(hospitalsDeps));
+
   const router = Router();
   router.use('/health', createHealthRouter({ checks: deps.healthChecks }));
   router.use(
@@ -61,12 +90,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       config: deps.config,
     }),
   );
-  router.use('/public/hospitals', createPublicHospitalsRouter({ repo: hospitalsRepo }));
-  router.use(
-    '/hospitals/:hospitalId',
-    authenticate,
-    tenant,
-    createHospitalsRouter({ repo: hospitalsRepo }),
-  );
+  router.use('/public/hospitals', createPublicHospitalsRouter(hospitalsDeps));
+  router.use('/hospitals/:hospitalId', tenantRouter);
   return router;
 }

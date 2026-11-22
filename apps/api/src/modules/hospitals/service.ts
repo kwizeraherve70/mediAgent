@@ -1,38 +1,76 @@
-import type { HospitalDto, HospitalMemberDto, PublicHospitalDto } from '@mediagent/shared';
+import type {
+  BookingPolicyDto,
+  BookingPolicyInput,
+  CreateHolidayInput,
+  HolidayDto,
+  HospitalDto,
+  OperatingHoursDto,
+  OperatingHoursInput,
+  PublicHospitalDto,
+  UpdateHospitalInput,
+} from '@mediagent/shared';
 
+import type { Clock } from '@/lib/clock';
 import { AppError } from '@/lib/errors';
+import type { AuditLogger } from '@/modules/audit/service';
 import type { TenantContext } from '@/types/auth';
 
 import type { HospitalsRepo } from './repo';
 
+export const DEFAULT_BOOKING_POLICY: BookingPolicyDto = {
+  horizonDays: 30,
+  cancelCutoffMinutes: 120,
+  holdMinutes: 5,
+};
+
 const notFound = () => new AppError('HOSPITAL_NOT_FOUND', 404, 'Hospital not found');
 
-export function createHospitalsService(repo: HospitalsRepo) {
+/** Postgres DATE ↔ "YYYY-MM-DD" without timezone drift. */
+const toDate = (isoDate: string) => new Date(`${isoDate}T00:00:00.000Z`);
+const fromDate = (date: Date) => date.toISOString().slice(0, 10);
+
+export function createHospitalsService(deps: {
+  repo: HospitalsRepo;
+  audit: AuditLogger;
+  clock: Clock;
+}) {
+  const { repo, audit } = deps;
+
+  const record = (ctx: TenantContext, action: string, metadata?: object) =>
+    audit.record({
+      action,
+      actorType: 'USER',
+      actorId: ctx.actorId,
+      hospitalId: ctx.hospitalId,
+      entityType: 'hospital',
+      entityId: ctx.hospitalId,
+      ...(metadata && { metadata: metadata as never }),
+    });
+
+  function toDto(hospital: NonNullable<Awaited<ReturnType<HospitalsRepo['findById']>>>) {
+    return {
+      id: hospital.id,
+      slug: hospital.slug,
+      name: hospital.name,
+      address: hospital.address,
+      phone: hospital.phone,
+      email: hospital.email,
+      timezone: hospital.timezone,
+      defaultLocale: hospital.defaultLocale,
+    } satisfies HospitalDto;
+  }
+
   return {
     async get(ctx: TenantContext): Promise<HospitalDto> {
       const hospital = await repo.findById(ctx.hospitalId);
       if (!hospital) throw notFound();
-      return {
-        id: hospital.id,
-        slug: hospital.slug,
-        name: hospital.name,
-        address: hospital.address,
-        phone: hospital.phone,
-        email: hospital.email,
-        timezone: hospital.timezone,
-        defaultLocale: hospital.defaultLocale,
-      };
+      return toDto(hospital);
     },
 
-    async listMembers(ctx: TenantContext): Promise<HospitalMemberDto[]> {
-      const members = await repo.listMembers(ctx.hospitalId);
-      return members.map((m) => ({
-        userId: m.user.id,
-        fullName: m.user.fullName,
-        email: m.user.email,
-        role: m.role,
-        isActive: m.isActive && m.user.isActive,
-      }));
+    async update(ctx: TenantContext, input: UpdateHospitalInput): Promise<HospitalDto> {
+      const updated = await repo.update(ctx.hospitalId, input);
+      await record(ctx, 'hospital.updated', { fields: Object.keys(input) });
+      return toDto(updated);
     },
 
     async getPublic(slug: string): Promise<PublicHospitalDto> {
@@ -46,6 +84,65 @@ export function createHospitalsService(repo: HospitalsRepo) {
         timezone: hospital.timezone,
         defaultLocale: hospital.defaultLocale,
       };
+    },
+
+    async getOperatingHours(ctx: TenantContext): Promise<OperatingHoursDto> {
+      const rows = await repo.listOperatingHours(ctx.hospitalId);
+      return {
+        days: rows.map((r) => ({
+          weekday: r.weekday,
+          openMinute: r.openMinute,
+          closeMinute: r.closeMinute,
+        })),
+      };
+    },
+
+    async replaceOperatingHours(
+      ctx: TenantContext,
+      input: OperatingHoursInput,
+    ): Promise<OperatingHoursDto> {
+      await repo.replaceOperatingHours(ctx.hospitalId, input.days);
+      await record(ctx, 'hospital.operating_hours_updated');
+      return this.getOperatingHours(ctx);
+    },
+
+    /** Upcoming holidays (from today, UTC date). */
+    async listHolidays(ctx: TenantContext): Promise<HolidayDto[]> {
+      const today = toDate(fromDate(deps.clock()));
+      const rows = await repo.listHolidays(ctx.hospitalId, today);
+      return rows.map((h) => ({ id: h.id, date: fromDate(h.date), name: h.name }));
+    },
+
+    async createHoliday(ctx: TenantContext, input: CreateHolidayInput): Promise<HolidayDto> {
+      const holiday = await repo.createHoliday(ctx.hospitalId, toDate(input.date), input.name);
+      await record(ctx, 'hospital.holiday_created', { date: input.date });
+      return { id: holiday.id, date: fromDate(holiday.date), name: holiday.name };
+    },
+
+    async deleteHoliday(ctx: TenantContext, holidayId: string): Promise<void> {
+      if ((await repo.deleteHoliday(ctx.hospitalId, holidayId)) === 0) {
+        throw new AppError('HOLIDAY_NOT_FOUND', 404, 'Holiday not found');
+      }
+      await record(ctx, 'hospital.holiday_deleted', { holidayId });
+    },
+
+    async getBookingPolicy(ctx: TenantContext): Promise<BookingPolicyDto> {
+      const policy = await repo.findBookingPolicy(ctx.hospitalId);
+      if (!policy) return DEFAULT_BOOKING_POLICY;
+      return {
+        horizonDays: policy.horizonDays,
+        cancelCutoffMinutes: policy.cancelCutoffMinutes,
+        holdMinutes: policy.holdMinutes,
+      };
+    },
+
+    async updateBookingPolicy(
+      ctx: TenantContext,
+      input: BookingPolicyInput,
+    ): Promise<BookingPolicyDto> {
+      await repo.upsertBookingPolicy(ctx.hospitalId, input);
+      await record(ctx, 'hospital.booking_policy_updated', input);
+      return input;
     },
   };
 }

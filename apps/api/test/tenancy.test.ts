@@ -8,6 +8,8 @@ import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  asUser,
+  createDoctorFixture,
   createTestApp,
   loginPatient,
   loginStaff,
@@ -51,9 +53,9 @@ describe('multi-tenant isolation', () => {
     );
 
     it.each(['adminA', 'receptionA', 'doctorA', 'patientA'])(
-      '%s → GET /hospitals/{B}/members is 403 FORBIDDEN_TENANT',
+      '%s → GET /hospitals/{B}/staff is 403 FORBIDDEN_TENANT',
       async (who) => {
-        const res = await get(`/api/v1/hospitals/${fixture.hospitalB.id}/members`, who);
+        const res = await get(`/api/v1/hospitals/${fixture.hospitalB.id}/staff`, who);
         expect(res.status).toBe(403);
         expect(res.body.error.code).toBe('FORBIDDEN_TENANT');
         expect(JSON.stringify(res.body)).not.toContain('admin@b.test');
@@ -61,7 +63,7 @@ describe('multi-tenant isolation', () => {
     );
 
     it('Hospital B admin cannot reach Hospital A either', async () => {
-      const res = await get(`/api/v1/hospitals/${fixture.hospitalA.id}/members`, 'adminB');
+      const res = await get(`/api/v1/hospitals/${fixture.hospitalA.id}/staff`, 'adminB');
       expect(res.status).toBe(403);
     });
   });
@@ -76,8 +78,8 @@ describe('multi-tenant isolation', () => {
       },
     );
 
-    it('only HOSPITAL_ADMIN can list members (role check inside the tenant)', async () => {
-      const path = `/api/v1/hospitals/${fixture.hospitalA.id}/members`;
+    it('only HOSPITAL_ADMIN can list staff (role check inside the tenant)', async () => {
+      const path = `/api/v1/hospitals/${fixture.hospitalA.id}/staff`;
       const admin = await get(path, 'adminA');
       expect(admin.status).toBe(200);
       expect(admin.body.items.map((m: { email: string }) => m.email).sort()).toEqual([
@@ -97,7 +99,7 @@ describe('multi-tenant isolation', () => {
   describe('super admin', () => {
     it('can reach every hospital', async () => {
       for (const hospital of [fixture.hospitalA, fixture.hospitalB]) {
-        expect((await get(`/api/v1/hospitals/${hospital.id}/members`, 'superAdmin')).status).toBe(
+        expect((await get(`/api/v1/hospitals/${hospital.id}/staff`, 'superAdmin')).status).toBe(
           200,
         );
       }
@@ -136,6 +138,130 @@ describe('multi-tenant isolation', () => {
         .set('Authorization', `Bearer ${accessToken}`);
       expect(res.status).toBe(403);
     });
+  });
+});
+
+describe('Phase 2 routes: tenant isolation', () => {
+  let ctx: ReturnType<typeof createTestApp>;
+  let fixture: Awaited<ReturnType<typeof seedTwoTenants>>;
+  let adminA: ReturnType<typeof asUser>;
+  let foreign: Awaited<ReturnType<typeof createDoctorFixture>>;
+  let own: Awaited<ReturnType<typeof createDoctorFixture>>;
+
+  beforeAll(async () => {
+    await resetDatabase();
+    fixture = await seedTwoTenants();
+    ctx = createTestApp();
+    own = await createDoctorFixture(fixture.hospitalA.id, fixture.users.doctorA.id);
+    foreign = await createDoctorFixture(fixture.hospitalB.id, fixture.users.adminB.id);
+    adminA = asUser(ctx.app, (await loginStaff(ctx.app, 'admin@a.test')).accessToken);
+  });
+
+  it.each([
+    ['GET', 'staff'],
+    ['GET', 'departments'],
+    ['GET', 'doctors'],
+    ['GET', 'operating-hours'],
+    ['GET', 'holidays'],
+    ['GET', 'booking-policy'],
+  ])('Hospital A admin → %s /hospitals/{B}/%s is 403', async (_method, path) => {
+    const res = await adminA.get(`/api/v1/hospitals/${fixture.hospitalB.id}/${path}`);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN_TENANT');
+  });
+
+  it('Hospital A admin cannot write to Hospital B', async () => {
+    const b = `/api/v1/hospitals/${fixture.hospitalB.id}`;
+    for (const res of [
+      await adminA.patch(b, { name: 'Hijacked' }),
+      await adminA.post(`${b}/departments`, { name: 'Injected' }),
+      await adminA.put(`${b}/booking-policy`, {
+        horizonDays: 1,
+        cancelCutoffMinutes: 0,
+        holdMinutes: 1,
+      }),
+      await adminA.post(`${b}/staff`, {
+        email: 'spy@x.test',
+        fullName: 'Spy',
+        role: 'HOSPITAL_ADMIN',
+      }),
+    ]) {
+      expect(res.status).toBe(403);
+    }
+    const hospitalB = await testPrisma.hospital.findUniqueOrThrow({
+      where: { id: fixture.hospitalB.id },
+    });
+    expect(hospitalB.name).toBe('Hospital B');
+  });
+
+  it("Hospital B's resource ids are invisible through Hospital A's path (404, not 403)", async () => {
+    const a = `/api/v1/hospitals/${fixture.hospitalA.id}`;
+    expect((await adminA.get(`${a}/doctors/${foreign.doctor.id}`)).status).toBe(404);
+    expect((await adminA.get(`${a}/doctors/${foreign.doctor.id}/schedule`)).status).toBe(404);
+    expect(
+      (
+        await adminA.put(`${a}/doctors/${foreign.doctor.id}/schedule`, {
+          workingHours: [],
+          breaks: [],
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (await adminA.patch(`${a}/departments/${foreign.department.id}`, { name: 'Renamed' })).status,
+    ).toBe(404);
+    expect(
+      (await adminA.patch(`${a}/doctors/${own.doctor.id}`, { departmentId: foreign.department.id }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await adminA.patch(`${a}/staff/${fixture.users.adminB.id}`, { isActive: false })).status,
+    ).toBe(404);
+
+    const dept = await testPrisma.department.findUniqueOrThrow({
+      where: { id: foreign.department.id },
+    });
+    expect(dept.name).toBe('Cardiology');
+  });
+
+  it("can't delete another hospital's time block via own doctor", async () => {
+    const block = await testPrisma.timeBlock.create({
+      data: {
+        hospitalId: fixture.hospitalB.id,
+        doctorId: foreign.doctor.id,
+        startsAt: new Date('2030-01-01T08:00:00Z'),
+        endsAt: new Date('2030-01-01T10:00:00Z'),
+      },
+    });
+    const a = `/api/v1/hospitals/${fixture.hospitalA.id}`;
+    expect(
+      (await adminA.delete(`${a}/doctors/${own.doctor.id}/time-blocks/${block.id}`)).status,
+    ).toBe(404);
+    expect(await testPrisma.timeBlock.count({ where: { id: block.id } })).toBe(1);
+  });
+
+  it('the database refuses a schedule row that mixes hospitals (composite foreign key)', async () => {
+    await expect(
+      testPrisma.workingHours.create({
+        data: {
+          hospitalId: fixture.hospitalA.id,
+          doctorId: foreign.doctor.id,
+          weekday: 1,
+          startMinute: 480,
+          endMinute: 600,
+        },
+      }),
+    ).rejects.toThrow(/Foreign key constraint/);
+  });
+
+  it('patients cannot read staff-only configuration of their own hospital', async () => {
+    const patient = asUser(
+      ctx.app,
+      (await loginPatient(ctx, 'hospital-a', '+250788000009')).accessToken,
+    );
+    const a = `/api/v1/hospitals/${fixture.hospitalA.id}`;
+    for (const path of ['staff', 'departments', 'doctors', 'operating-hours', 'booking-policy']) {
+      expect((await patient.get(`${a}/${path}`)).status).toBe(403);
+    }
   });
 });
 

@@ -8,7 +8,31 @@
       "en": "English",
       "rw": "Kinyarwanda",
       "fr": "Français"
-    }
+    },
+    "actions": {
+      "save": "Bika",
+      "saving": "Biri kubikwa…",
+      "saved": "Byabitswe",
+      "cancel": "Hagarika",
+      "add": "Ongeraho",
+      "remove": "Kuramo",
+      "edit": "Hindura",
+      "delete": "Siba",
+      "close": "Funga",
+      "create": "Kora",
+      "back": "Subira inyuma",
+      "retry": "Ongera ugerageze",
+      "signOut": "Sohoka",
+      "continue": "Komeza"
+    },
+    "states": {
+      "loading": "Biri gufunguka…",
+      "error": "Habaye ikibazo mu gufungura iyi paji."
+    },
+    "optional": "si ngombwa",
+    "required": "ni ngombwa",
+    "minutes": "{count, plural, one {umunota #} other {iminota #}}",
+    "days": "{count, plural, one {umunsi #} other {iminsi #}}"
   },
   "metadata": {
     "title": "MediAgent AI",
@@ -23,5 +47,276 @@
     "title": "Paji ntiyabonetse",
     "description": "Paji ushaka ntibaho.",
     "backHome": "Subira ahabanza"
+  },
+  "validation": {
+    "required": "Iki gice kigomba kuzuzwa.",
+    "invalid": "Ibyo wanditse ntibyemewe.",
+    "tooShort": "Ni bigufi cyane.",
+    "tooLong": "Ni birebire cyane.",
+    "email": "Andika imeli yemewe.",
+    "passwordLength": "Koresha nibura inyuguti 10.",
+    "passwordMismatch": "Amagambobanga ntahura.",
+    "phone": "Koresha imiterere mpuzamahanga, urugero +250788123456.",
+    "number": "Andika umubare."
+  },
+  "errors": {
+    "generic": "Habaye ikibazo. Ongera ugerageze.",
+    "network": "Ntibishoboka kugera kuri seriveri. Reba interineti yawe hanyuma wongere ugerageze.",
+    "INVALID_CREDENTIALS": "Imeli cyangwa ijambobanga si byo.",
+    "RATE_LIMITED": "Wagerageje inshuro nyinshi. Tegereza iminota mike hanyuma wongere ugerageze.",
+    "TOKEN_INVALID": "Iyi link ntikora cyangwa yarengeje igihe.",
+    "INVALID_REFRESH_TOKEN": "Igihe cyawe cyarangiye. Ongera winjire.",
+    "UNAUTHORIZED": "Igihe cyawe cyarangiye. Ongera winjire.",
+    "CONFLICT": "Hari ikindi gisanzweho gifite ibi bisobanuro.",
+    "ALREADY_MEMBER": "Uyu muntu asanzwe ari mu bakozi bawe.",
+    "ALREADY_DOCTOR": "Uyu muntu asanzwe afite umwirondoro wa muganga.",
+    "ALREADY_ACTIVE": "Uyu muntu yamaze gutunganya konti ye.",
+    "LAST_ADMIN": "Ibitaro bigomba kugumana nibura umuyobozi umwe ukora.",
+    "CANNOT_DEMOTE_SELF": "Ntushobora kwiyambura uburenganzira bw'ubuyobozi. Saba undi muyobozi.",
+    "DEPARTMENT_NOT_FOUND": "Iyo serivisi ntibaho cyangwa ntikora.",
+    "FORBIDDEN_ROLE": "Inshingano zawe ntizikwemerera iki gikorwa.",
+    "FORBIDDEN_TENANT": "Nta burenganzira ufite kuri ibi bitaro.",
+    "VALIDATION_ERROR": "Hari ibisobanuro bitemewe. Reba ifishi hanyuma wongere ugerageze."
+  },
+  "weekdays": {
+    "1": "Kuwa mbere",
+    "2": "Kuwa kabiri",
+    "3": "Kuwa gatatu",
+    "4": "Kuwa kane",
+    "5": "Kuwa gatanu",
+    "6": "Kuwa gatandatu",
+    "7": "Ku cyumweru"
+  },
+  "roles": {
+    "HOSPITAL_ADMIN": "Umuyobozi w'ibitaro",
+    "RECEPTIONIST": "Umwakirizi",
+    "DOCTOR": "Muganga",
+    "SUPER_ADMIN": "Umuyobozi wa porogaramu"
+  },
+  "staffStatus": {
+    "ACTIVE": "Arakora",
+    "INVITED": "Yatumiwe",
+    "INACTIVE": "Ntakora"
+  },
+  "auth": {
+    "passwordHint": "Nibura inyuguti 10.",
+    "login": {
+      "title": "Kwinjira kw'abakozi",
+      "subtitle": "Injira kugira ngo ucunge gahunda z'ibitaro byawe.",
+      "email": "Imeli",
+      "password": "Ijambobanga",
+      "submit": "Injira",
+      "forgot": "Wibagiwe ijambobanga?"
+    },
+    "forgot": {
+      "title": "Hindura ijambobanga",
+      "subtitle": "Andika imeli yawe tukoherereze link yo guhitamo ijambobanga rishya.",
+      "submit": "Ohereza link",
+      "sent": "Niba hari konti ifite iyo imeli, link yo guhindura ijambobanga iri mu nzira. Izarangira mu minota 30.",
+      "backToLogin": "Subira ku kwinjira"
+    },
+    "reset": {
+      "title": "Hitamo ijambobanga rishya",
+      "password": "Ijambobanga rishya",
+      "confirm": "Emeza ijambobanga rishya",
+      "submit": "Bika ijambobanga rishya",
+      "success": "Ijambobanga ryawe ryahinduwe. Ubu ushobora kwinjira.",
+      "missingToken": "Iyi link ntiyuzuye. Saba indi nshya."
+    },
+    "verify": {
+      "title": "Emeza imeli yawe",
+      "verifying": "Turi kwemeza aderesi ya imeli yawe…",
+      "success": "Aderesi ya imeli yawe yemejwe.",
+      "missingToken": "Iyi link yo kwemeza ntiyuzuye."
+    },
+    "invitation": {
+      "title": "Tunganya konti yawe",
+      "subtitle": "Hitamo ijambobanga kugira ngo urangize gutunganya konti yawe.",
+      "submit": "Kora ijambobanga hanyuma winjire",
+      "missingToken": "Iyi link y'ubutumire ntiyuzuye. Saba umuyobozi w'ibitaro kuyikoherereza bundi bushya."
+    }
+  },
+  "dashboard": {
+    "nav": {
+      "label": "Urutonde rw'ingenzi",
+      "overview": "Incamake",
+      "hospital": "Umwirondoro w'ibitaro",
+      "departments": "Serivisi",
+      "doctors": "Abaganga",
+      "staff": "Abakozi",
+      "holidays": "Iminsi y'ikiruhuko",
+      "policies": "Amategeko yo gufata gahunda",
+      "myAvailability": "Igihe mboneka"
+    },
+    "shell": {
+      "openMenu": "Fungura menu",
+      "closeMenu": "Funga menu",
+      "hospital": "Ibitaro",
+      "noHospital": "Nta bitaro",
+      "noHospitalHelp": "Konti yawe ntiri ku bitaro ibyo ari byo byose. Saba umuyobozi w'ibitaro kukongeramo."
+    },
+    "forbidden": {
+      "title": "Ntibyemewe ku nshingano zawe",
+      "description": "Saba umuyobozi w'ibitaro niba ukeneye kugera kuri iyi paji."
+    },
+    "reception": {
+      "title": "Kwakira",
+      "description": "Urutonde rwa gahunda no gushakisha abarwayi bizaza mu cyiciro gikurikira. Ubu, gahunda z'abaganga zicungwa n'umuyobozi w'ibitaro."
+    },
+    "doctor": {
+      "title": "Igihe mboneka",
+      "description": "Shyiraho amasaha abarwayi bashobora gufatiramo gahunda nawe, kandi uhagarike igihe udahari.",
+      "noProfile": "Nta mwirondoro wa muganga ufite kuri ibi bitaro. Saba umuyobozi w'ibitaro kuwukora."
+    }
+  },
+  "admin": {
+    "overview": {
+      "title": "Incamake",
+      "description": "Tunganya ibitaro byawe kugira ngo abarwayi batangire gufata gahunda.",
+      "setupTitle": "Intambwe zo gutunganya",
+      "steps": {
+        "hospital": "Ongeraho aho ibitaro biherereye n'uburyo bwo kubivugisha",
+        "departments": "Kora nibura serivisi imwe",
+        "doctors": "Ongeraho abaganga bawe",
+        "schedule": "Shyiraho amasaha ya buri muganga",
+        "policy": "Suzuma amategeko yo gufata gahunda"
+      },
+      "done": "Byarangiye",
+      "todo": "Bitarakorwa",
+      "counts": {
+        "departments": "Serivisi",
+        "doctors": "Abaganga",
+        "staff": "Abakozi"
+      }
+    },
+    "hospital": {
+      "title": "Umwirondoro w'ibitaro",
+      "description": "Ibisobanuro abarwayi babona n'igihe ibitaro bifunguye.",
+      "profileTitle": "Ibisobanuro",
+      "name": "Izina ry'ibitaro",
+      "address": "Aderesi",
+      "phone": "Telefoni",
+      "email": "Imeli yo kuvugana",
+      "defaultLocale": "Ururimi rusanzwe ku barwayi",
+      "bookingLink": "Aderesi ya paji yo gufata gahunda",
+      "timezone": "Isaha y'akarere",
+      "hoursTitle": "Amasaha y'akazi",
+      "hoursDescription": "Iminsi idafite amasaha igaragara nk'ifunze.",
+      "open": "Bifungura",
+      "close": "Bifunga",
+      "isOpen": "Bifunguye {day}",
+      "closed": "Birafunze"
+    },
+    "departments": {
+      "title": "Serivisi",
+      "description": "Umufasha wa AI akoresha ibisobanuro n'amagambo y'ingenzi ya buri serivisi kugira ngo ayobore umurwayi. Sobanura serivisi, ntabwo ari indwara.",
+      "add": "Ongeraho serivisi",
+      "createTitle": "Serivisi nshya",
+      "editTitle": "Hindura serivisi",
+      "name": "Izina",
+      "descriptionLabel": "Ibisobanuro",
+      "keywords": "Amagambo y'ingenzi",
+      "keywordsHint": "Amagambo atandukanyijwe n'akitso abarwayi bashobora gukoresha, mu rurimi urwo ari rwo rwose. Urugero: heart, umutima, cœur.",
+      "sortOrder": "Uko bikurikirana",
+      "doctors": "{count, plural, =0 {Nta muganga} one {Muganga #} other {Abaganga #}}",
+      "inactive": "Ntikora",
+      "deactivate": "Hagarika",
+      "activate": "Ongera ukoreshe",
+      "showInactive": "Erekana izidakora",
+      "empty": "Nta serivisi irahari. Ongeraho iya mbere."
+    },
+    "doctors": {
+      "title": "Abaganga",
+      "description": "Buri muganga afite umwirondoro, amasaha y'icyumweru n'igihe adahari.",
+      "add": "Ongeraho muganga",
+      "createTitle": "Muganga mushya",
+      "createHint": "Niba iyi imeli ari nshya, tuzohereza ubutumire bwo gushyiraho ijambobanga. Abakozi basanzwe bagumana inshingano zabo.",
+      "email": "Imeli",
+      "fullName": "Amazina yose",
+      "phone": "Telefoni",
+      "department": "Serivisi",
+      "noDepartment": "Nta serivisi",
+      "titleField": "Ubuhanga cyangwa umwanya",
+      "titlePlaceholder": "urugero: Muganga w'umutima",
+      "bio": "Incamake y'umwirondoro",
+      "slotMinutes": "Igihe cya gahunda imwe (iminota)",
+      "maxDailyBookings": "Umubare ntarengwa wa gahunda ku munsi",
+      "maxDailyHint": "Siga ubusa niba nta karimbi.",
+      "minNoticeMinutes": "Igihe gito ntarengwa mbere ya gahunda (iminota)",
+      "requiresApproval": "Muganga agomba kwemeza buri gahunda",
+      "requiresApprovalHint": "Gahunda zitegereza kugeza muganga azemeje.",
+      "isBookable": "Abarwayi bashobora gufata gahunda kuri uyu muganga",
+      "notBookable": "Ntashobora gufatirwa gahunda",
+      "empty": "Nta muganga urahari. Ongeraho uwa mbere.",
+      "profileTitle": "Umwirondoro",
+      "back": "Abaganga bose",
+      "open": "Cunga"
+    },
+    "schedule": {
+      "title": "Amasaha y'icyumweru",
+      "description": "Amasaha asubirwamo abarwayi bashobora gufatiramo gahunda. Ikiruhuko kigomba kuba mu masaha y'akazi.",
+      "working": "Arakora",
+      "off": "Ntakora",
+      "addHours": "Ongeraho amasaha",
+      "addBreak": "Ongeraho ikiruhuko",
+      "hours": "Amasaha",
+      "breaks": "Ibiruhuko",
+      "from": "Kuva",
+      "to": "Kugeza",
+      "errors": {
+        "order": "{day}: isaha yo gutangira igomba kuba mbere y'iyo kurangiza.",
+        "overlap": "{day}: aya masaha arahurirana.",
+        "breakOutside": "{day}: ikiruhuko kigomba kuba mu masaha y'akazi."
+      }
+    },
+    "timeBlocks": {
+      "title": "Igihe adahari",
+      "description": "Igihe kimwe muganga atabasha kwakira abarwayi, nko mu kiruhuko cyangwa mu nama.",
+      "add": "Hagarika igihe",
+      "start": "Gitangira",
+      "end": "Kirangira",
+      "reason": "Impamvu",
+      "empty": "Nta gihe adahari giteganyijwe.",
+      "timezoneNote": "Amasaha ari mu isaha y'akarere k'ibitaro ({timezone}).",
+      "orderError": "Igihe cyo kurangira kigomba kuba nyuma y'icyo gutangira."
+    },
+    "staff": {
+      "title": "Abakozi",
+      "description": "Abashobora kwinjira bagacunga ibi bitaro. Abaganga bongerwamo kuri paji y'Abaganga.",
+      "invite": "Tumira umukozi",
+      "inviteTitle": "Tumira umukozi",
+      "inviteHint": "Azakira imeli yo gushyiraho ijambobanga.",
+      "email": "Imeli",
+      "fullName": "Amazina yose",
+      "role": "Inshingano",
+      "status": "Uko ahagaze",
+      "actions": "Ibikorwa",
+      "makeAdmin": "Mugire umuyobozi",
+      "makeReceptionist": "Mugire umwakirizi",
+      "deactivate": "Hagarika",
+      "reactivate": "Ongera umukoreshe",
+      "resend": "Ongera wohereze ubutumire",
+      "resent": "Ubutumire bwongeye koherezwa.",
+      "you": "Wowe",
+      "doctorProfile": "Afite umwirondoro wa muganga"
+    },
+    "holidays": {
+      "title": "Iminsi y'ikiruhuko",
+      "description": "Iminsi ibitaro byose bifunze. Abarwayi ntibashobora gufata gahunda kuri iyo minsi.",
+      "date": "Itariki",
+      "name": "Izina",
+      "add": "Ongeraho umunsi w'ikiruhuko",
+      "empty": "Nta minsi y'ikiruhuko iteganyijwe."
+    },
+    "policies": {
+      "title": "Amategeko yo gufata gahunda",
+      "description": "Amategeko akurikizwa kuri buri gahunda muri ibi bitaro.",
+      "horizonDays": "Iminsi abarwayi bashobora gufata gahunda mbere",
+      "horizonHint": "Hagati ya 1 na 365.",
+      "cancelCutoff": "Igihe ntarengwa cyo guhagarika gahunda mbere y'uko iba (iminota)",
+      "cancelCutoffHint": "Nyuma y'icyo gihe, abarwayi bagomba guhamagara ibitaro kugira ngo bahagarike.",
+      "holdMinutes": "Igihe umwanya ubikwa mu gihe umurwayi yemeza (iminota)",
+      "holdHint": "Hagati ya 1 na 30."
+    }
   }
 }

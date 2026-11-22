@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { STAFF_ROLES } from '../constants/roles';
-
 import { localeSchema } from './auth';
 
 export const hospitalSchema = z.object({
@@ -26,12 +24,3 @@ export const publicHospitalSchema = hospitalSchema.pick({
   defaultLocale: true,
 });
 export type PublicHospitalDto = z.infer<typeof publicHospitalSchema>;
-
-export const hospitalMemberSchema = z.object({
-  userId: z.string(),
-  fullName: z.string(),
-  email: z.string(),
-  role: z.enum(STAFF_ROLES),
-  isActive: z.boolean(),
-});
-export type HospitalMemberDto = z.infer<typeof hospitalMemberSchema>;

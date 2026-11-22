@@ -61,6 +61,99 @@ async function upsertStaff(
   return user;
 }
 
+/** Configuration from the brief's example: Dr. John Doe, cardiologist, Mon–Fri 08:00–17:00. */
+async function seedCityCareConfiguration(hospitalId: string, drDoeUserId: string) {
+  const departments = [
+    {
+      name: 'Cardiology',
+      description: 'Heart and blood vessel consultations.',
+      serviceKeywords: ['heart', 'cardiologist', 'blood pressure', 'umutima', 'cœur'],
+    },
+    {
+      name: 'Pediatrics',
+      description: 'Consultations for babies, children and teenagers.',
+      serviceKeywords: ['child', 'children', 'baby', 'pediatrician', 'umwana', 'enfant'],
+    },
+    {
+      name: 'Dentistry',
+      description: 'Dental check-ups and treatment.',
+      serviceKeywords: ['tooth', 'teeth', 'dentist', 'iryinyo', 'dent'],
+    },
+  ];
+  const saved = [];
+  for (const [index, department] of departments.entries()) {
+    saved.push(
+      await prisma.department.upsert({
+        where: { hospitalId_name: { hospitalId, name: department.name } },
+        update: {},
+        create: { hospitalId, sortOrder: index, ...department },
+      }),
+    );
+  }
+
+  const doctor = await prisma.doctor.upsert({
+    where: { hospitalId_userId: { hospitalId, userId: drDoeUserId } },
+    update: {},
+    create: {
+      hospitalId,
+      userId: drDoeUserId,
+      departmentId: saved[0]?.id ?? null,
+      title: 'Cardiologist',
+      slotMinutes: 30,
+      maxDailyBookings: 15,
+      minNoticeMinutes: 120,
+    },
+  });
+
+  // Weekly schedule is replaced on every run so it always matches this file.
+  const weekdays = [1, 2, 3, 4, 5];
+  await prisma.workingHours.deleteMany({ where: { doctorId: doctor.id } });
+  await prisma.scheduleBreak.deleteMany({ where: { doctorId: doctor.id } });
+  await prisma.workingHours.createMany({
+    data: weekdays.map((weekday) => ({
+      hospitalId,
+      doctorId: doctor.id,
+      weekday,
+      startMinute: 8 * 60,
+      endMinute: 17 * 60,
+    })),
+  });
+  await prisma.scheduleBreak.createMany({
+    data: weekdays.map((weekday) => ({
+      hospitalId,
+      doctorId: doctor.id,
+      weekday,
+      startMinute: 12 * 60,
+      endMinute: 13 * 60,
+    })),
+  });
+
+  await prisma.operatingHours.deleteMany({ where: { hospitalId } });
+  await prisma.operatingHours.createMany({
+    data: [
+      ...weekdays.map((weekday) => ({
+        hospitalId,
+        weekday,
+        openMinute: 7 * 60,
+        closeMinute: 18 * 60,
+      })),
+      { hospitalId, weekday: 6, openMinute: 8 * 60, closeMinute: 13 * 60 },
+    ],
+  });
+
+  await prisma.bookingPolicy.upsert({
+    where: { hospitalId },
+    update: {},
+    create: { hospitalId },
+  });
+
+  await prisma.holiday.upsert({
+    where: { hospitalId_date: { hospitalId, date: new Date('2027-01-01T00:00:00.000Z') } },
+    update: {},
+    create: { hospitalId, date: new Date('2027-01-01T00:00:00.000Z'), name: 'New Year (sample)' },
+  });
+}
+
 async function main(): Promise<void> {
   const passwordHash = await hash(DEV_PASSWORD);
 
@@ -76,7 +169,7 @@ async function main(): Promise<void> {
     hospitalId: citycare.id,
     role: 'RECEPTIONIST',
   });
-  await upsertStaff('dr.doe@citycare.test', 'Dr. John Doe', passwordHash, {
+  const drDoe = await upsertStaff('dr.doe@citycare.test', 'Dr. John Doe', passwordHash, {
     hospitalId: citycare.id,
     role: 'DOCTOR',
   });
@@ -91,7 +184,11 @@ async function main(): Promise<void> {
     create: { hospitalId: citycare.id, phoneE164: '+250780000001', fullName: 'Test Patient' },
   });
 
-  process.stdout.write('Seed complete: 2 hospitals, 5 staff accounts, 1 patient.\n');
+  await seedCityCareConfiguration(citycare.id, drDoe.id);
+
+  process.stdout.write(
+    'Seed complete: 2 hospitals, 5 staff accounts, 1 patient, CityCare departments + Dr. Doe schedule.\n',
+  );
 }
 
 try {

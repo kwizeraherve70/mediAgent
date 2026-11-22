@@ -38,14 +38,16 @@ apps/
 │       ├── app/[locale]/
 │       │   ├── layout.tsx       <html>, fonts, NextIntlClientProvider
 │       │   ├── not-found.tsx    + [...rest]/page.tsx → localized 404
-│       │   ├── (public)/        / (placeholder landing), /h/[slug], /h/[slug]/chat, /h/[slug]/book, /login, /verify
+│       │   ├── (public)/        / (placeholder landing), /h/[slug], /h/[slug]/chat, /h/[slug]/book, /verify
+│       │   ├── (auth)/          /login, /forgot-password, /reset-password, /verify-email, /accept-invitation
 │       │   ├── (patient)/       /me/appointments
 │       │   └── (dashboard)/     /dashboard/admin|reception|doctor, /platform
-│       ├── features/<feature>/  booking, chat, schedule, inbox, admin — feature UI + hooks
-│       ├── components/ui/       shadcn primitives (Button, Input, Dialog…)
-│       ├── components/layout/   AppShell, Sidebar, PublicHeader
-│       ├── components/common/   SlotCard, StatusBadge, EmptyState, DataTable
-│       ├── lib/                 api client, formatDate (Africa/Kigali), cn()
+│       ├── features/<feature>/  auth, dashboard, hospital, departments, doctors, schedule, staff (built); booking, chat, inbox — UI + api.ts hooks
+│       ├── components/ui/       primitives: Button, Input/Textarea/Select/Checkbox, Field, Card, Badge, Alert, Dialog, Table, Spinner
+│       ├── components/layout/   AppShell (sidebar + topbar), AuthLayout, PublicHeader
+│       ├── components/providers/ StaffProviders (QueryClient + AuthProvider)
+│       ├── components/common/   PageHeader, States (Loading/Error/Empty), StaffStatusBadge, LocaleSwitcher, useErrorMessage, useFieldError
+│       ├── lib/                 api/client.ts (fetch + silent refresh), time.ts (hospital tz ↔ UTC), format.ts, cn()
 │       ├── i18n/                routing.ts, request.ts, navigation.ts, messages.test.ts
 │       └── styles/globals.css   Tailwind @theme tokens
 └── api/                         Express API
@@ -59,7 +61,7 @@ apps/
         ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (SMS/email senders)
         ├── middleware/          authenticate, tenant, guards (requireStaff/Patient/SuperAdmin, requireRole), rate-limit, error-handler, not-found
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
-        │                        health, audit, auth, hospitals (built); departments, doctors, availability,
+        │                        health, audit, auth, hospitals, staff, departments, doctors (built); availability,
         │                        appointments, patients, notifications, conversations, reports
         ├── agent/               graph.ts, tools/, prompts/, guardrails/
         ├── channels/            web.ts, whatsapp.ts, voice.ts (adapters → agent)
@@ -111,7 +113,12 @@ Import alias: `@/` → `src/` in each app. Packages are imported as `@mediagent/
 | OutboxEvent · NotificationLog     | type, payload, processedAt · channel, template, status, providerId                                               |
 | AuditLog · RefreshToken · OtpCode | Built in Phase 1 (see below)                                                                                     |
 
-**Built so far (migration `init_tenancy_auth`):** Hospital, User, Membership, Patient, UserToken (password reset / email verification), OtpCode, RefreshToken, AuditLog. Department and Doctor arrive in Phase 2, and Appointment in Phase 3, each in its own migration.
+**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Appointment arrives in Phase 3.
+
+- **Phase 2 conventions:** times of day are minutes since local midnight (0–1440) in the hospital timezone, and weekdays are ISO (1 = Monday … 7 = Sunday). Several working ranges per day are allowed. A missing `BookingPolicy` row means the defaults (30 days / 120 min / 5 min).
+- **Composite foreign keys** `(doctor_id, hospital_id)` → `doctors(id, hospital_id)` on working_hours, schedule_breaks, and time_blocks, and `(department_id, hospital_id)` on doctors. The database itself refuses a row that mixes hospitals.
+- CHECK constraints: weekday 1–7, minute ranges with start < end, time block start < end, doctor slot 5–240 min, policy bounds.
+- A doctor profile is separate from the membership role: any staff member can have one (e.g. an admin who also sees patients). Doctor "self" means `doctor.userId === actor`.
 
 - `RefreshToken`: `familyId` groups a login's rotations. `subject` is `STAFF` or `PATIENT`, and a CHECK constraint requires exactly one of `userId`/`patientId`, matching `subject`.
 - Hand-written CHECK constraints: lowercase `users.email`, E.164 `patients.phone_e164` and `otp_codes.phone_e164`.
@@ -123,35 +130,45 @@ Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELL
 
 ## Routing Model
 
-| Path (under `/[locale]`)                                              | Screen                                 | Auth                         |
-| --------------------------------------------------------------------- | -------------------------------------- | ---------------------------- |
-| `/`                                                                   | Placeholder platform landing (Phase 0) | public                       |
-| `/h/[slug]`                                                           | Hospital booking page                  | public                       |
-| `/h/[slug]/chat`                                                      | AI chat                                | public; OTP before booking   |
-| `/h/[slug]/book`                                                      | Manual booking                         | public; OTP before booking   |
-| `/verify`                                                             | Patient OTP                            | public                       |
-| `/me/appointments`                                                    | My appointments                        | patient                      |
-| `/login`, `/reset-password`                                           | Staff auth                             | public                       |
-| `/dashboard`                                                          | Redirects by role                      | staff                        |
-| `/dashboard/admin/{departments,doctors,policies,hours,staff,reports}` | Admin                                  | HOSPITAL_ADMIN               |
-| `/dashboard/reception/{appointments,patients,inbox}`                  | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
-| `/dashboard/doctor/{schedule,availability,requests}`                  | Doctor                                 | DOCTOR                       |
-| `/platform/*`                                                         | Super admin                            | SUPER_ADMIN                  |
-| `*`                                                                   | NotFound                               |                              |
+| Path (under `/[locale]`)                                                                                                                        | Screen                                 | Auth                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------- |
+| `/`                                                                                                                                             | Placeholder platform landing (Phase 0) | public                       |
+| `/h/[slug]`                                                                                                                                     | Hospital booking page                  | public                       |
+| `/h/[slug]/chat`                                                                                                                                | AI chat                                | public; OTP before booking   |
+| `/h/[slug]/book`                                                                                                                                | Manual booking                         | public; OTP before booking   |
+| `/verify`                                                                                                                                       | Patient OTP                            | public                       |
+| `/me/appointments`                                                                                                                              | My appointments                        | patient                      |
+| `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/accept-invitation`                                                          | Staff auth                             | public                       |
+| `/dashboard`                                                                                                                                    | Redirects by role                      | staff                        |
+| `/dashboard/admin` (overview), `/dashboard/admin/{hospital,departments,doctors,doctors/[doctorId],staff,holidays,policies}` (reports: Phase 10) | Admin                                  | HOSPITAL_ADMIN               |
+| `/dashboard/reception/{appointments,patients,inbox}`                                                                                            | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
+| `/dashboard/doctor` (my availability, built); `/dashboard/doctor/{schedule,requests}` (Phase 4)                                                 | Doctor                                 | DOCTOR                       |
+| `/platform/*`                                                                                                                                   | Super admin                            | SUPER_ADMIN                  |
+| `*`                                                                                                                                             | NotFound                               |                              |
 
 Built API routes:
 
-| Route                                                                                             | Auth                                   |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `GET /health/live`, `GET /health/ready`                                                           | public                                 |
-| `POST /auth/login`, `/auth/refresh`, `/auth/logout`                                               | public (refresh/logout use the cookie) |
-| `GET /auth/me`, `POST /auth/email/verification`                                                   | staff                                  |
-| `POST /auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`                        | public (token in body)                 |
-| `POST /auth/patient/otp`, `/auth/patient/verify`, `/auth/patient/refresh`, `/auth/patient/logout` | public                                 |
-| `GET /auth/patient/me`                                                                            | patient                                |
-| `GET /public/hospitals/:slug`                                                                     | public (public fields only)            |
-| `GET /hospitals/:hospitalId`                                                                      | tenant member or tenant patient        |
-| `GET /hospitals/:hospitalId/members`                                                              | HOSPITAL_ADMIN (+ super admin)         |
+| Route                                                                                              | Auth                                                           |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /health/live`, `GET /health/ready`                                                            | public                                                         |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout`                                                | public (refresh/logout use the cookie)                         |
+| `GET /auth/me`, `POST /auth/email/verification`                                                    | staff                                                          |
+| `POST /auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`                         | public (token in body)                                         |
+| `POST /auth/patient/otp`, `/auth/patient/verify`, `/auth/patient/refresh`, `/auth/patient/logout`  | public                                                         |
+| `GET /auth/patient/me`                                                                             | patient                                                        |
+| `GET /public/hospitals/:slug`                                                                      | public (public fields only)                                    |
+| `GET /hospitals/:hospitalId`                                                                       | tenant member or tenant patient                                |
+| `PATCH /hospitals/:hospitalId`                                                                     | admin                                                          |
+| `GET`/`PUT /hospitals/:id/operating-hours`, `GET`/`PUT /booking-policy`                            | GET staff · PUT admin                                          |
+| `GET`/`POST /hospitals/:id/holidays`, `DELETE /holidays/:holidayId`                                | GET staff · writes admin                                       |
+| `GET`/`POST /hospitals/:id/departments`, `PATCH /departments/:departmentId`                        | GET staff · writes admin                                       |
+| `GET`/`POST /hospitals/:id/doctors`, `GET /doctors/me`, `GET`/`PATCH /doctors/:doctorId`           | GET staff · writes admin                                       |
+| `GET`/`PUT /hospitals/:id/doctors/:doctorId/schedule`                                              | GET staff · PUT admin or the doctor themself                   |
+| `GET`/`POST /doctors/:doctorId/time-blocks`, `DELETE /time-blocks/:blockId`                        | GET staff · writes admin, receptionist, or the doctor themself |
+| `GET`/`POST /hospitals/:id/staff`, `PATCH /staff/:userId`, `POST /staff/:userId/resend-invitation` | admin                                                          |
+| `POST /auth/invitation/accept`                                                                     | public (token in body); sets the first password and signs in   |
+
+Nested resource ids from another hospital return **404** (they're looked up with `where: { id, hospitalId }`). A foreign `:hospitalId` returns 403.
 
 Planned: `/api/v1/{auth,hospitals,departments,doctors,availability,appointments,patients,conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhooks/{whatsapp,vapi}`.
 
@@ -170,6 +187,8 @@ Planned: `/api/v1/{auth,hospitals,departments,doctors,availability,appointments,
 - **Middleware chain:** `authenticate` sets `req.auth`. `tenant` resolves `:hospitalId` into `req.tenant` (staff need an active membership, super admins pass, patients must match `hid`). Unknown, malformed, and foreign ids all get the same 403 `FORBIDDEN_TENANT`. `requireRole(...)` checks the role inside the tenant (`FORBIDDEN_ROLE`).
 - **Tenant isolation is enforced in three layers:** the tenant middleware, repositories that take `hospitalId` from `req.tenant` only (never from the body), and `test/tenancy.test.ts`, the cross-tenant matrix every tenant-scoped module must extend. Postgres RLS was considered and deferred (decision in `progress-tracker.md`).
 - **Rate limits** (Redis fixed window, fails open if Redis is down): login 10/15 min per IP+email and 50/15 min per IP; OTP requests 3/10 min per hospital+phone and 20/h per IP; OTP verify 10/10 min; forgot-password 5/h.
+- **Web session:** the access token lives in memory only (`lib/api/client.ts`). On a 401, the client makes one shared refresh call to `/auth/refresh` (the cookie is sent with `credentials: 'include'`) and retries once. If that fails, `AuthProvider` drops to anonymous and `RequireAuth` redirects to `/login?next=…`. `?next` only accepts `/dashboard…` paths, so it can't be used as an open redirect.
+- **Current hospital:** staff with several memberships switch hospitals in the top bar. Only the chosen hospital id is kept in localStorage.
 - **Messaging:** SMS and email go through the `SmsSender` / `Mailer` interfaces. Until Phase 5 they are dev log senders (message bodies are logged only outside production). Templates are per locale in `modules/auth/templates.ts`.
 
 ## External Services

@@ -1,23 +1,67 @@
 import type { RequestHandler } from 'express';
+import { z } from 'zod';
 
-import { hospitalSlugSchema } from '@mediagent/shared';
+import {
+  bookingPolicySchema,
+  createHolidaySchema,
+  hospitalSlugSchema,
+  operatingHoursSchema,
+  updateHospitalSchema,
+} from '@mediagent/shared';
 
 import { getTenant } from '@/middleware/guards';
 
 import type { HospitalsService } from './service';
 
+const idParam = z.uuid();
+
 export function createHospitalsController(service: HospitalsService) {
-  const get: RequestHandler = async (req, res) => {
-    res.json(await service.get(getTenant(req)));
-  };
+  return {
+    get: (async (req, res) => {
+      res.json(await service.get(getTenant(req)));
+    }) satisfies RequestHandler,
 
-  const listMembers: RequestHandler = async (req, res) => {
-    res.json({ items: await service.listMembers(getTenant(req)) });
-  };
+    update: (async (req, res) => {
+      res.json(await service.update(getTenant(req), updateHospitalSchema.parse(req.body)));
+    }) satisfies RequestHandler,
 
-  const getPublic: RequestHandler = async (req, res) => {
-    res.json(await service.getPublic(hospitalSlugSchema.parse(req.params.slug)));
-  };
+    getPublic: (async (req, res) => {
+      res.json(await service.getPublic(hospitalSlugSchema.parse(req.params.slug)));
+    }) satisfies RequestHandler,
 
-  return { get, listMembers, getPublic };
+    getOperatingHours: (async (req, res) => {
+      res.json(await service.getOperatingHours(getTenant(req)));
+    }) satisfies RequestHandler,
+
+    replaceOperatingHours: (async (req, res) => {
+      res.json(
+        await service.replaceOperatingHours(getTenant(req), operatingHoursSchema.parse(req.body)),
+      );
+    }) satisfies RequestHandler,
+
+    listHolidays: (async (req, res) => {
+      res.json({ items: await service.listHolidays(getTenant(req)) });
+    }) satisfies RequestHandler,
+
+    createHoliday: (async (req, res) => {
+      res
+        .status(201)
+        .json(await service.createHoliday(getTenant(req), createHolidaySchema.parse(req.body)));
+    }) satisfies RequestHandler,
+
+    deleteHoliday: (async (req, res) => {
+      await service.deleteHoliday(getTenant(req), idParam.parse(req.params.holidayId));
+      res.status(204).end();
+    }) satisfies RequestHandler,
+
+    getBookingPolicy: (async (req, res) => {
+      res.json(await service.getBookingPolicy(getTenant(req)));
+    }) satisfies RequestHandler,
+
+    updateBookingPolicy: (async (req, res) => {
+      res.json(
+        await service.updateBookingPolicy(getTenant(req), bookingPolicySchema.parse(req.body)),
+      );
+    }) satisfies RequestHandler,
+  };
 }

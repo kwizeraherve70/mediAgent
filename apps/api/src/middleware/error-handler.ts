@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 
+import { Prisma } from '@mediagent/db';
 import type { ApiError } from '@mediagent/shared';
 
 import { AppError } from '@/lib/errors';
@@ -13,6 +14,12 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
   if (err instanceof AppError) {
     status = err.status;
     body = { error: { code: err.code, message: err.message, details: err.details } };
+  } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    status = 409;
+    body = { error: { code: 'CONFLICT', message: 'A record with these details already exists' } };
+  } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
+    status = 400;
+    body = { error: { code: 'INVALID_REFERENCE', message: 'A referenced record does not exist' } };
   } else if (err instanceof ZodError) {
     status = 400;
     body = {

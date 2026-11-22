@@ -47,6 +47,7 @@ enum OtpPurpose {
 enum UserTokenType {
   PASSWORD_RESET
   EMAIL_VERIFICATION
+  INVITATION
 }
 
 enum ActorType {
@@ -74,10 +75,15 @@ model Hospital {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  patients    Patient[]
-  otpCodes    OtpCode[]
-  auditLogs   AuditLog[]
+  memberships    Membership[]
+  patients       Patient[]
+  otpCodes       OtpCode[]
+  auditLogs      AuditLog[]
+  departments    Department[]
+  doctors        Doctor[]
+  operatingHours OperatingHours[]
+  holidays       Holiday[]
+  bookingPolicy  BookingPolicy?
 
   @@map("hospitals")
 }
@@ -102,9 +108,10 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships   Membership[]
-  refreshTokens RefreshToken[]
-  tokens        UserToken[]
+  memberships    Membership[]
+  refreshTokens  RefreshToken[]
+  tokens         UserToken[]
+  doctorProfiles Doctor[]
 
   @@map("users")
 }
@@ -240,4 +247,149 @@ model AuditLog {
   @@index([hospitalId, createdAt])
   @@index([actorType, actorId])
   @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Hospital configuration (Phase 2)
+// Times of day are minutes since local midnight (0–1440) in the hospital's timezone.
+// Weekdays are ISO: 1 = Monday … 7 = Sunday.
+// ---------------------------------------------------------------------------
+
+/// When the hospital is open. One range per weekday; a missing weekday means closed.
+model OperatingHours {
+  id          String @id @default(uuid(7)) @db.Uuid
+  hospitalId  String @map("hospital_id") @db.Uuid
+  weekday     Int
+  openMinute  Int    @map("open_minute")
+  closeMinute Int    @map("close_minute")
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, weekday])
+  @@map("operating_hours")
+}
+
+/// Dates the whole hospital is closed for booking.
+model Holiday {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String   @map("hospital_id") @db.Uuid
+  date       DateTime @db.Date
+  name       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, date])
+  @@map("holidays")
+}
+
+/// Hospital-wide booking rules. Absent row = defaults.
+model BookingPolicy {
+  hospitalId          String   @id @map("hospital_id") @db.Uuid
+  horizonDays         Int      @default(30) @map("horizon_days")
+  cancelCutoffMinutes Int      @default(120) @map("cancel_cutoff_minutes")
+  holdMinutes         Int      @default(5) @map("hold_minutes")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@map("booking_policies")
+}
+
+/// A department. Its description and keywords are what the AI uses to route requests —
+/// hospital-written, administrative, never diagnostic.
+model Department {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  hospitalId      String   @map("hospital_id") @db.Uuid
+  name            String
+  description     String?
+  serviceKeywords String[] @default([]) @map("service_keywords")
+  sortOrder       Int      @default(0) @map("sort_order")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  doctors  Doctor[]
+
+  @@unique([hospitalId, name])
+  @@unique([id, hospitalId])
+  @@map("departments")
+}
+
+/// A bookable doctor profile. Any staff member of the hospital can have one
+/// (e.g. a clinic owner who is both admin and doctor).
+model Doctor {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  hospitalId       String   @map("hospital_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  departmentId     String?  @map("department_id") @db.Uuid
+  title            String
+  bio              String?
+  slotMinutes      Int      @default(30) @map("slot_minutes")
+  maxDailyBookings Int?     @map("max_daily_bookings")
+  minNoticeMinutes Int      @default(120) @map("min_notice_minutes")
+  requiresApproval Boolean  @default(false) @map("requires_approval")
+  isBookable       Boolean  @default(true) @map("is_bookable")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital     Hospital        @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  department   Department?     @relation(fields: [departmentId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
+  workingHours WorkingHours[]
+  breaks       ScheduleBreak[]
+  timeBlocks   TimeBlock[]
+
+  @@unique([hospitalId, userId])
+  @@unique([id, hospitalId])
+  @@index([hospitalId, departmentId])
+  @@map("doctors")
+}
+
+/// Recurring weekly working hours. Several ranges per weekday are allowed (e.g. morning + evening clinic).
+model WorkingHours {
+  id          String @id @default(uuid(7)) @db.Uuid
+  hospitalId  String @map("hospital_id") @db.Uuid
+  doctorId    String @map("doctor_id") @db.Uuid
+  weekday     Int
+  startMinute Int    @map("start_minute")
+  endMinute   Int    @map("end_minute")
+
+  doctor Doctor @relation(fields: [doctorId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+
+  @@index([doctorId, weekday])
+  @@map("working_hours")
+}
+
+/// Recurring weekly breaks inside working hours (e.g. lunch 12:00–13:00).
+model ScheduleBreak {
+  id          String @id @default(uuid(7)) @db.Uuid
+  hospitalId  String @map("hospital_id") @db.Uuid
+  doctorId    String @map("doctor_id") @db.Uuid
+  weekday     Int
+  startMinute Int    @map("start_minute")
+  endMinute   Int    @map("end_minute")
+
+  doctor Doctor @relation(fields: [doctorId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+
+  @@index([doctorId, weekday])
+  @@map("schedule_breaks")
+}
+
+/// One-off unavailable periods (leave, conference, sick day).
+model TimeBlock {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  hospitalId  String   @map("hospital_id") @db.Uuid
+  doctorId    String   @map("doctor_id") @db.Uuid
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime @map("ends_at") @db.Timestamptz(3)
+  reason      String?
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  doctor Doctor @relation(fields: [doctorId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+
+  @@index([doctorId, startsAt])
+  @@map("time_blocks")
 }

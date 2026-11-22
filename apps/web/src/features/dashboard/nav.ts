@@ -1,0 +1,49 @@
+import {
+  Building2,
+  CalendarClock,
+  CalendarOff,
+  LayoutDashboard,
+  Layers,
+  ShieldCheck,
+  Stethoscope,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+
+import type { StaffRole } from '@mediagent/shared';
+
+export interface NavItem {
+  href: string;
+  labelKey:
+    | 'overview'
+    | 'hospital'
+    | 'departments'
+    | 'doctors'
+    | 'staff'
+    | 'holidays'
+    | 'policies'
+    | 'myAvailability';
+  icon: LucideIcon;
+}
+
+const admin: NavItem[] = [
+  { href: '/dashboard/admin', labelKey: 'overview', icon: LayoutDashboard },
+  { href: '/dashboard/admin/hospital', labelKey: 'hospital', icon: Building2 },
+  { href: '/dashboard/admin/departments', labelKey: 'departments', icon: Layers },
+  { href: '/dashboard/admin/doctors', labelKey: 'doctors', icon: Stethoscope },
+  { href: '/dashboard/admin/staff', labelKey: 'staff', icon: Users },
+  { href: '/dashboard/admin/holidays', labelKey: 'holidays', icon: CalendarOff },
+  { href: '/dashboard/admin/policies', labelKey: 'policies', icon: ShieldCheck },
+];
+
+export const NAV_BY_ROLE: Record<StaffRole, NavItem[]> = {
+  HOSPITAL_ADMIN: admin,
+  RECEPTIONIST: [{ href: '/dashboard/reception', labelKey: 'overview', icon: LayoutDashboard }],
+  DOCTOR: [{ href: '/dashboard/doctor', labelKey: 'myAvailability', icon: CalendarClock }],
+};
+
+export const HOME_BY_ROLE: Record<StaffRole, string> = {
+  HOSPITAL_ADMIN: '/dashboard/admin',
+  RECEPTIONIST: '/dashboard/reception',
+  DOCTOR: '/dashboard/doctor',
+};

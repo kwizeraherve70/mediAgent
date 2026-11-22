@@ -54,7 +54,7 @@ Tokens are defined once in `apps/web/src/styles/globals.css` (`@theme`). The def
 
 ## Components
 
-Primitives (`components/ui/`, from shadcn): **Button** (variants `primary`/`secondary`/`ghost`/`danger`; sizes `sm`/`md`/`lg`), **Input**, **Select**, **Textarea**, **Checkbox**, **Dialog**, **Sheet**, **Tabs**, **Toast**, **Skeleton**, **Badge**.
+Primitives (`components/ui/`, hand-written in shadcn style, with no shadcn CLI or Radix dependency yet): **Button** + `buttonClasses()` for links (variants `primary`/`secondary`/`ghost`/`danger`; sizes `sm`/`md`/`lg`; `loading`), **Input**, **Textarea**, **Select** (native), **Checkbox** (with label + hint), **Field** (label + hint + error; wires `id`, `aria-invalid`, `aria-describedby`), **Card**/`CardHeader`/`CardBody`, **Badge** (tones neutral/brand/success/warning/danger/info), **Alert** (info/success/danger; danger uses `role=alert`), **Dialog** (native `<dialog>`), **Table**/`Th`/`Td`, **Spinner**. Planned: Sheet, Tabs, Toast, Skeleton.
 
 Composites (`components/common/`):
 
@@ -71,6 +71,14 @@ Composites (`components/common/`):
 
 - **Public header:** hospital name or logo, locale switcher, "My appointments".
 - **Dashboard sidebar:** items depend on role (see the routes in `architecture-context.md`). The active item uses `bg-brand-50 text-brand-700`.
+
+## Dashboard patterns (built in Phase 2)
+
+- Every admin page is `AdminPage` (role gate + `PageHeader`) wrapping one feature component. Each data card handles loading, error-with-retry, and empty states (`components/common/States`).
+- Forms use react-hook-form + zod. Save buttons show a pending state, and a result line (`Saved` or a translated error) appears beside them. API error codes map to `errors.<CODE>` messages.
+- Lists are `Table`s in a `Card`. Row actions are ghost buttons with screen-reader-only context (e.g. "Edit: Cardiology").
+- Weekly schedules use one fieldset per weekday with `type="time"` inputs, so the 12/24-hour display follows the browser locale. Validation errors name the day.
+- Date-times are entered in the hospital timezone (`datetime-local`), with a note naming the zone, and converted to UTC before sending.
 
 ## Chat UI
 

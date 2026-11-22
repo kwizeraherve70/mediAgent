@@ -1,7 +1,7 @@
-import type { PrismaClient } from '@mediagent/db';
+import type { Prisma, PrismaClient } from '@mediagent/db';
 
 /**
- * Tenant-scoped queries: every function takes the hospitalId it is allowed to read (Invariant 4).
+ * Tenant-scoped queries: every function takes the hospitalId it may touch (Invariant 4).
  * The hospitalId always comes from `req.tenant`, never from the request body.
  */
 export function createHospitalsRepo(prisma: PrismaClient) {
@@ -11,11 +11,47 @@ export function createHospitalsRepo(prisma: PrismaClient) {
     findActiveBySlug: (slug: string) =>
       prisma.hospital.findFirst({ where: { slug, isActive: true } }),
 
-    listMembers: (hospitalId: string) =>
-      prisma.membership.findMany({
+    update: (hospitalId: string, data: Prisma.HospitalUpdateInput) =>
+      prisma.hospital.update({ where: { id: hospitalId }, data }),
+
+    listOperatingHours: (hospitalId: string) =>
+      prisma.operatingHours.findMany({ where: { hospitalId }, orderBy: { weekday: 'asc' } }),
+
+    replaceOperatingHours: (
+      hospitalId: string,
+      days: { weekday: number; openMinute: number; closeMinute: number }[],
+    ) =>
+      prisma.$transaction([
+        prisma.operatingHours.deleteMany({ where: { hospitalId } }),
+        prisma.operatingHours.createMany({ data: days.map((d) => ({ hospitalId, ...d })) }),
+      ]),
+
+    listHolidays: (hospitalId: string, from: Date) =>
+      prisma.holiday.findMany({
+        where: { hospitalId, date: { gte: from } },
+        orderBy: { date: 'asc' },
+      }),
+
+    createHoliday: (hospitalId: string, date: Date, name: string) =>
+      prisma.holiday.create({ data: { hospitalId, date, name } }),
+
+    /** Returns the number of rows deleted (0 when the holiday isn't in this hospital). */
+    async deleteHoliday(hospitalId: string, holidayId: string): Promise<number> {
+      const { count } = await prisma.holiday.deleteMany({ where: { id: holidayId, hospitalId } });
+      return count;
+    },
+
+    findBookingPolicy: (hospitalId: string) =>
+      prisma.bookingPolicy.findUnique({ where: { hospitalId } }),
+
+    upsertBookingPolicy: (
+      hospitalId: string,
+      data: { horizonDays: number; cancelCutoffMinutes: number; holdMinutes: number },
+    ) =>
+      prisma.bookingPolicy.upsert({
         where: { hospitalId },
-        include: { user: { select: { id: true, fullName: true, email: true, isActive: true } } },
-        orderBy: [{ role: 'asc' }, { createdAt: 'asc' }],
+        update: data,
+        create: { hospitalId, ...data },
       }),
   };
 }

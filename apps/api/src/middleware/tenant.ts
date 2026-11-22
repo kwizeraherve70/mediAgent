@@ -30,18 +30,18 @@ export function createTenantMiddleware(lookupMembership: MembershipLookup): Requ
 
     if (auth.type === 'patient') {
       if (auth.hospitalId !== hospitalId) throw forbidden();
-      req.tenant = { hospitalId, role: 'PATIENT' };
+      req.tenant = { hospitalId, role: 'PATIENT', actorId: auth.patientId };
       return next();
     }
 
     if (auth.isSuperAdmin) {
-      req.tenant = { hospitalId, role: 'SUPER_ADMIN' };
+      req.tenant = { hospitalId, role: 'SUPER_ADMIN', actorId: auth.userId };
       return next();
     }
 
     const role = await lookupMembership(auth.userId, hospitalId);
     if (!role) throw forbidden();
-    req.tenant = { hospitalId, role };
+    req.tenant = { hospitalId, role, actorId: auth.userId };
     next();
   };
 }
