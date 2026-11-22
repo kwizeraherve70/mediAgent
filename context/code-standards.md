@@ -52,6 +52,10 @@
 - Data fetching goes through `lib/api/client.ts` (`api<T>(path, { method, body })`). Each feature has an `api.ts` of TanStack Query hooks (`useDoctors`, `useSaveSchedule`…), with query keys starting `[resource, hospitalId, …]`. Mutations invalidate or set the affected keys.
 - Hospital-scoped hooks get their base path from `useHospitalApi()`. Never build `/hospitals/:id` paths by hand in components.
 - Forms use react-hook-form + `zodResolver`, reusing `@mediagent/shared` schemas where the shapes match. Show errors through `useFieldError()` (Zod's English messages are never displayed) and API errors through `useErrorMessage()`.
+- Appointment hooks live in `features/appointments/api.ts` and take a `HospitalScope` (`{ hospitalId, base }`): staff pass `useHospitalApi()`, patient pages pass `usePatientSession().scope`. Patients browse with the public hooks in `features/booking/api.ts` (`auth: false`).
+- Booking mutations that create something (`holds`, `reschedule`) send an `Idempotency-Key`: one `crypto.randomUUID()` per chosen slot (or per dialog), reused on retry.
+- Renders stay pure (`react-hooks/purity`): no `Date.now()` / `new Date()` in render. Use `useNow()` (ticks every minute) or `useSecondsLeft(iso)`, or a lazy `useState(() => …)` initialiser for a fixed value.
+- A `<fieldset>` that contains a horizontal scroller needs `min-w-0`: fieldsets default to min-content width and would widen the page (bug found in Phase 4, `SlotPicker`).
 - **A `<select>` whose options load asynchronously is registered only after the options exist.** Otherwise the browser falls back to the first option and a save silently overwrites the value (bug found and fixed in Phase 2, `DoctorFields.tsx`).
 - Pages that need URL tokens read the `searchParams` promise in the server page and pass a prop down. Don't use `useSearchParams` (it needs a Suspense boundary in Next 16).
 - Function components with named exports. `page.tsx` and `layout.tsx` use default exports as Next requires.
@@ -94,7 +98,7 @@
 
 - **Unit (Vitest):** availability calculation, the status state machine, guardrails. These sit next to the code as `*.test.ts`.
 - **Integration (Vitest + Supertest):** in `apps/api/test/`, against the real `mediagent_test` database. `test/setup/global-setup.ts` creates it and runs `prisma migrate deploy`. Each test calls `resetDatabase()`. Files run serially. Build the app with `createTestApp()`, which uses fakes for SMS, email, time (`clock.advanceSeconds`), and rate limiting.
-- **Required tests:** concurrency tests in `test/concurrency.test.ts` (50 parallel holds on one slot → exactly 1 success, raw parallel inserts rejected by the constraint, daily cap under load, confirm and reschedule races), and every tenant-scoped route added to the matrix in `test/tenancy.test.ts`. Booking fixtures live in `test/booking-helpers.ts`.
+- **Required tests:** concurrency tests in `test/concurrency.test.ts` (50 parallel holds on one slot → exactly 1 success, raw parallel inserts rejected by the constraint, daily cap under load, confirm and reschedule races), and every tenant-scoped route added to the matrix in `test/tenancy.test.ts`, and every public route tested for what it must not reveal (`test/public-booking.test.ts`). Booking fixtures live in `test/booking-helpers.ts`.
 - **Agent evals:** `apps/api/evals/*.eval.ts`, run with `pnpm eval`.
 - **E2E (Playwright):** `apps/web/e2e/` covers manual booking, chat booking, reschedule/cancel, and receptionist takeover.
 

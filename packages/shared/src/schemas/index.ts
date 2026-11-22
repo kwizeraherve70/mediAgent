@@ -2,6 +2,8 @@ export * from './appointments';
 export * from './auth';
 export * from './common';
 export * from './config';
+export * from './directory';
 export * from './error';
 export * from './health';
 export * from './hospital';
+export * from './patients';

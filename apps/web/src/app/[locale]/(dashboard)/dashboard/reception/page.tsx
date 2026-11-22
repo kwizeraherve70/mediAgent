@@ -1,5 +1,5 @@
-import { ReceptionHome } from '@/features/dashboard/ReceptionHome';
+import { ReceptionBoard } from '@/features/reception/ReceptionBoard';
 
 export default function Page() {
-  return <ReceptionHome />;
+  return <ReceptionBoard />;
 }

@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
 import { z } from 'zod';
 
 import { availabilityQuerySchema } from '@mediagent/shared';
@@ -13,6 +13,26 @@ const querySchema = z.object({
   departmentId: z.uuid().optional(),
 });
 
+/** Parses `?doctorId|departmentId&from&to` and asks the service for that hospital's slots. */
+export function createAvailabilityHandler(
+  service: AvailabilityService,
+  hospitalIdOf: (req: Request) => string | Promise<string>,
+): RequestHandler {
+  return async (req, res) => {
+    const { doctorId, departmentId } = querySchema.parse(req.query);
+    const range = availabilityQuerySchema.parse(req.query);
+    if (Boolean(doctorId) === Boolean(departmentId)) {
+      throw new AppError('VALIDATION_ERROR', 400, 'Pass exactly one of doctorId or departmentId');
+    }
+    const hospitalId = await hospitalIdOf(req);
+    res.json(
+      doctorId
+        ? await service.forDoctor(hospitalId, doctorId, range)
+        : await service.forDepartment(hospitalId, departmentId as string, range),
+    );
+  };
+}
+
 /**
  * Mounted at /hospitals/:hospitalId/availability. Staff and the hospital's patients.
  *   GET /?doctorId=…&from=YYYY-MM-DD&to=YYYY-MM-DD       one doctor
@@ -20,21 +40,10 @@ const querySchema = z.object({
  * Dates are local to the hospital; at most 31 days per request.
  */
 export function createAvailabilityRouter(service: AvailabilityService): Router {
-  const get: RequestHandler = async (req, res) => {
-    const { doctorId, departmentId } = querySchema.parse(req.query);
-    const range = availabilityQuerySchema.parse(req.query);
-    if (Boolean(doctorId) === Boolean(departmentId)) {
-      throw new AppError('VALIDATION_ERROR', 400, 'Pass exactly one of doctorId or departmentId');
-    }
-    const ctx = getTenant(req);
-    res.json(
-      doctorId
-        ? await service.forDoctor(ctx, doctorId, range)
-        : await service.forDepartment(ctx, departmentId as string, range),
-    );
-  };
-
   const router = Router({ mergeParams: true });
-  router.get('/', get);
+  router.get(
+    '/',
+    createAvailabilityHandler(service, (req) => getTenant(req).hospitalId),
+  );
   return router;
 }

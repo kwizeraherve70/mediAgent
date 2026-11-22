@@ -1,7 +1,10 @@
 import {
   Building2,
   CalendarClock,
+  CalendarDays,
   CalendarOff,
+  CalendarPlus,
+  Contact,
   LayoutDashboard,
   Layers,
   ShieldCheck,
@@ -22,12 +25,23 @@ export interface NavItem {
     | 'staff'
     | 'holidays'
     | 'policies'
+    | 'appointments'
+    | 'newBooking'
+    | 'patients'
+    | 'mySchedule'
     | 'myAvailability';
   icon: LucideIcon;
 }
 
+const desk: NavItem[] = [
+  { href: '/dashboard/reception', labelKey: 'appointments', icon: CalendarDays },
+  { href: '/dashboard/reception/book', labelKey: 'newBooking', icon: CalendarPlus },
+  { href: '/dashboard/reception/patients', labelKey: 'patients', icon: Contact },
+];
+
 const admin: NavItem[] = [
   { href: '/dashboard/admin', labelKey: 'overview', icon: LayoutDashboard },
+  ...desk,
   { href: '/dashboard/admin/hospital', labelKey: 'hospital', icon: Building2 },
   { href: '/dashboard/admin/departments', labelKey: 'departments', icon: Layers },
   { href: '/dashboard/admin/doctors', labelKey: 'doctors', icon: Stethoscope },
@@ -38,8 +52,11 @@ const admin: NavItem[] = [
 
 export const NAV_BY_ROLE: Record<StaffRole, NavItem[]> = {
   HOSPITAL_ADMIN: admin,
-  RECEPTIONIST: [{ href: '/dashboard/reception', labelKey: 'overview', icon: LayoutDashboard }],
-  DOCTOR: [{ href: '/dashboard/doctor', labelKey: 'myAvailability', icon: CalendarClock }],
+  RECEPTIONIST: desk,
+  DOCTOR: [
+    { href: '/dashboard/doctor', labelKey: 'mySchedule', icon: CalendarDays },
+    { href: '/dashboard/doctor/availability', labelKey: 'myAvailability', icon: CalendarClock },
+  ],
 };
 
 export const HOME_BY_ROLE: Record<StaffRole, string> = {

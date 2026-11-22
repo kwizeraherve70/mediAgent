@@ -38,6 +38,7 @@ export function toAppointmentDto(a: AppointmentRow): AppointmentDto {
     doctorId: a.doctorId,
     doctorName: a.doctor.user.fullName,
     departmentName: a.doctor.department?.name ?? null,
+    doctorRequiresApproval: a.doctor.requiresApproval,
     patientId: a.patientId,
     patientName: a.patient.fullName,
     patientPhone: a.patient.phoneE164,

@@ -38,16 +38,21 @@ apps/
 │       ├── app/[locale]/
 │       │   ├── layout.tsx       <html>, fonts, NextIntlClientProvider
 │       │   ├── not-found.tsx    + [...rest]/page.tsx → localized 404
-│       │   ├── (public)/        / (placeholder landing), /h/[slug], /h/[slug]/chat, /h/[slug]/book, /verify
+│       │   ├── (public)/        / (placeholder landing), /h/[slug] (hospital page), /h/[slug]/book (manual booking),
+│       │   │                    /h/[slug]/appointments (patient: my appointments); /h/[slug]/chat (Phase 6)
 │       │   ├── (auth)/          /login, /forgot-password, /reset-password, /verify-email, /accept-invitation
-│       │   ├── (patient)/       /me/appointments
 │       │   └── (dashboard)/     /dashboard/admin|reception|doctor, /platform
-│       ├── features/<feature>/  auth, dashboard, hospital, departments, doctors, schedule, staff (built); booking, chat, inbox — UI + api.ts hooks
+│       ├── features/<feature>/  auth, dashboard, hospital, departments, doctors, schedule, staff, appointments (shared
+│       │                        staff/patient hooks + board + dialogs), booking (public flow), patient-session, patients,
+│       │                        reception (built); chat, inbox (planned) — UI + api.ts hooks
 │       ├── components/ui/       primitives: Button, Input/Textarea/Select/Checkbox, Field, Card, Badge, Alert, Dialog, Table, Spinner
 │       ├── components/layout/   AppShell (sidebar + topbar), AuthLayout, PublicHeader
-│       ├── components/providers/ StaffProviders (QueryClient + AuthProvider)
-│       ├── components/common/   PageHeader, States (Loading/Error/Empty), StaffStatusBadge, LocaleSwitcher, useErrorMessage, useFieldError
-│       ├── lib/                 api/client.ts (fetch + silent refresh), time.ts (hospital tz ↔ UTC), format.ts, cn()
+│       ├── components/providers/ StaffProviders (QueryClient + AuthProvider), PatientProviders (QueryClient + PatientSessionProvider)
+│       ├── components/common/   PageHeader, States (Loading/Error/Empty), StaffStatusBadge, StatusBadge, SlotPicker,
+│       │                        ConfirmBookingCard, LocaleSwitcher, useErrorMessage, useFieldError, useNow, useSecondsLeft
+│       ├── lib/                 api/client.ts (fetch + silent refresh, staff/patient realms), api/query-client.ts,
+│       │                        api/public-hospital.ts (server-side profile read), time.ts (hospital tz ↔ UTC, local days),
+│       │                        format.ts, cn()
 │       ├── i18n/                routing.ts, request.ts, navigation.ts, messages.test.ts
 │       └── styles/globals.css   Tailwind @theme tokens
 └── api/                         Express API
@@ -61,8 +66,9 @@ apps/
         ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (SMS/email senders)
         ├── middleware/          authenticate, tenant, guards (requireStaff/Patient/SuperAdmin, requireRole), rate-limit, error-handler, not-found
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
-        │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments (built);
-        │                        patients, notifications, conversations, reports (planned)
+        │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments,
+        │                        patients, public-booking (built);
+        │                        notifications, conversations, reports (planned)
         ├── agent/               graph.ts, tools/, prompts/, guardrails/
         ├── channels/            web.ts, whatsapp.ts, voice.ts (adapters → agent)
         ├── jobs/                expire-holds.ts (built: timer in the API process); queues.ts, workers/ (notify, reminders, outbox) in Phase 5
@@ -143,14 +149,13 @@ Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELL
 | `/`                                                                                                                                             | Placeholder platform landing (Phase 0) | public                       |
 | `/h/[slug]`                                                                                                                                     | Hospital booking page                  | public                       |
 | `/h/[slug]/chat`                                                                                                                                | AI chat                                | public; OTP before booking   |
-| `/h/[slug]/book`                                                                                                                                | Manual booking                         | public; OTP before booking   |
-| `/verify`                                                                                                                                       | Patient OTP                            | public                       |
-| `/me/appointments`                                                                                                                              | My appointments                        | patient                      |
+| `/h/[slug]/book`                                                                                                                                | Manual booking (phone OTP inline)      | public; OTP before the hold  |
+| `/h/[slug]/appointments`                                                                                                                        | My appointments (phone sign-in inline) | patient (of that hospital)   |
 | `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/accept-invitation`                                                          | Staff auth                             | public                       |
 | `/dashboard`                                                                                                                                    | Redirects by role                      | staff                        |
 | `/dashboard/admin` (overview), `/dashboard/admin/{hospital,departments,doctors,doctors/[doctorId],staff,holidays,policies}` (reports: Phase 10) | Admin                                  | HOSPITAL_ADMIN               |
-| `/dashboard/reception/{appointments,patients,inbox}`                                                                                            | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
-| `/dashboard/doctor` (my availability, built); `/dashboard/doctor/{schedule,requests}` (Phase 4)                                                 | Doctor                                 | DOCTOR                       |
+| `/dashboard/reception` (day board), `/dashboard/reception/{book,patients}` (built); `/dashboard/reception/inbox` (Phase 7)                      | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
+| `/dashboard/doctor` (my schedule: requests + day board), `/dashboard/doctor/availability` (built)                                               | Doctor                                 | DOCTOR                       |
 | `/platform/*`                                                                                                                                   | Super admin                            | SUPER_ADMIN                  |
 | `*`                                                                                                                                             | NotFound                               |                              |
 
@@ -164,7 +169,10 @@ Built API routes:
 | `POST /auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`                         | public (token in body)                                                                                                       |
 | `POST /auth/patient/otp`, `/auth/patient/verify`, `/auth/patient/refresh`, `/auth/patient/logout`  | public                                                                                                                       |
 | `GET /auth/patient/me`                                                                             | patient                                                                                                                      |
-| `GET /public/hospitals/:slug`                                                                      | public (public fields only)                                                                                                  |
+| `GET /public/hospitals/:slug`                                                                      | public (public fields only, including `id`)                                                                                  |
+| `GET /public/hospitals/:slug/directory`, `GET /public/hospitals/:slug/availability`                | public, rate-limited (300 / 5 min per IP): active departments + listed doctors; free slots for listed doctors only           |
+| `GET /hospitals/:id/patients?q=`, `GET /patients/:patientId`                                       | staff (search by name, phone digits, hospital patient id, or email)                                                          |
+| `POST /hospitals/:id/patients`, `PATCH /patients/:patientId`                                       | reception, admin (409 `PATIENT_EXISTS` / `HOSPITAL_PATIENT_ID_TAKEN` with the existing patient id)                           |
 | `GET /hospitals/:hospitalId`                                                                       | tenant member or tenant patient                                                                                              |
 | `PATCH /hospitals/:hospitalId`                                                                     | admin                                                                                                                        |
 | `GET`/`PUT /hospitals/:id/operating-hours`, `GET`/`PUT /booking-policy`                            | GET staff · PUT admin                                                                                                        |
@@ -185,7 +193,7 @@ Built API routes:
 
 Nested resource ids from another hospital return **404** (they're looked up with `where: { id, hospitalId }`). A foreign `:hospitalId` returns 403.
 
-Planned: `/api/v1/{auth,hospitals,departments,doctors,availability,appointments,patients,conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhooks/{whatsapp,vapi}`.
+Planned: `/api/v1/{conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhooks/{whatsapp,vapi}`.
 
 ## Internationalization Model
 
@@ -203,6 +211,8 @@ Planned: `/api/v1/{auth,hospitals,departments,doctors,availability,appointments,
 - **Tenant isolation is enforced in three layers:** the tenant middleware, repositories that take `hospitalId` from `req.tenant` only (never from the body), and `test/tenancy.test.ts`, the cross-tenant matrix every tenant-scoped module must extend. Postgres RLS was considered and deferred (decision in `progress-tracker.md`).
 - **Rate limits** (Redis fixed window, fails open if Redis is down): login 10/15 min per IP+email and 50/15 min per IP; OTP requests 3/10 min per hospital+phone and 20/h per IP; OTP verify 10/10 min; forgot-password 5/h.
 - **Web session:** the access token lives in memory only (`lib/api/client.ts`). On a 401, the client makes one shared refresh call to `/auth/refresh` (the cookie is sent with `credentials: 'include'`) and retries once. If that fails, `AuthProvider` drops to anonymous and `RequireAuth` redirects to `/login?next=…`. `?next` only accepts `/dashboard…` paths, so it can't be used as an open redirect.
+- **Patient web session:** patient pages live under `/h/[slug]` and use `PatientProviders`. `PatientSessionProvider` restores the session from the patient cookie (`/auth/patient/refresh`); a session that belongs to another hospital counts as signed out on this hospital's pages. The API client has two **realms** (`session.selectRealm('staff' | 'patient')`, chosen by each area's provider): each realm refreshes through its own endpoint, and switching realms drops the other realm's in-memory token.
+- **Patient booking order:** browse publicly (directory + public availability) → pick a slot → phone OTP if not signed in → hold → name if missing → confirm. Holds still require an identified patient (Invariant 3).
 - **Current hospital:** staff with several memberships switch hospitals in the top bar. Only the chosen hospital id is kept in localStorage.
 - **Messaging:** SMS and email go through the `SmsSender` / `Mailer` interfaces. Until Phase 5 they are dev log senders (message bodies are logged only outside production). Templates are per locale in `modules/auth/templates.ts`.
 

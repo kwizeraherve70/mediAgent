@@ -1,5 +1,5 @@
-import { MyAvailability } from '@/features/doctors/MyAvailability';
+import { DoctorSchedule } from '@/features/doctors/DoctorSchedule';
 
 export default function Page() {
-  return <MyAvailability />;
+  return <DoctorSchedule />;
 }

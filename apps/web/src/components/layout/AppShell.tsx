@@ -25,13 +25,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const profile = state.status === 'authenticated' ? state.profile : null;
   const nav = current ? NAV_BY_ROLE[current.role] : [];
+  // The most specific matching item is active (e.g. /reception/book over /reception).
+  const activeHref = nav
+    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    .reduce<string | null>(
+      (best, item) => (best && best.length >= item.href.length ? best : item.href),
+      null,
+    );
 
   const sidebar = (
     <nav aria-label={t('nav.label')} className="flex flex-col gap-1 p-3">
       {nav.map((item) => {
-        const active =
-          pathname === item.href ||
-          (item.href !== nav[0]?.href && pathname.startsWith(`${item.href}/`));
+        const active = item.href === activeHref;
         return (
           <Link
             key={item.href}

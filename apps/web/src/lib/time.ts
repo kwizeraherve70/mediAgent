@@ -15,3 +15,26 @@ export function utcIsoToLocalInput(iso: string, timeZone: string): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The hospital-local calendar date ("YYYY-MM-DD") of a UTC instant. */
+export function localDateOf(instant: Date | string, timeZone: string): string {
+  const date = new TZDate(new Date(instant).getTime(), timeZone);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Calendar arithmetic on "YYYY-MM-DD" strings (no timezone involved). */
+export function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** UTC bounds of a hospital-local day: [start, end) as ISO strings, for list queries. */
+export function localDayBoundsUtc(isoDate: string, timeZone: string): { from: string; to: string } {
+  return {
+    from: localInputToUtcIso(`${isoDate}T00:00`, timeZone),
+    to: localInputToUtcIso(`${addDays(isoDate, 1)}T00:00`, timeZone),
+  };
+}

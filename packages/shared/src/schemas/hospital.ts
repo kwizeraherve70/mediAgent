@@ -16,6 +16,7 @@ export type HospitalDto = z.infer<typeof hospitalSchema>;
 
 /** What anyone may see on a hospital's public booking page. */
 export const publicHospitalSchema = hospitalSchema.pick({
+  id: true,
   slug: true,
   name: true,
   address: true,

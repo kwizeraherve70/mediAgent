@@ -78,6 +78,7 @@ export function createHospitalsService(deps: {
       const hospital = await repo.findActiveBySlug(slug);
       if (!hospital) throw notFound();
       return {
+        id: hospital.id,
         slug: hospital.slug,
         name: hospital.name,
         address: hospital.address,

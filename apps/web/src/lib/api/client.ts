@@ -21,7 +21,23 @@ let accessToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
 const expiryListeners = new Set<() => void>();
 
+/**
+ * Staff and patients have separate sessions (different refresh cookies and endpoints). The
+ * provider of each area selects its realm; switching realms drops the other realm's token.
+ */
+export type SessionRealm = 'staff' | 'patient';
+const REFRESH_PATH: Record<SessionRealm, string> = {
+  staff: '/auth/refresh',
+  patient: '/auth/patient/refresh',
+};
+let realm: SessionRealm = 'staff';
+
 export const session = {
+  selectRealm(next: SessionRealm) {
+    if (next === realm) return;
+    realm = next;
+    accessToken = null;
+  },
   setAccessToken(token: string | null) {
     accessToken = token;
   },
@@ -39,7 +55,7 @@ export const session = {
 export function refreshSession(): Promise<boolean> {
   refreshInFlight ??= (async () => {
     try {
-      const res = await fetch(`${API_URL}/auth/refresh`, {
+      const res = await fetch(`${API_URL}${REFRESH_PATH[realm]}`, {
         method: 'POST',
         credentials: 'include',
       });
@@ -63,6 +79,8 @@ interface RequestOptions {
   body?: unknown;
   /** Send the access token and retry once after a silent refresh. Default true. */
   auth?: boolean;
+  /** Extra headers, e.g. `Idempotency-Key`. */
+  headers?: Record<string, string>;
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -71,7 +89,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
 async function request<T>(path: string, options: RequestOptions, canRetry: boolean): Promise<T> {
   const { method = 'GET', body, auth = true } = options;
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...options.headers };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
 

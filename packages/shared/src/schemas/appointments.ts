@@ -104,6 +104,8 @@ export interface AppointmentDto {
   doctorId: string;
   doctorName: string;
   departmentName: string | null;
+  /** The doctor approves each booking, so confirming a hold leads to PENDING. Current value. */
+  doctorRequiresApproval: boolean;
   patientId: string;
   patientName: string | null;
   patientPhone: string;

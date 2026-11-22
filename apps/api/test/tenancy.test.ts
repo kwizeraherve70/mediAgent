@@ -273,6 +273,7 @@ describe('public hospital profile', () => {
     const res = await request(app).get('/api/v1/public/hospitals/hospital-a');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
+      id: expect.any(String),
       slug: 'hospital-a',
       name: 'Hospital A',
       address: null,
@@ -389,5 +390,43 @@ describe('Phase 3 routes: tenant isolation', () => {
         },
       }),
     ).rejects.toThrow(/Foreign key constraint/);
+  });
+});
+
+describe('Phase 4 routes: tenant isolation', () => {
+  it('blocks cross-hospital patient records and foreign patient ids', async () => {
+    const { bookingFixture } = await import('./booking-helpers');
+    const f = await bookingFixture();
+    const b = `/api/v1/hospitals/${f.hospitalB.id}`;
+    const patientB = await testPrisma.patient.create({
+      data: { hospitalId: f.hospitalB.id, phoneE164: '+250788400001', fullName: 'B Patient' },
+    });
+
+    // Hospital A staff → Hospital B's patients routes: 403.
+    for (const client of [f.admin, f.reception, f.doctorClient]) {
+      expect((await client.get(`${b}/patients`)).status).toBe(403);
+      expect((await client.get(`${b}/patients/${patientB.id}`)).status).toBe(403);
+    }
+    expect(
+      (await f.reception.post(`${b}/patients`, { phone: '+250788400002', fullName: 'X Y' })).status,
+    ).toBe(403);
+
+    // Hospital B's patient through Hospital A's path: 404, and never listed.
+    expect((await f.reception.get(`${f.base}/patients/${patientB.id}`)).status).toBe(404);
+    expect(
+      (await f.reception.patch(`${f.base}/patients/${patientB.id}`, { fullName: 'Hijack' })).status,
+    ).toBe(404);
+    const search = await f.reception.get(`${f.base}/patients?q=B%20Patient`);
+    expect(search.body.items).toEqual([]);
+    expect(
+      (await testPrisma.patient.findUniqueOrThrow({ where: { id: patientB.id } })).fullName,
+    ).toBe('B Patient');
+
+    // The same phone may exist in both hospitals (patients are per hospital).
+    const samePhone = await f.reception.post(`${f.base}/patients`, {
+      phone: patientB.phoneE164,
+      fullName: 'A Patient',
+    });
+    expect(samePhone.status).toBe(201);
   });
 });

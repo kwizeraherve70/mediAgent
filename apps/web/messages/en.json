@@ -76,7 +76,24 @@
     "DEPARTMENT_NOT_FOUND": "That department doesn't exist or is inactive.",
     "FORBIDDEN_ROLE": "Your role doesn't allow this action.",
     "FORBIDDEN_TENANT": "You don't have access to this hospital.",
-    "VALIDATION_ERROR": "Some details are not valid. Check the form and try again."
+    "VALIDATION_ERROR": "Some details are not valid. Check the form and try again.",
+    "SLOT_UNAVAILABLE": "That time was just taken. Please choose another.",
+    "HOLD_EXPIRED": "Your reserved time has expired. Please choose a time again.",
+    "CANCEL_CUTOFF_PASSED": "It's too close to the appointment to change it online. Please call the hospital.",
+    "INVALID_TRANSITION": "This appointment can no longer be changed this way.",
+    "PATIENT_EXISTS": "A patient with this phone number is already registered.",
+    "PATIENT_NOT_FOUND": "That patient wasn't found.",
+    "PATIENT_PROFILE_INCOMPLETE": "Add the patient's name before confirming.",
+    "PATIENT_REQUIRED": "Choose a patient first.",
+    "APPOINTMENT_NOT_FOUND": "That appointment wasn't found.",
+    "DOCTOR_NOT_FOUND": "That doctor isn't available for booking.",
+    "HOSPITAL_NOT_FOUND": "This hospital isn't available.",
+    "IDEMPOTENCY_KEY_REUSED": "This request was already sent with different details. Please start again.",
+    "BUSY": "The system is busy. Please try again in a moment.",
+    "OTP_INVALID": "That code is wrong or has expired. Check it or ask for a new one.",
+    "TIME_BLOCK_CONFLICT": "Patients are booked in that time. Reschedule or cancel those appointments first.",
+    "HOLIDAY_CONFLICT": "Patients are booked on that day. Reschedule or cancel those appointments first.",
+    "HOSPITAL_PATIENT_ID_TAKEN": "Another patient already has this patient ID."
   },
   "weekdays": {
     "1": "Monday",
@@ -146,7 +163,11 @@
       "staff": "Staff",
       "holidays": "Holidays",
       "policies": "Booking policy",
-      "myAvailability": "My availability"
+      "myAvailability": "My availability",
+      "appointments": "Appointments",
+      "newBooking": "New booking",
+      "patients": "Patients",
+      "mySchedule": "My schedule"
     },
     "shell": {
       "openMenu": "Open menu",
@@ -158,10 +179,6 @@
     "forbidden": {
       "title": "Not available for your role",
       "description": "Ask a hospital admin if you need access to this page."
-    },
-    "reception": {
-      "title": "Reception",
-      "description": "The appointments board and patient search arrive in the next phase. For now, doctors' schedules are managed by your hospital admin."
     },
     "doctor": {
       "title": "My availability",
@@ -318,5 +335,234 @@
       "holdMinutes": "How long a slot is held while a patient confirms (minutes)",
       "holdHint": "Between 1 and 30."
     }
+  },
+  "status": {
+    "HELD": "On hold",
+    "PENDING": "Awaiting approval",
+    "CONFIRMED": "Confirmed",
+    "COMPLETED": "Attended",
+    "NO_SHOW": "No-show",
+    "CANCELLED": "Cancelled"
+  },
+  "channel": {
+    "WEB_FORM": "Web booking",
+    "WEB_CHAT": "Web chat",
+    "WHATSAPP": "WhatsApp",
+    "VOICE": "Phone (AI)",
+    "RECEPTION": "Reception"
+  },
+  "contactChannel": {
+    "SMS": "SMS",
+    "WHATSAPP": "WhatsApp",
+    "EMAIL": "Email"
+  },
+  "patientSession": {
+    "phone": "Phone number",
+    "phoneHint": "We'll text you a 6-digit code. Example: +250788123456",
+    "sendCode": "Send code",
+    "codeSent": "We sent a code to {phone}.",
+    "codeResent": "A new code is on its way.",
+    "code": "6-digit code",
+    "codeInvalid": "Enter the 6 digits from the message.",
+    "verify": "Continue",
+    "resend": "Send a new code",
+    "changePhone": "Use another number",
+    "nameIntro": "The hospital needs your name to confirm the booking.",
+    "fullName": "Full name",
+    "saveName": "Save and continue"
+  },
+  "slots": {
+    "none": "No free times in the next {days} days. Try another doctor or call the hospital.",
+    "chooseDay": "Day",
+    "count": "{count, plural, one {# time} other {# times}}",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening",
+    "noTimes": "No times"
+  },
+  "confirmBooking": {
+    "title": "Check and confirm",
+    "when": "When",
+    "doctor": "Doctor",
+    "patient": "Patient",
+    "noName": "Name not given",
+    "needsApproval": "This doctor approves each booking. You'll get a message once it's approved.",
+    "expired": "This time is no longer reserved for you. Please choose a time again.",
+    "heldFor": "Reserved for you for {time}",
+    "confirm": "Confirm booking",
+    "change": "Change time",
+    "pickAgain": "Choose a time again"
+  },
+  "booking": {
+    "title": "Book an appointment",
+    "subtitle": "At {hospital}",
+    "back": "Back",
+    "stepOf": "Step {step} of {total}",
+    "chooseDepartment": "Which service do you need?",
+    "otherDoctors": "Other doctors",
+    "noDoctors": "Online booking isn't open yet. Please call the hospital.",
+    "doctorCount": "{count, plural, one {# doctor} other {# doctors}}",
+    "chooseDoctor": "Choose a doctor",
+    "anyDoctor": "First available doctor",
+    "anyDoctorHint": "See every doctor's free times together",
+    "slotLength": "{minutes} min visits",
+    "chooseTime": "Choose a time",
+    "timesIn": "times in {zone}",
+    "continue": "Continue",
+    "slotTaken": "Someone just booked that time. Please choose another.",
+    "identifyTitle": "Confirm your phone number",
+    "identifyDescription": "We use it to send your booking details and reminders.",
+    "nameTitle": "Your name",
+    "bookedTitle": "You're booked",
+    "requestedTitle": "Request sent",
+    "bookedSummary": "{doctor}, {when}",
+    "bookedHelp": "Please arrive 10 minutes early. You can change or cancel it from My appointments.",
+    "pendingHelp": "The doctor will review your request. The time is kept for you meanwhile.",
+    "viewAppointments": "My appointments",
+    "bookAnother": "Book another"
+  },
+  "appointments": {
+    "cancelReason": "Reason: {reason}",
+    "cancel": {
+      "title": "Cancel this appointment?",
+      "description": "The time will be offered to other patients.",
+      "reason": "Reason",
+      "reasonHint": "Optional. Helps the hospital plan.",
+      "confirm": "Cancel appointment",
+      "keep": "Keep it"
+    },
+    "reschedule": {
+      "title": "Choose a new time",
+      "description": "Same doctor. Your current time is released only when the new one is confirmed.",
+      "confirm": "Move appointment",
+      "keep": "Keep current time"
+    },
+    "actions": {
+      "approve": "Approve",
+      "decline": "Decline",
+      "attended": "Attended",
+      "noShow": "No-show",
+      "reschedule": "Reschedule",
+      "cancel": "Cancel"
+    },
+    "board": {
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "today": "Today",
+      "date": "Date",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "doctor": "Doctor",
+      "allDoctors": "All doctors",
+      "total": "{count, plural, one {# appointment} other {# appointments}}",
+      "empty": "No appointments on this day.",
+      "caption": "Appointments for the selected day",
+      "noName": "Name not given",
+      "columns": {
+        "time": "Time",
+        "patient": "Patient",
+        "doctor": "Doctor",
+        "status": "Status",
+        "channel": "Booked via",
+        "actions": "Actions"
+      }
+    }
+  },
+  "myAppointments": {
+    "title": "My appointments",
+    "signInTitle": "Sign in with your phone",
+    "signInDescription": "Use the number you booked with.",
+    "upcoming": "Upcoming",
+    "past": "Past and cancelled",
+    "bookNew": "Book an appointment",
+    "noUpcoming": "You have no upcoming appointments.",
+    "reschedule": "Change time",
+    "cancel": "Cancel"
+  },
+  "hospitalNav": {
+    "label": "Hospital",
+    "book": "Book",
+    "myAppointments": "My appointments",
+    "signOut": "Sign out"
+  },
+  "hospitalHome": {
+    "book": "Book an appointment",
+    "bookHint": "Choose a service, a doctor and a time",
+    "myAppointments": "My appointments",
+    "myAppointmentsHint": "See, change or cancel your bookings",
+    "emergency": "This service is for booking appointments only. In an emergency, call [Emergency number — 912 to confirm with pilot clinic]."
+  },
+  "patients": {
+    "search": "Search patients",
+    "searchPlaceholder": "Name, phone or patient ID",
+    "new": "New patient",
+    "newTitle": "Register a patient",
+    "editTitle": "Edit patient",
+    "noMatches": "No patient matches that search.",
+    "empty": "No patients yet.",
+    "resultsFor": "Patients matching {q}",
+    "recent": "Recently registered patients",
+    "noName": "Name not given",
+    "book": "Book",
+    "edit": "Edit",
+    "backToSearch": "Back to search",
+    "columns": {
+      "name": "Name",
+      "phone": "Phone",
+      "patientId": "Patient ID",
+      "channel": "Contact by",
+      "actions": "Actions"
+    },
+    "form": {
+      "fullName": "Full name",
+      "phone": "Phone number",
+      "email": "Email",
+      "hospitalPatientId": "Hospital patient ID",
+      "hospitalPatientIdHint": "The number on the patient's file, if they have one.",
+      "preferredChannel": "Send messages by",
+      "locale": "Language",
+      "create": "Register patient",
+      "findExisting": "Find them"
+    }
+  },
+  "reception": {
+    "board": {
+      "title": "Appointments",
+      "description": "The day's bookings across all doctors. Approve requests and record attendance here.",
+      "newBooking": "New booking"
+    },
+    "book": {
+      "title": "New booking",
+      "description": "Book for a patient who called or walked in.",
+      "patientStep": "1. Patient",
+      "changePatient": "Change patient",
+      "noName": "Name not given",
+      "slotStep": "2. Doctor and time",
+      "timesIn": "Times in {zone}",
+      "department": "Department",
+      "allDepartments": "All departments",
+      "doctor": "Doctor",
+      "anyDoctor": "First available",
+      "chooseDoctor": "Choose a doctor",
+      "pickDoctorFirst": "Choose a department or a doctor to see free times.",
+      "slotTaken": "That time was just taken. Choose another.",
+      "hold": "Reserve this time",
+      "bookedTitle": "Booked",
+      "bookedSummary": "{patient} with {doctor}, {when}",
+      "bookAnother": "Book another",
+      "toBoard": "Back to appointments"
+    },
+    "patients": {
+      "title": "Patients",
+      "description": "Find, register and update patients."
+    }
+  },
+  "doctorSchedule": {
+    "title": "My schedule",
+    "description": "Your appointments for the day.",
+    "noProfile": "You don't have a doctor profile at this hospital yet. Ask your hospital admin to create one.",
+    "requests": "Booking requests",
+    "requestsDescription": "Patients waiting for your approval.",
+    "noRequests": "No requests waiting."
   }
 }

@@ -43,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Restore the session on first load: memory token if present, otherwise the refresh cookie.
   useEffect(() => {
     let cancelled = false;
+    session.selectRealm('staff');
     (async () => {
       const ok = session.hasAccessToken() || (await refreshSession());
       if (cancelled) return;

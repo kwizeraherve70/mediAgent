@@ -9,7 +9,6 @@ import type {
 import type { Clock } from '@/lib/clock';
 import { AppError } from '@/lib/errors';
 import { addDays, localToUtc } from '@/lib/time';
-import type { TenantContext } from '@/types/auth';
 
 import { computeSlots, type AvailabilityInput } from './engine';
 import { createAvailabilityRepo } from './repo';
@@ -91,23 +90,19 @@ const toSlotDto =
     endsAt: s.endsAt.toISOString(),
   });
 
+/** Service methods take the hospitalId explicitly: the tenant router passes `req.tenant`, and the
+ *  public booking router passes the id it resolved from the hospital's slug. */
 export function createAvailabilityService(deps: { prisma: PrismaClient; clock: Clock }) {
   const { prisma, clock } = deps;
   const repo = createAvailabilityRepo(prisma);
 
   return {
     async forDoctor(
-      ctx: TenantContext,
+      hospitalId: string,
       doctorId: string,
       range: AvailabilityQuery,
     ): Promise<DoctorAvailabilityDto> {
-      const { input } = await loadAvailabilityInput(
-        prisma,
-        ctx.hospitalId,
-        doctorId,
-        range,
-        clock(),
-      );
+      const { input } = await loadAvailabilityInput(prisma, hospitalId, doctorId, range, clock());
       return {
         doctorId,
         timezone: input.timeZone,
@@ -118,20 +113,20 @@ export function createAvailabilityService(deps: { prisma: PrismaClient; clock: C
 
     /** Slots across every bookable doctor of a department, merged in time order. */
     async forDepartment(
-      ctx: TenantContext,
+      hospitalId: string,
       departmentId: string,
       range: AvailabilityQuery,
     ): Promise<DepartmentAvailabilityDto> {
-      if (!(await repo.findDepartment(ctx.hospitalId, departmentId))) {
+      if (!(await repo.findDepartment(hospitalId, departmentId))) {
         throw new AppError('DEPARTMENT_NOT_FOUND', 404, 'Department not found');
       }
       const now = clock();
-      const doctorIds = await repo.listDepartmentDoctorIds(ctx.hospitalId, departmentId);
+      const doctorIds = await repo.listDepartmentDoctorIds(hospitalId, departmentId);
       const results = await Promise.all(
         doctorIds.map(async (doctorId) => {
           const { input, doctor } = await loadAvailabilityInput(
             prisma,
-            ctx.hospitalId,
+            hospitalId,
             doctorId,
             range,
             now,

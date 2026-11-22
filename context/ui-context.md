@@ -58,12 +58,13 @@ Primitives (`components/ui/`, hand-written in shadcn style, with no shadcn CLI o
 
 Composites (`components/common/`):
 
-- **StatusBadge**: maps each appointment status to a semantic token. It always shows text, never colour alone.
-- **SlotCard**: time, doctor, and department, selectable. Used in chat, manual booking, and reception.
-- **AppointmentCard**: summary with actions (reschedule, cancel).
-- **ConfirmBookingCard**: the summary shown before the final "Confirm" press (web chat and manual booking).
+- **StatusBadge**: maps each appointment status to a semantic token. It always shows text, never colour alone. (built)
+- **SlotPicker** (built, replaces the planned SlotCard list): a scrollable date strip with a per-day count, then time buttons grouped Morning / Afternoon / Evening, `aria-pressed` for the selection. In department ("first available") mode each time is labelled with the doctor. Used in patient booking, reception booking, and both reschedule dialogs.
+- **AppointmentCard** (built, `features/appointments/`): patient-facing summary with actions (change time, cancel).
+- **ConfirmBookingCard** (built): the summary before the final "Confirm" press, with the hold's countdown, the approval note when the doctor approves bookings, and "Change time" (releases the hold). Used by patient and reception booking; web chat reuses it in Phase 6.
 - **ChatThread / ChatComposer / HandoffBanner**: chat UI. The banner says when a human has taken over.
-- **DataTable**: sortable and paginated, for reception and admin lists.
+- **DataTable**: sortable and paginated, for reception and admin lists (planned; Phase 4 lists use `Table`).
+- **AppointmentsBoard** (built): a hospital-local day view (`DayNavigator`: previous / today / next / date input), doctor and status filters, per-status counts, and `AppointmentActions` per row (approve / decline, attended / no-show after the start, reschedule before the start, cancel).
 - **WeekScheduleEditor**: working hours, breaks, and blocks for doctors.
 - **EmptyState**, **ErrorState**, **LocaleSwitcher**.
 
@@ -79,6 +80,14 @@ Composites (`components/common/`):
 - Lists are `Table`s in a `Card`. Row actions are ghost buttons with screen-reader-only context (e.g. "Edit: Cardiology").
 - Weekly schedules use one fieldset per weekday with `type="time"` inputs, so the 12/24-hour display follows the browser locale. Validation errors name the day.
 - Date-times are entered in the hospital timezone (`datetime-local`), with a note naming the zone, and converted to UTC before sending.
+
+## Booking patterns (built in Phase 4)
+
+- **Patient booking** (`/h/[slug]/book`): one step per screen with "Step n of 4" and a Back button; large tappable option rows (`min-h-16`); the slot step has a sticky bottom "Continue" bar on mobile. Phone sign-in happens inline after the slot is chosen, never as a separate page.
+- **Hospital sub-header** on patient pages: hospital name, Book, My appointments, and Sign out when signed in.
+- **Reception booking** is one page: a patient card (search or register inline), then department / doctor selects and the slot picker, then the confirm card.
+- Destructive or time-changing actions open a `Dialog` that recaps the appointment (`AppointmentSummary`) before the action.
+- The emergency line on the hospital page is a bracketed placeholder until the pilot clinic confirms it.
 
 ## Chat UI
 

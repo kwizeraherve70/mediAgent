@@ -76,7 +76,24 @@
     "DEPARTMENT_NOT_FOUND": "Iyo serivisi ntibaho cyangwa ntikora.",
     "FORBIDDEN_ROLE": "Inshingano zawe ntizikwemerera iki gikorwa.",
     "FORBIDDEN_TENANT": "Nta burenganzira ufite kuri ibi bitaro.",
-    "VALIDATION_ERROR": "Hari ibisobanuro bitemewe. Reba ifishi hanyuma wongere ugerageze."
+    "VALIDATION_ERROR": "Hari ibisobanuro bitemewe. Reba ifishi hanyuma wongere ugerageze.",
+    "SLOT_UNAVAILABLE": "Iyo saha imaze gufatwa. Hitamo indi.",
+    "HOLD_EXPIRED": "Igihe wari wafatiwe cyarangiye. Ongera uhitemo isaha.",
+    "CANCEL_CUTOFF_PASSED": "Igihe cya gahunda cyegereje cyane ku buryo utayihindura kuri interineti. Hamagara ibitaro.",
+    "INVALID_TRANSITION": "Iyi gahunda ntigishobora guhindurwa muri ubu buryo.",
+    "PATIENT_EXISTS": "Umurwayi ufite iyi nimero asanzwe yanditswe.",
+    "PATIENT_NOT_FOUND": "Uwo murwayi ntiyabonetse.",
+    "PATIENT_PROFILE_INCOMPLETE": "Banza wandike izina ry'umurwayi mbere yo kwemeza.",
+    "PATIENT_REQUIRED": "Banza uhitemo umurwayi.",
+    "APPOINTMENT_NOT_FOUND": "Iyo gahunda ntiyabonetse.",
+    "DOCTOR_NOT_FOUND": "Uwo muganga ntaboneka ngo bamufatire gahunda.",
+    "HOSPITAL_NOT_FOUND": "Ibi bitaro ntibiboneka.",
+    "IDEMPOTENCY_KEY_REUSED": "Iki cyifuzo cyoherejwe mbere gifite andi makuru. Ongera utangire.",
+    "BUSY": "Sisitemu irahuze. Ongera ugerageze mu kanya.",
+    "OTP_INVALID": "Iyo kode si yo cyangwa yarangiye. Yisuzume cyangwa usabe indi.",
+    "TIME_BLOCK_CONFLICT": "Hari abarwayi bafite gahunda muri icyo gihe. Banza uzimure cyangwa uzihagarike.",
+    "HOLIDAY_CONFLICT": "Hari abarwayi bafite gahunda kuri uwo munsi. Banza uzimure cyangwa uzihagarike.",
+    "HOSPITAL_PATIENT_ID_TAKEN": "Undi murwayi asanzwe afite iyi nimero y'umurwayi."
   },
   "weekdays": {
     "1": "Kuwa mbere",
@@ -146,7 +163,11 @@
       "staff": "Abakozi",
       "holidays": "Iminsi y'ikiruhuko",
       "policies": "Amategeko yo gufata gahunda",
-      "myAvailability": "Igihe mboneka"
+      "myAvailability": "Igihe mboneka",
+      "appointments": "Gahunda",
+      "newBooking": "Gufata gahunda nshya",
+      "patients": "Abarwayi",
+      "mySchedule": "Gahunda zanjye"
     },
     "shell": {
       "openMenu": "Fungura menu",
@@ -158,10 +179,6 @@
     "forbidden": {
       "title": "Ntibyemewe ku nshingano zawe",
       "description": "Saba umuyobozi w'ibitaro niba ukeneye kugera kuri iyi paji."
-    },
-    "reception": {
-      "title": "Kwakira",
-      "description": "Urutonde rwa gahunda no gushakisha abarwayi bizaza mu cyiciro gikurikira. Ubu, gahunda z'abaganga zicungwa n'umuyobozi w'ibitaro."
     },
     "doctor": {
       "title": "Igihe mboneka",
@@ -318,5 +335,234 @@
       "holdMinutes": "Igihe umwanya ubikwa mu gihe umurwayi yemeza (iminota)",
       "holdHint": "Hagati ya 1 na 30."
     }
+  },
+  "status": {
+    "HELD": "Byafashwe by'agateganyo",
+    "PENDING": "Bitegereje kwemezwa",
+    "CONFIRMED": "Byemejwe",
+    "COMPLETED": "Yaje",
+    "NO_SHOW": "Ntiyaje",
+    "CANCELLED": "Byahagaritswe"
+  },
+  "channel": {
+    "WEB_FORM": "Kuri interineti",
+    "WEB_CHAT": "Ikiganiro kuri interineti",
+    "WHATSAPP": "WhatsApp",
+    "VOICE": "Telefoni (AI)",
+    "RECEPTION": "Kwakira abarwayi"
+  },
+  "contactChannel": {
+    "SMS": "SMS",
+    "WHATSAPP": "WhatsApp",
+    "EMAIL": "Imeyili"
+  },
+  "patientSession": {
+    "phone": "Nimero ya telefoni",
+    "phoneHint": "Tuzakoherereza kode y'imibare 6 kuri SMS. Urugero: +250788123456",
+    "sendCode": "Ohereza kode",
+    "codeSent": "Twohereje kode kuri {phone}.",
+    "codeResent": "Kode nshya iri mu nzira.",
+    "code": "Kode y'imibare 6",
+    "codeInvalid": "Andika imibare 6 iri mu butumwa.",
+    "verify": "Komeza",
+    "resend": "Ohereza indi kode",
+    "changePhone": "Koresha indi nimero",
+    "nameIntro": "Ibitaro bikeneye izina ryawe kugira ngo byemeze gahunda.",
+    "fullName": "Amazina yombi",
+    "saveName": "Bika ukomeze"
+  },
+  "slots": {
+    "none": "Nta saha zihari mu minsi {days} iri imbere. Gerageza undi muganga cyangwa uhamagare ibitaro.",
+    "chooseDay": "Umunsi",
+    "count": "{count, plural, one {isaha #} other {amasaha #}}",
+    "morning": "Mu gitondo",
+    "afternoon": "Nyuma ya saa sita",
+    "evening": "Nimugoroba",
+    "noTimes": "Nta saha"
+  },
+  "confirmBooking": {
+    "title": "Suzuma wemeze",
+    "when": "Igihe",
+    "doctor": "Muganga",
+    "patient": "Umurwayi",
+    "noName": "Izina ntiryatanzwe",
+    "needsApproval": "Uyu muganga yemeza buri gahunda. Uzabona ubutumwa nimara kwemezwa.",
+    "expired": "Iyi saha ntikigufatiwe. Ongera uhitemo isaha.",
+    "heldFor": "Ifatiwe wowe mu gihe cya {time}",
+    "confirm": "Emeza gahunda",
+    "change": "Hindura isaha",
+    "pickAgain": "Ongera uhitemo isaha"
+  },
+  "booking": {
+    "title": "Gufata gahunda",
+    "subtitle": "Kuri {hospital}",
+    "back": "Subira inyuma",
+    "stepOf": "Intambwe {step} kuri {total}",
+    "chooseDepartment": "Ukeneye iyihe serivisi?",
+    "otherDoctors": "Abandi baganga",
+    "noDoctors": "Gufata gahunda kuri interineti ntibiratangira. Hamagara ibitaro.",
+    "doctorCount": "{count, plural, one {muganga #} other {abaganga #}}",
+    "chooseDoctor": "Hitamo muganga",
+    "anyDoctor": "Muganga uboneka mbere",
+    "anyDoctorHint": "Reba amasaha y'abaganga bose hamwe",
+    "slotLength": "Iminota {minutes} kuri buri wese",
+    "chooseTime": "Hitamo isaha",
+    "timesIn": "amasaha ya {zone}",
+    "continue": "Komeza",
+    "slotTaken": "Hari umaze gufata iyo saha. Hitamo indi.",
+    "identifyTitle": "Emeza nimero ya telefoni yawe",
+    "identifyDescription": "Tuyikoresha kukoherereza amakuru ya gahunda n'ibibutsa.",
+    "nameTitle": "Izina ryawe",
+    "bookedTitle": "Gahunda yawe yemejwe",
+    "requestedTitle": "Icyifuzo cyoherejwe",
+    "bookedSummary": "{doctor}, {when}",
+    "bookedHelp": "Uzaze mbere y'iminota 10. Ushobora kuyihindura cyangwa kuyihagarika muri Gahunda zanjye.",
+    "pendingHelp": "Muganga azasuzuma icyifuzo cyawe. Muri icyo gihe isaha iragufatiwe.",
+    "viewAppointments": "Gahunda zanjye",
+    "bookAnother": "Fata indi gahunda"
+  },
+  "appointments": {
+    "cancelReason": "Impamvu: {reason}",
+    "cancel": {
+      "title": "Guhagarika iyi gahunda?",
+      "description": "Iyi saha izahabwa abandi barwayi.",
+      "reason": "Impamvu",
+      "reasonHint": "Si ngombwa. Bifasha ibitaro gutegura.",
+      "confirm": "Hagarika gahunda",
+      "keep": "Yigumane"
+    },
+    "reschedule": {
+      "title": "Hitamo isaha nshya",
+      "description": "Ni muganga umwe. Isaha ufite ntirekurwa keretse nshya yemejwe.",
+      "confirm": "Imura gahunda",
+      "keep": "Guma ku isaha ufite"
+    },
+    "actions": {
+      "approve": "Emeza",
+      "decline": "Yanga",
+      "attended": "Yaje",
+      "noShow": "Ntiyaje",
+      "reschedule": "Imura",
+      "cancel": "Hagarika"
+    },
+    "board": {
+      "previousDay": "Umunsi ubanza",
+      "nextDay": "Umunsi ukurikira",
+      "today": "Uyu munsi",
+      "date": "Itariki",
+      "status": "Uko bihagaze",
+      "allStatuses": "Byose",
+      "doctor": "Muganga",
+      "allDoctors": "Abaganga bose",
+      "total": "{count, plural, one {gahunda #} other {gahunda #}}",
+      "empty": "Nta gahunda kuri uyu munsi.",
+      "caption": "Gahunda z'umunsi wahisemo",
+      "noName": "Izina ntiryatanzwe",
+      "columns": {
+        "time": "Isaha",
+        "patient": "Umurwayi",
+        "doctor": "Muganga",
+        "status": "Uko bihagaze",
+        "channel": "Byafashwe binyuze",
+        "actions": "Ibikorwa"
+      }
+    }
+  },
+  "myAppointments": {
+    "title": "Gahunda zanjye",
+    "signInTitle": "Injira ukoresheje telefoni yawe",
+    "signInDescription": "Koresha nimero wafashe gahunda ukoresheje.",
+    "upcoming": "Iziri imbere",
+    "past": "Izashize n'izahagaritswe",
+    "bookNew": "Fata gahunda",
+    "noUpcoming": "Nta gahunda ufite iri imbere.",
+    "reschedule": "Hindura isaha",
+    "cancel": "Hagarika"
+  },
+  "hospitalNav": {
+    "label": "Ibitaro",
+    "book": "Fata gahunda",
+    "myAppointments": "Gahunda zanjye",
+    "signOut": "Sohoka"
+  },
+  "hospitalHome": {
+    "book": "Fata gahunda",
+    "bookHint": "Hitamo serivisi, muganga n'isaha",
+    "myAppointments": "Gahunda zanjye",
+    "myAppointmentsHint": "Reba, uhindure cyangwa uhagarike gahunda zawe",
+    "emergency": "Iyi serivisi ni iyo gufata gahunda gusa. Mu gihe cy'ubutabazi bwihuse, hamagara [Emergency number — 912 to confirm with pilot clinic]."
+  },
+  "patients": {
+    "search": "Shakisha abarwayi",
+    "searchPlaceholder": "Izina, telefoni cyangwa nimero y'umurwayi",
+    "new": "Umurwayi mushya",
+    "newTitle": "Kwandika umurwayi",
+    "editTitle": "Guhindura umurwayi",
+    "noMatches": "Nta murwayi uhuye n'ibyo washakishije.",
+    "empty": "Nta barwayi barahari.",
+    "resultsFor": "Abarwayi bahuye na {q}",
+    "recent": "Abarwayi banditswe vuba",
+    "noName": "Izina ntiryatanzwe",
+    "book": "Mufatire gahunda",
+    "edit": "Hindura",
+    "backToSearch": "Subira ku gushakisha",
+    "columns": {
+      "name": "Izina",
+      "phone": "Telefoni",
+      "patientId": "Nimero y'umurwayi",
+      "channel": "Abonekera kuri",
+      "actions": "Ibikorwa"
+    },
+    "form": {
+      "fullName": "Amazina yombi",
+      "phone": "Nimero ya telefoni",
+      "email": "Imeyili",
+      "hospitalPatientId": "Nimero y'umurwayi mu bitaro",
+      "hospitalPatientIdHint": "Nimero iri ku idosiye y'umurwayi, niba ayifite.",
+      "preferredChannel": "Ohereza ubutumwa binyuze kuri",
+      "locale": "Ururimi",
+      "create": "Andika umurwayi",
+      "findExisting": "Mushakishe"
+    }
+  },
+  "reception": {
+    "board": {
+      "title": "Gahunda",
+      "description": "Gahunda z'umunsi z'abaganga bose. Emeza ibyifuzo kandi wandike abaje hano.",
+      "newBooking": "Gahunda nshya"
+    },
+    "book": {
+      "title": "Gahunda nshya",
+      "description": "Fatira gahunda umurwayi wahamagaye cyangwa waje.",
+      "patientStep": "1. Umurwayi",
+      "changePatient": "Hindura umurwayi",
+      "noName": "Izina ntiryatanzwe",
+      "slotStep": "2. Muganga n'isaha",
+      "timesIn": "Amasaha ya {zone}",
+      "department": "Serivisi",
+      "allDepartments": "Serivisi zose",
+      "doctor": "Muganga",
+      "anyDoctor": "Uboneka mbere",
+      "chooseDoctor": "Hitamo muganga",
+      "pickDoctorFirst": "Hitamo serivisi cyangwa muganga urebe amasaha ahari.",
+      "slotTaken": "Iyo saha imaze gufatwa. Hitamo indi.",
+      "hold": "Fata iyi saha",
+      "bookedTitle": "Byafashwe",
+      "bookedSummary": "{patient} kwa {doctor}, {when}",
+      "bookAnother": "Fata indi",
+      "toBoard": "Subira kuri gahunda"
+    },
+    "patients": {
+      "title": "Abarwayi",
+      "description": "Shakisha, wandike kandi uvugurure abarwayi."
+    }
+  },
+  "doctorSchedule": {
+    "title": "Gahunda zanjye",
+    "description": "Gahunda zawe z'umunsi.",
+    "noProfile": "Nta mwirondoro wa muganga ufite muri ibi bitaro. Saba umuyobozi w'ibitaro kuwugukorera.",
+    "requests": "Ibyifuzo bya gahunda",
+    "requestsDescription": "Abarwayi bategereje ko wemeza.",
+    "noRequests": "Nta byifuzo bitegereje."
   }
 }

@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 3 · Scheduling engine: done (2026-11-22).** The "done when" criterion is met: 50 concurrent bookings for one slot yield exactly 1 success (stable across repeated runs). Backend only; the booking UI is Phase 4.
+- **Phase 4 · Booking without AI: done (2026-11-22).** "Done when: a clinic could actually run on this with zero AI" is met for the web: patients book, change, and cancel online; reception books for callers and walk-ins and runs the day board; doctors approve requests and record attendance. Notifications (Phase 5) are still missing, so patients get no SMS confirmation or reminder yet.
 
 ## Current Goal
 
-- The developer reviews and commits Phase 3. Then Phase 4 starts: booking without AI (patient booking pages, my appointments, doctor dashboard, reception board), built on the Phase 3 API.
+- The developer reviews and commits Phase 4. Then Phase 5: notifications (outbox, BullMQ workers, SMS/email, 24 h and 1 h reminders).
 
 ## Roadmap
 
@@ -20,7 +20,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 | 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)               |
 | 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors |
 | 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults              |
-| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | —                             | —                                    |
+| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                       | —                                    |
 | 5 · Notifications            | Outbox, BullMQ workers, Resend, SMS, 24h/1h reminders, notification log                                                     | —                             | Provider accounts, sender ID         |
 | 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | —                             | Groq key, Kinyarwanda test result    |
 | 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | —                             | —                                    |
@@ -124,18 +124,51 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
     - Notifications on confirm/cancel (outbox hook marked for Phase 5).
     - Load beyond one API process (the sweeper runs per process; harmless, but it moves to BullMQ in Phase 5).
 
+- 2026-11-22: Phase 3 pushed as `885e70c`, CI green.
+- 2026-11-22: **Phase 4: booking without AI.**
+  - API:
+    - `public-booking` module (no auth, rate-limited): `GET /public/hospitals/:slug/directory` (active departments + listed doctors, public fields only) and `/availability` (listed doctors only). The public profile now includes the hospital `id`.
+    - `patients` module (staff): search by name / phone digits / hospital patient id / email, get, register (409 `PATIENT_EXISTS` with the existing id), update (a phone change clears verification; 409 `HOSPITAL_PATIENT_ID_TAKEN`). Writes are audited.
+    - Availability service takes `hospitalId` (shared by the tenant and public routes through `createAvailabilityHandler`).
+    - `AppointmentDto.doctorRequiresApproval`, so the confirm card's approval note reflects the doctor's current setting rather than a cached list.
+  - Web:
+    - API client: staff/patient session realms, `headers` option (Idempotency-Key), shared `createQueryClient()`.
+    - Patient pages under `/h/[slug]` (the profile is read server-side; unknown slug → 404): hospital page, booking flow (department → doctor or "first available" → slot → phone OTP → hold → name → confirm with countdown → success), My appointments (upcoming / past, change time, cancel with reason, inline phone sign-in), sign out.
+    - Reception: day board (filters, counts, approve / decline, attended / no-show, reschedule, cancel), new booking (patient search or inline registration, department / doctor / first available, slot picker, confirm), patients page (search, register, edit, "Book").
+    - Doctor: My schedule (booking requests when the doctor approves bookings, plus their own day board). My availability moved to `/dashboard/doctor/availability`. Admins get the reception pages too.
+    - Shared components: StatusBadge, SlotPicker, ConfirmBookingCard, AppointmentCard, cancel / reschedule dialogs, DayNavigator. All text in en/rw/fr (new namespaces: status, channel, contactChannel, booking, myAppointments, appointments, patients, reception, doctorSchedule, patientSession, slots, confirmBooking, hospitalNav, hospitalHome).
+  - **Verified:**
+    - 204 tests pass: API 188 (new: public-booking 4, patients 7, Phase 4 tenancy matrix), shared 9, web 7 (new: hospital-local day helpers).
+    - `pnpm lint`, `typecheck`, `build`, and `format:check` pass.
+    - Headless Chrome against the dev servers with seed data:
+      - patient at 375 px: 15/15 (book → reschedule → cancel, reload keeps the session, sign out, rw locale, unknown hospital 404, no horizontal scroll, 0 console errors).
+      - reception and doctor at 1280 px: 17/17 (register a walk-in, duplicate phone refused with "find them", search by patient id, book first available, board, approval doctor → PENDING → doctor approves, attended recorded, doctor blocked from reception pages, no horizontal scroll, 0 console errors).
+    - Test data was removed from the dev database afterwards.
+  - **Bugs found and fixed during verification:**
+    - The slot picker's date strip widened the whole dashboard page, because a `<fieldset>` defaults to min-content width (fixed with `min-w-0`; rule added to code standards).
+    - The "doctor approves each booking" note read a cached doctor list, so it could be stale (now taken from the hold's `doctorRequiresApproval`).
+    - A duplicate hospital patient id showed the generic "already exists" message (now `HOSPITAL_PATIENT_ID_TAKEN`).
+    - A day the doctor doesn't work was labelled "Full" (now "No times").
+  - **Not yet verified:**
+    - SMS confirmations and reminders (Phase 5).
+    - Screen-reader pass.
+    - rw/fr wording (native review).
+    - Playwright specs in `apps/web/e2e/`: the browser checks are scratch scripts for now.
+
 ## In Progress
 
 - None.
 
 ## Next Up
 
-- Finish Phase 0: `git init` and push to GitHub so CI runs, and set up the staging deploy once hosting is chosen.
-- Phase 4, unit 1: public hospital booking page `/h/[slug]`. Public availability + departments/doctors endpoints (no auth), then the manual booking flow (department → doctor → slot → phone OTP → name → confirm).
-- Phase 4, unit 2: "My appointments" for patients (list, cancel, reschedule).
-- Phase 4, unit 3: reception board (day view, book on behalf, create patient) and doctor schedule view (approve/reject, attendance).
+- Finish Phase 0: set up the staging deploy once hosting is chosen.
+- Phase 5, unit 1: outbox table written in the booking transactions (confirmed, cancelled, rescheduled, approved), and a BullMQ worker that delivers through the existing `SmsSender` / `Mailer`.
+- Phase 5, unit 2: 24 h and 1 h reminders, notification log, and moving the hold sweeper to BullMQ.
+- Turn the scratch browser checks into Playwright specs (`apps/web/e2e/`).
 
 ## Known Issues
+
+- **Concurrency tests under heavy load:** one full `pnpm test` run on the dev machine (started right after the dev servers were killed) failed 5 of 7 tests in `concurrency.test.ts` with a `hospitals_slug_key` violation during setup. The file passes on its own, and three later full runs passed. Likely cause: a test that times out under load leaves parallel requests in flight, and they write into the next test's freshly reset database. If it shows up in CI, raise `testTimeout` for that file or await outstanding requests in an `afterEach`.
 
 - **404 server render:** for unknown localized paths (`/en/nope`), Next 16 returns HTTP 404 with its error-recovery HTML shell (`<html id="__next_error__">`), and the localized not-found UI renders on the client. Users with JavaScript see the correct page. Clients without JavaScript see a blank page. Bisected: it isn't caused by the not-found component, `generateMetadata`, or `generateStaticParams`. Revisit by trying `experimental.globalNotFound`, or after a Next upgrade.
 - **Port 3000 can be taken on the dev machine** by the VS Code "crossnote" (Markdown Preview Enhanced) server while a preview is open. Close that preview or run the web app with `pnpm --filter @mediagent/web exec next dev --port 3100`.
@@ -174,6 +207,11 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 - **Domain**, analytics tool, favicon.
 
 ## Architecture Decisions
+
+- 2026-11-22: Patient pages are hospital-scoped at `/h/[slug]/…` (My appointments is `/h/[slug]/appointments`, not `/me/appointments`), because patient accounts are per hospital. Phone sign-in is inline in the flows; there is no separate `/verify` page.
+- 2026-11-22: Patients browse without signing in through public, rate-limited endpoints (directory + availability, listed doctors only). Identification happens only when they've chosen a slot, right before the hold.
+- 2026-11-22: The web API client keeps separate staff and patient session realms, each with its own refresh endpoint and cookie, so the two never share a token.
+- 2026-11-22: Reception can register patients directly (name required); such records start unverified, and a phone change clears verification.
 
 - 2026-11-22: **Double-booking protection is layered:** a per-doctor advisory lock (makes the daily-cap check atomic) plus the Postgres exclusion constraint (the final authority). A test inserts in parallel directly against the database, bypassing the lock, to prove the constraint alone is enough.
 - 2026-11-22: Holds require an identified patient (patient session, or staff with `patientId`). The patient flow is: identify by phone OTP → pick slot → hold → give name → confirm. One hold per patient; holds are deleted on release or expiry.

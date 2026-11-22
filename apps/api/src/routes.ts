@@ -26,6 +26,12 @@ import { createHealthRouter } from '@/modules/health/routes';
 import type { HealthCheck } from '@/modules/health/service';
 import { createHospitalsRepo } from '@/modules/hospitals/repo';
 import { createHospitalsRouter, createPublicHospitalsRouter } from '@/modules/hospitals/routes';
+import { createPatientsRepo } from '@/modules/patients/repo';
+import { createPatientsRouter } from '@/modules/patients/routes';
+import { createPatientsService } from '@/modules/patients/service';
+import { createPublicBookingRepo } from '@/modules/public-booking/repo';
+import { createPublicBookingRouter } from '@/modules/public-booking/routes';
+import { createPublicBookingService } from '@/modules/public-booking/service';
 import { createStaffRouter } from '@/modules/staff/routes';
 import { createStaffService } from '@/modules/staff/service';
 
@@ -71,6 +77,10 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   const hospitalsDeps = { repo: hospitalsRepo, audit, clock: deps.clock };
   const availability = createAvailabilityService({ prisma: deps.prisma, clock: deps.clock });
   const appointments = createAppointmentsService({ prisma: deps.prisma, audit, clock: deps.clock });
+  const patients = createPatientsService({ repo: createPatientsRepo(deps.prisma), audit });
+  const publicBooking = createPublicBookingService({
+    repo: createPublicBookingRepo(deps.prisma),
+  });
 
   // Every tenant-scoped router sits behind authenticate + tenant.
   const tenantRouter = Router({ mergeParams: true });
@@ -80,6 +90,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   tenantRouter.use('/doctors', createDoctorsRouter(doctors));
   tenantRouter.use('/availability', createAvailabilityRouter(availability));
   tenantRouter.use('/appointments', createAppointmentsRouter(appointments));
+  tenantRouter.use('/patients', createPatientsRouter(patients));
   tenantRouter.use('/', createHospitalsRouter(hospitalsDeps));
 
   const router = Router();
@@ -99,6 +110,14 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     }),
   );
   router.use('/public/hospitals', createPublicHospitalsRouter(hospitalsDeps));
+  router.use(
+    '/public/hospitals/:slug',
+    createPublicBookingRouter({
+      service: publicBooking,
+      availability,
+      rateLimiter: deps.rateLimiter,
+    }),
+  );
   router.use('/hospitals/:hospitalId', tenantRouter);
   return router;
 }

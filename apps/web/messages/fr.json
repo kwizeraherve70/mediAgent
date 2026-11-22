@@ -76,7 +76,24 @@
     "DEPARTMENT_NOT_FOUND": "Ce service n'existe pas ou est inactif.",
     "FORBIDDEN_ROLE": "Votre rôle ne permet pas cette action.",
     "FORBIDDEN_TENANT": "Vous n'avez pas accès à cet hôpital.",
-    "VALIDATION_ERROR": "Certaines informations ne sont pas valides. Vérifiez le formulaire et réessayez."
+    "VALIDATION_ERROR": "Certaines informations ne sont pas valides. Vérifiez le formulaire et réessayez.",
+    "SLOT_UNAVAILABLE": "Ce créneau vient d'être pris. Choisissez-en un autre.",
+    "HOLD_EXPIRED": "Votre créneau réservé a expiré. Choisissez à nouveau un horaire.",
+    "CANCEL_CUTOFF_PASSED": "Le rendez-vous est trop proche pour être modifié en ligne. Veuillez appeler l'hôpital.",
+    "INVALID_TRANSITION": "Ce rendez-vous ne peut plus être modifié de cette façon.",
+    "PATIENT_EXISTS": "Un patient avec ce numéro est déjà enregistré.",
+    "PATIENT_NOT_FOUND": "Ce patient est introuvable.",
+    "PATIENT_PROFILE_INCOMPLETE": "Ajoutez le nom du patient avant de confirmer.",
+    "PATIENT_REQUIRED": "Choisissez d'abord un patient.",
+    "APPOINTMENT_NOT_FOUND": "Ce rendez-vous est introuvable.",
+    "DOCTOR_NOT_FOUND": "Ce médecin n'est pas disponible à la réservation.",
+    "HOSPITAL_NOT_FOUND": "Cet hôpital n'est pas disponible.",
+    "IDEMPOTENCY_KEY_REUSED": "Cette demande a déjà été envoyée avec d'autres détails. Recommencez.",
+    "BUSY": "Le système est occupé. Réessayez dans un instant.",
+    "OTP_INVALID": "Ce code est incorrect ou a expiré. Vérifiez-le ou demandez-en un nouveau.",
+    "TIME_BLOCK_CONFLICT": "Des patients ont rendez-vous sur cette période. Déplacez ou annulez d'abord ces rendez-vous.",
+    "HOLIDAY_CONFLICT": "Des patients ont rendez-vous ce jour-là. Déplacez ou annulez d'abord ces rendez-vous.",
+    "HOSPITAL_PATIENT_ID_TAKEN": "Un autre patient a déjà ce n° patient."
   },
   "weekdays": {
     "1": "Lundi",
@@ -146,7 +163,11 @@
       "staff": "Personnel",
       "holidays": "Jours fériés",
       "policies": "Règles de réservation",
-      "myAvailability": "Mes disponibilités"
+      "myAvailability": "Mes disponibilités",
+      "appointments": "Rendez-vous",
+      "newBooking": "Nouvelle réservation",
+      "patients": "Patients",
+      "mySchedule": "Mon planning"
     },
     "shell": {
       "openMenu": "Ouvrir le menu",
@@ -158,10 +179,6 @@
     "forbidden": {
       "title": "Non disponible pour votre rôle",
       "description": "Demandez à un administrateur si vous avez besoin d'accéder à cette page."
-    },
-    "reception": {
-      "title": "Réception",
-      "description": "Le tableau des rendez-vous et la recherche de patients arrivent à la prochaine étape. Pour l'instant, les horaires des médecins sont gérés par l'administrateur."
     },
     "doctor": {
       "title": "Mes disponibilités",
@@ -318,5 +335,234 @@
       "holdMinutes": "Durée de réservation temporaire d'un créneau pendant la confirmation (minutes)",
       "holdHint": "Entre 1 et 30."
     }
+  },
+  "status": {
+    "HELD": "Réservé temporairement",
+    "PENDING": "En attente d'approbation",
+    "CONFIRMED": "Confirmé",
+    "COMPLETED": "Honoré",
+    "NO_SHOW": "Absent",
+    "CANCELLED": "Annulé"
+  },
+  "channel": {
+    "WEB_FORM": "Réservation web",
+    "WEB_CHAT": "Chat web",
+    "WHATSAPP": "WhatsApp",
+    "VOICE": "Téléphone (IA)",
+    "RECEPTION": "Accueil"
+  },
+  "contactChannel": {
+    "SMS": "SMS",
+    "WHATSAPP": "WhatsApp",
+    "EMAIL": "E-mail"
+  },
+  "patientSession": {
+    "phone": "Numéro de téléphone",
+    "phoneHint": "Nous vous enverrons un code à 6 chiffres par SMS. Exemple : +250788123456",
+    "sendCode": "Envoyer le code",
+    "codeSent": "Nous avons envoyé un code au {phone}.",
+    "codeResent": "Un nouveau code est en route.",
+    "code": "Code à 6 chiffres",
+    "codeInvalid": "Saisissez les 6 chiffres du message.",
+    "verify": "Continuer",
+    "resend": "Renvoyer un code",
+    "changePhone": "Utiliser un autre numéro",
+    "nameIntro": "L'hôpital a besoin de votre nom pour confirmer la réservation.",
+    "fullName": "Nom complet",
+    "saveName": "Enregistrer et continuer"
+  },
+  "slots": {
+    "none": "Aucun créneau libre dans les {days} prochains jours. Essayez un autre médecin ou appelez l'hôpital.",
+    "chooseDay": "Jour",
+    "count": "{count, plural, one {# créneau} other {# créneaux}}",
+    "morning": "Matin",
+    "afternoon": "Après-midi",
+    "evening": "Soir",
+    "noTimes": "Aucun"
+  },
+  "confirmBooking": {
+    "title": "Vérifiez et confirmez",
+    "when": "Quand",
+    "doctor": "Médecin",
+    "patient": "Patient",
+    "noName": "Nom non renseigné",
+    "needsApproval": "Ce médecin approuve chaque réservation. Vous recevrez un message une fois approuvée.",
+    "expired": "Ce créneau n'est plus réservé pour vous. Choisissez à nouveau un horaire.",
+    "heldFor": "Réservé pour vous pendant {time}",
+    "confirm": "Confirmer la réservation",
+    "change": "Changer d'horaire",
+    "pickAgain": "Choisir un autre horaire"
+  },
+  "booking": {
+    "title": "Prendre rendez-vous",
+    "subtitle": "À {hospital}",
+    "back": "Retour",
+    "stepOf": "Étape {step} sur {total}",
+    "chooseDepartment": "De quel service avez-vous besoin ?",
+    "otherDoctors": "Autres médecins",
+    "noDoctors": "La réservation en ligne n'est pas encore ouverte. Veuillez appeler l'hôpital.",
+    "doctorCount": "{count, plural, one {# médecin} other {# médecins}}",
+    "chooseDoctor": "Choisissez un médecin",
+    "anyDoctor": "Premier médecin disponible",
+    "anyDoctorHint": "Voir ensemble les créneaux de tous les médecins",
+    "slotLength": "Consultations de {minutes} min",
+    "chooseTime": "Choisissez un horaire",
+    "timesIn": "heures de {zone}",
+    "continue": "Continuer",
+    "slotTaken": "Quelqu'un vient de réserver ce créneau. Choisissez-en un autre.",
+    "identifyTitle": "Confirmez votre numéro de téléphone",
+    "identifyDescription": "Il sert à vous envoyer les détails de la réservation et les rappels.",
+    "nameTitle": "Votre nom",
+    "bookedTitle": "Votre rendez-vous est confirmé",
+    "requestedTitle": "Demande envoyée",
+    "bookedSummary": "{doctor}, {when}",
+    "bookedHelp": "Merci d'arriver 10 minutes en avance. Vous pouvez le modifier ou l'annuler dans Mes rendez-vous.",
+    "pendingHelp": "Le médecin va examiner votre demande. Le créneau vous est réservé en attendant.",
+    "viewAppointments": "Mes rendez-vous",
+    "bookAnother": "Prendre un autre rendez-vous"
+  },
+  "appointments": {
+    "cancelReason": "Motif : {reason}",
+    "cancel": {
+      "title": "Annuler ce rendez-vous ?",
+      "description": "Le créneau sera proposé à d'autres patients.",
+      "reason": "Motif",
+      "reasonHint": "Facultatif. Aide l'hôpital à s'organiser.",
+      "confirm": "Annuler le rendez-vous",
+      "keep": "Le garder"
+    },
+    "reschedule": {
+      "title": "Choisir un nouvel horaire",
+      "description": "Même médecin. L'horaire actuel n'est libéré qu'une fois le nouveau confirmé.",
+      "confirm": "Déplacer le rendez-vous",
+      "keep": "Garder l'horaire actuel"
+    },
+    "actions": {
+      "approve": "Approuver",
+      "decline": "Refuser",
+      "attended": "Venu",
+      "noShow": "Absent",
+      "reschedule": "Déplacer",
+      "cancel": "Annuler"
+    },
+    "board": {
+      "previousDay": "Jour précédent",
+      "nextDay": "Jour suivant",
+      "today": "Aujourd'hui",
+      "date": "Date",
+      "status": "Statut",
+      "allStatuses": "Tous les statuts",
+      "doctor": "Médecin",
+      "allDoctors": "Tous les médecins",
+      "total": "{count, plural, one {# rendez-vous} other {# rendez-vous}}",
+      "empty": "Aucun rendez-vous ce jour-là.",
+      "caption": "Rendez-vous du jour sélectionné",
+      "noName": "Nom non renseigné",
+      "columns": {
+        "time": "Heure",
+        "patient": "Patient",
+        "doctor": "Médecin",
+        "status": "Statut",
+        "channel": "Réservé via",
+        "actions": "Actions"
+      }
+    }
+  },
+  "myAppointments": {
+    "title": "Mes rendez-vous",
+    "signInTitle": "Connectez-vous avec votre téléphone",
+    "signInDescription": "Utilisez le numéro utilisé pour réserver.",
+    "upcoming": "À venir",
+    "past": "Passés et annulés",
+    "bookNew": "Prendre rendez-vous",
+    "noUpcoming": "Vous n'avez aucun rendez-vous à venir.",
+    "reschedule": "Changer d'horaire",
+    "cancel": "Annuler"
+  },
+  "hospitalNav": {
+    "label": "Hôpital",
+    "book": "Réserver",
+    "myAppointments": "Mes rendez-vous",
+    "signOut": "Se déconnecter"
+  },
+  "hospitalHome": {
+    "book": "Prendre rendez-vous",
+    "bookHint": "Choisissez un service, un médecin et un horaire",
+    "myAppointments": "Mes rendez-vous",
+    "myAppointmentsHint": "Consultez, modifiez ou annulez vos réservations",
+    "emergency": "Ce service sert uniquement à prendre rendez-vous. En cas d'urgence, appelez le [Emergency number — 912 to confirm with pilot clinic]."
+  },
+  "patients": {
+    "search": "Rechercher des patients",
+    "searchPlaceholder": "Nom, téléphone ou n° patient",
+    "new": "Nouveau patient",
+    "newTitle": "Enregistrer un patient",
+    "editTitle": "Modifier le patient",
+    "noMatches": "Aucun patient ne correspond à cette recherche.",
+    "empty": "Aucun patient pour l'instant.",
+    "resultsFor": "Patients correspondant à {q}",
+    "recent": "Patients enregistrés récemment",
+    "noName": "Nom non renseigné",
+    "book": "Réserver",
+    "edit": "Modifier",
+    "backToSearch": "Retour à la recherche",
+    "columns": {
+      "name": "Nom",
+      "phone": "Téléphone",
+      "patientId": "N° patient",
+      "channel": "Contact par",
+      "actions": "Actions"
+    },
+    "form": {
+      "fullName": "Nom complet",
+      "phone": "Numéro de téléphone",
+      "email": "E-mail",
+      "hospitalPatientId": "N° patient de l'hôpital",
+      "hospitalPatientIdHint": "Le numéro du dossier du patient, s'il en a un.",
+      "preferredChannel": "Envoyer les messages par",
+      "locale": "Langue",
+      "create": "Enregistrer le patient",
+      "findExisting": "Le retrouver"
+    }
+  },
+  "reception": {
+    "board": {
+      "title": "Rendez-vous",
+      "description": "Les réservations du jour pour tous les médecins. Approuvez les demandes et notez les présences ici.",
+      "newBooking": "Nouvelle réservation"
+    },
+    "book": {
+      "title": "Nouvelle réservation",
+      "description": "Réservez pour un patient qui a appelé ou s'est présenté.",
+      "patientStep": "1. Patient",
+      "changePatient": "Changer de patient",
+      "noName": "Nom non renseigné",
+      "slotStep": "2. Médecin et horaire",
+      "timesIn": "Heures de {zone}",
+      "department": "Service",
+      "allDepartments": "Tous les services",
+      "doctor": "Médecin",
+      "anyDoctor": "Premier disponible",
+      "chooseDoctor": "Choisissez un médecin",
+      "pickDoctorFirst": "Choisissez un service ou un médecin pour voir les créneaux libres.",
+      "slotTaken": "Ce créneau vient d'être pris. Choisissez-en un autre.",
+      "hold": "Réserver ce créneau",
+      "bookedTitle": "Réservé",
+      "bookedSummary": "{patient} avec {doctor}, {when}",
+      "bookAnother": "Nouvelle réservation",
+      "toBoard": "Retour aux rendez-vous"
+    },
+    "patients": {
+      "title": "Patients",
+      "description": "Recherchez, enregistrez et mettez à jour les patients."
+    }
+  },
+  "doctorSchedule": {
+    "title": "Mon planning",
+    "description": "Vos rendez-vous de la journée.",
+    "noProfile": "Vous n'avez pas encore de profil médecin dans cet hôpital. Demandez à l'administrateur d'en créer un.",
+    "requests": "Demandes de réservation",
+    "requestsDescription": "Patients en attente de votre approbation.",
+    "noRequests": "Aucune demande en attente."
   }
 }
