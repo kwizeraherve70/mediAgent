@@ -10,3 +10,6 @@ allowBuilds:
   '@prisma/client': true
   sharp: true
   unrs-resolver: true
+  # Prebuilt binaries ship via optional deps; their install scripts aren't needed.
+  '@parcel/watcher': false
+  '@swc/core': false
