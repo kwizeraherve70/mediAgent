@@ -93,7 +93,9 @@
     "OTP_INVALID": "That code is wrong or has expired. Check it or ask for a new one.",
     "TIME_BLOCK_CONFLICT": "Patients are booked in that time. Reschedule or cancel those appointments first.",
     "HOLIDAY_CONFLICT": "Patients are booked on that day. Reschedule or cancel those appointments first.",
-    "HOSPITAL_PATIENT_ID_TAKEN": "Another patient already has this patient ID."
+    "HOSPITAL_PATIENT_ID_TAKEN": "Another patient already has this patient ID.",
+    "NOTIFICATION_NOT_FOUND": "This message no longer exists.",
+    "MESSAGE_NOT_SENT": "We could not send the message. Please try again in a moment."
   },
   "weekdays": {
     "1": "Monday",
@@ -167,7 +169,8 @@
       "appointments": "Appointments",
       "newBooking": "New booking",
       "patients": "Patients",
-      "mySchedule": "My schedule"
+      "mySchedule": "My schedule",
+      "notifications": "Messages"
     },
     "shell": {
       "openMenu": "Open menu",
@@ -555,6 +558,10 @@
     "patients": {
       "title": "Patients",
       "description": "Find, register and update patients."
+    },
+    "notifications": {
+      "title": "Patient messages",
+      "description": "Confirmations and reminders sent to patients by SMS or email. Send a failed message again from here."
     }
   },
   "doctorSchedule": {
@@ -564,5 +571,45 @@
     "requests": "Booking requests",
     "requestsDescription": "Patients waiting for your approval.",
     "noRequests": "No requests waiting."
+  },
+  "notifications": {
+    "filter": "Show",
+    "all": "All messages",
+    "timesIn": "Times in {zone}",
+    "empty": "No messages yet. They appear here once appointments are booked.",
+    "emptyFiltered": "No messages with this status.",
+    "caption": "Messages sent and scheduled for patients",
+    "noName": "Name not given",
+    "sentAt": "Sent {when}",
+    "scheduledFor": "Due {when}",
+    "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+    "retry": "Send again",
+    "retried": "The message is queued to be sent again.",
+    "columns": {
+      "patient": "Patient",
+      "message": "Message",
+      "appointment": "Appointment",
+      "sentTo": "Sent to",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "kind": {
+      "BOOKING_CONFIRMED": "Booking confirmed",
+      "BOOKING_REQUESTED": "Request received",
+      "BOOKING_APPROVED": "Request approved",
+      "BOOKING_DECLINED": "Request declined",
+      "BOOKING_CANCELLED": "Cancellation",
+      "BOOKING_RESCHEDULED": "New time",
+      "REMINDER_24H": "Reminder (24 hours)",
+      "REMINDER_1H": "Reminder (1 hour)"
+    },
+    "status": {
+      "QUEUED": "Waiting",
+      "SENDING": "Sending",
+      "SENT": "Sent",
+      "FAILED": "Failed",
+      "SKIPPED": "Not needed",
+      "CANCELLED": "Cancelled"
+    }
   }
 }

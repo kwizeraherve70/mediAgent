@@ -74,6 +74,28 @@ enum ActorType {
   AGENT
 }
 
+enum NotificationKind {
+  BOOKING_CONFIRMED
+  BOOKING_REQUESTED
+  BOOKING_APPROVED
+  BOOKING_DECLINED
+  BOOKING_CANCELLED
+  BOOKING_RESCHEDULED
+  REMINDER_24H
+  REMINDER_1H
+}
+
+/// QUEUED → SENDING → SENT | FAILED; SKIPPED when no longer relevant at send time; CANCELLED when
+/// the appointment changed before a scheduled message was due.
+enum NotificationStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+  CANCELLED
+}
+
 // ---------------------------------------------------------------------------
 // Tenancy
 // ---------------------------------------------------------------------------
@@ -102,6 +124,8 @@ model Hospital {
   holidays       Holiday[]
   bookingPolicy  BookingPolicy?
   appointments   Appointment[]
+  outboxEvents   OutboxEvent[]
+  notifications  Notification[]
 
   @@map("hospitals")
 }
@@ -191,6 +215,7 @@ model Patient {
   hospital      Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   refreshTokens RefreshToken[]
   appointments  Appointment[]
+  notifications Notification[]
 
   @@unique([hospitalId, phoneE164])
   @@unique([hospitalId, hospitalPatientId])
@@ -447,6 +472,7 @@ model Appointment {
   rescheduledFrom Appointment?       @relation("Reschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
   rescheduledTo   Appointment?       @relation("Reschedule")
   events          AppointmentEvent[]
+  notifications   Notification[]
 
   @@unique([hospitalId, idempotencyKey])
   @@index([hospitalId, doctorId, startsAt])
@@ -471,4 +497,60 @@ model AppointmentEvent {
 
   @@index([appointmentId, createdAt])
   @@map("appointment_events")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+/// Transactional outbox: written in the same transaction as the booking change, relayed to
+/// notifications by a worker after commit. A provider outage can never roll back a booking.
+model OutboxEvent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  hospitalId  String    @map("hospital_id") @db.Uuid
+  type        String
+  payload     Json
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([processedAt, createdAt])
+  @@map("outbox_events")
+}
+
+/// One message to a patient, immediate or scheduled (reminders). Postgres is the source of truth;
+/// the BullMQ job (id = this id) only delivers it, so a lost Redis is recovered by re-enqueuing.
+model Notification {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  hospitalId        String             @map("hospital_id") @db.Uuid
+  appointmentId     String             @map("appointment_id") @db.Uuid
+  patientId         String             @map("patient_id") @db.Uuid
+  kind              NotificationKind
+  status            NotificationStatus @default(QUEUED)
+  /// `${appointmentId}:${kind}` — makes relaying an outbox event twice harmless.
+  dedupeKey         String             @unique @map("dedupe_key")
+  scheduledFor      DateTime           @map("scheduled_for") @db.Timestamptz(3)
+  /// Filled in at send time: the channel used and a masked recipient (never the full number).
+  channel           ContactChannel?
+  recipient         String?
+  locale            Locale?
+  attempts          Int                @default(0)
+  lastError         String?            @map("last_error")
+  providerMessageId String?            @map("provider_message_id")
+  lockedAt          DateTime?          @map("locked_at") @db.Timestamptz(3)
+  sentAt            DateTime?          @map("sent_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital    Hospital    @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  patient     Patient     @relation(fields: [patientId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+
+  @@index([status, scheduledFor])
+  @@index([hospitalId, createdAt])
+  @@index([appointmentId])
+  @@map("notifications")
 }

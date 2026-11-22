@@ -1,10 +1,11 @@
 import { createApp } from '@/app';
 import { loadEnv } from '@/config/env';
 import { createDatabase, pingDatabase } from '@/infra/database';
-import { createLogMailer, createLogSmsSender } from '@/infra/messaging';
+import { createQueues } from '@/infra/queues';
 import { createRedis, pingRedis } from '@/infra/redis';
 import { createRedisRateLimiter } from '@/infra/redis-rate-limiter';
-import { startHoldSweeper } from '@/jobs/expire-holds';
+import { createSenders } from '@/infra/senders';
+import { startBackgroundJobs } from '@/jobs/background';
 import { systemClock } from '@/lib/clock';
 import { createTokenSigner } from '@/lib/jwt';
 import { createLogger } from '@/lib/logger';
@@ -16,6 +17,9 @@ async function main(): Promise<void> {
   const logger = createLogger(env);
   const prisma = createDatabase(env.DATABASE_URL);
   const redis = createRedis(env.REDIS_URL, logger);
+  const { sms, mailer } = createSenders(env, logger);
+  const connection = { redisUrl: env.REDIS_URL, prefix: 'mediagent' };
+  const queues = createQueues(connection, logger);
 
   const app = createApp({
     logger,
@@ -28,9 +32,10 @@ async function main(): Promise<void> {
       accessTtlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
     }),
     rateLimiter: createRedisRateLimiter(redis),
-    // Dev senders log messages; real providers arrive in Phase 5.
-    sms: createLogSmsSender(logger, { revealContent: !isProduction }),
-    mailer: createLogMailer(logger, { revealContent: !isProduction }),
+    sms,
+    mailer,
+    notificationQueue: queues.notifications,
+    signalOutbox: queues.signalOutbox,
     config: {
       webUrl: env.WEB_URL,
       secureCookies: isProduction,
@@ -42,17 +47,40 @@ async function main(): Promise<void> {
     },
   });
 
-  const stopHoldSweeper = startHoldSweeper(prisma, logger);
+  // In development the workers share the API process; production can run `worker.ts` separately.
+  // They start in the background: the API serves bookings even while Redis is still unreachable.
+  let stopWorkers: () => Promise<void> = async () => undefined;
+  if (env.RUN_WORKERS) {
+    startBackgroundJobs({
+      connection,
+      queues,
+      prisma,
+      sms,
+      mailer,
+      clock: systemClock,
+      logger,
+      webUrl: env.WEB_URL,
+    })
+      .then((stop) => {
+        stopWorkers = stop;
+        logger.info('workers started');
+      })
+      .catch((error: unknown) => logger.error({ err: error }, 'workers failed to start'));
+  }
 
   const server = app.listen(env.API_PORT, () => {
-    logger.info(`API listening on http://localhost:${env.API_PORT}/api/v1`);
+    logger.info(
+      { workers: env.RUN_WORKERS, sms: env.SMS_PROVIDER, email: env.EMAIL_PROVIDER },
+      `API listening on http://localhost:${env.API_PORT}/api/v1`,
+    );
   });
 
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
-    stopHoldSweeper();
     server.close(() => {
-      void Promise.allSettled([prisma.$disconnect(), redis.quit()]).then(() => process.exit(0));
+      void stopWorkers()
+        .then(() => Promise.allSettled([queues.close(), prisma.$disconnect(), redis.quit()]))
+        .then(() => process.exit(0));
     });
     setTimeout(() => process.exit(1), 10_000).unref();
   };

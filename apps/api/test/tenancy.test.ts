@@ -430,3 +430,37 @@ describe('Phase 4 routes: tenant isolation', () => {
     expect(samePhone.status).toBe(201);
   });
 });
+
+describe('Phase 5 routes: tenant isolation', () => {
+  it("keeps each hospital's notification log to itself", async () => {
+    const { bookAs, bookingFixture } = await import('./booking-helpers');
+    const f = await bookingFixture();
+    const booked = await bookAs(f, f.at(3, '10:00'));
+    const notification = await testPrisma.notification.create({
+      data: {
+        hospitalId: f.hospitalId,
+        appointmentId: booked.id,
+        patientId: f.patient.id,
+        kind: 'BOOKING_CONFIRMED',
+        status: 'FAILED',
+        dedupeKey: `${booked.id}:BOOKING_CONFIRMED`,
+        scheduledFor: new Date(),
+      },
+    });
+    const b = `/api/v1/hospitals/${f.hospitalB.id}`;
+
+    // Hospital A staff → Hospital B's notification routes: 403.
+    for (const client of [f.admin, f.reception, f.doctorClient]) {
+      expect((await client.get(`${b}/notifications`)).status).toBe(403);
+      expect((await client.post(`${b}/notifications/${notification.id}/retry`)).status).toBe(403);
+    }
+
+    // Hospital B's admin sees none of A's messages and can't retry them through B's path.
+    const adminB = asUser(f.ctx.app, (await loginStaff(f.ctx.app, 'admin@b.test')).accessToken);
+    expect((await adminB.get(`${b}/notifications`)).body.items).toEqual([]);
+    expect((await adminB.post(`${b}/notifications/${notification.id}/retry`)).status).toBe(404);
+    expect(
+      (await testPrisma.notification.findUniqueOrThrow({ where: { id: notification.id } })).status,
+    ).toBe('FAILED');
+  });
+});

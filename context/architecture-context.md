@@ -17,7 +17,7 @@
 | AI agent      | LangGraph.js + LangChain.js + Groq (`[model pending Kinyarwanda test]`)                                      | Tool-calling scheduling agent                                                          |
 | Agent tracing | `[LangSmith or Langfuse — pending]`                                                                          | Traces, eval runs                                                                      |
 | Voice         | Vapi (TTS provider inside Vapi, ElevenLabs optional)                                                         | Phone booking, Phase 9                                                                 |
-| Messaging     | WhatsApp Cloud API · Resend (email) · `[SMS provider — Pindo / Africa's Talking]`                            |                                                                                        |
+| Messaging     | Pindo (SMS, built) · Resend (email, built) · WhatsApp Cloud API (Phase 8)                                    |                                                                                        |
 | Testing       | Vitest 5 · Supertest · Playwright                                                                            |
 | Linting       | ESLint 9 flat config (pinned: Next's plugins don't support ESLint 10 yet) + Prettier                         | Shared in `packages/config/eslint/`                                                    | Unit, API/integration, E2E |
 | Errors        | Sentry                                                                                                       | web + api                                                                              |
@@ -59,19 +59,26 @@ apps/
     ├── evals/                   agent conversation cases (*.eval.ts)
     ├── test/                    integration tests against the real `mediagent_test` database (setup/ creates + migrates it)
     └── src/
-        ├── server.ts            composition root: creates infra, wires deps, listens, shuts down
+        ├── server.ts            composition root: creates infra, wires deps, listens, starts workers when RUN_WORKERS=true
+        ├── worker.ts            standalone worker process (same jobs, for API processes run with RUN_WORKERS=false)
         ├── app.ts               createApp(deps): middleware + routers, no I/O
         ├── routes.ts            mounts every module router under /api/v1
         ├── config/env.ts        Zod-validated env
-        ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (SMS/email senders)
+        ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (SmsSender/Mailer
+        │                        interfaces, DeliveryError, log senders), pindo-sms.ts, resend-mailer.ts, senders.ts (picks
+        │                        providers from env), queues.ts (BullMQ producers implementing the NotificationQueue port)
         ├── middleware/          authenticate, tenant, guards (requireStaff/Patient/SuperAdmin, requireRole), rate-limit, error-handler, not-found
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
         │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments,
-        │                        patients, public-booking (built);
-        │                        notifications, conversations, reports (planned)
+        │                        patients, public-booking, notifications (built);
+        │                        conversations, reports (planned)
+        │                        notifications/: events.ts (outbox writes), planner.ts (pure: event → messages + reminders,
+        │                        relevance at send time), templates.ts (en/rw/fr), relay / delivery / dispatch services,
+        │                        queue.ts (port), plus the staff log routes
         ├── agent/               graph.ts, tools/, prompts/, guardrails/
         ├── channels/            web.ts, whatsapp.ts, voice.ts (adapters → agent)
-        ├── jobs/                expire-holds.ts (built: timer in the API process); queues.ts, workers/ (notify, reminders, outbox) in Phase 5
+        ├── jobs/                workers.ts (BullMQ workers + repeatable schedulers), background.ts (wires the pipeline),
+        │                        expire-holds.ts (run by the maintenance sweep)
         ├── types/               auth.ts (AuthContext, TenantContext), express.d.ts (req.auth, req.tenant)
         └── lib/                 pure helpers: errors, logger, timeout, clock, crypto, password, jwt, rate-limiter, mask, time (hospital tz), db-errors
 packages/
@@ -96,30 +103,30 @@ Import alias: `@/` → `src/` in each app. Packages are imported as `@mediagent/
 - `modules/*/routes.ts` define routing and middleware. `controller.ts` parses input with Zod and maps to HTTP. `service.ts` holds business rules and transactions. `repo.ts` holds Prisma queries. Controllers never call Prisma directly.
 - `agent/tools/` contains thin wrappers that call **services**, never Prisma. Identity (`hospitalId`, `patientId`) comes from the session context, never from LLM arguments.
 - `channels/` translate WhatsApp, Vapi, or web payloads into agent input and agent output back into channel messages. No business logic.
-- `jobs/workers/` run outside the request cycle. They read the outbox and notification jobs.
+- `jobs/` runs outside the request cycle (in the API process or `worker.ts`). Requests only write outbox rows and fire a best-effort signal; they never wait on Redis or a provider.
 - `packages/shared` contains pure TypeScript and Zod only. No Node or React imports.
 - `source-material/` is read-only and is never imported.
 
 ## Data Model
 
-| Entity                            | Key fields / notes                                                                                               |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Hospital                          | id, slug, name, address, contacts, timezone (`Africa/Kigali`), defaultLocale, plan                               |
-| User                              | id, email, phone, passwordHash (staff), locale                                                                   |
-| Membership                        | userId, hospitalId, role (`HOSPITAL_ADMIN`/`RECEPTIONIST`/`DOCTOR`); Super Admin is a flag on User               |
-| Department                        | hospitalId, name (i18n), description, serviceKeywords[]                                                          |
-| Doctor                            | hospitalId, userId, departmentId, title, slotMinutes, maxDailyBookings, minNoticeMinutes, requiresApproval       |
-| WorkingHours                      | doctorId, weekday, start, end (local time) · Break: doctorId, weekday, start, end                                |
-| TimeBlock                         | doctorId, startsAt, endsAt, reason · Holiday: hospitalId, date                                                   |
-| BookingPolicy                     | hospitalId, horizonDays, cancelCutoffMinutes, holdMinutes                                                        |
-| Patient                           | hospitalId, fullName, phoneE164 (unique per hospital), email?, dob?, preferredChannel, locale, hospitalPatientId |
-| Appointment                       | hospitalId, doctorId, patientId, startsAt, endsAt (timestamptz), status, channel, holdExpiresAt?, idempotencyKey |
-| AppointmentEvent                  | appointmentId, fromStatus, toStatus, actorType, actorId, at                                                      |
-| Conversation / Message            | hospitalId, patientId?, channel, state (`AI`/`HUMAN`/`CLOSED`), assignedUserId? · role, content, toolCalls       |
-| OutboxEvent · NotificationLog     | type, payload, processedAt · channel, template, status, providerId                                               |
-| AuditLog · RefreshToken · OtpCode | Built in Phase 1 (see below)                                                                                     |
+| Entity                            | Key fields / notes                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Hospital                          | id, slug, name, address, contacts, timezone (`Africa/Kigali`), defaultLocale, plan                                |
+| User                              | id, email, phone, passwordHash (staff), locale                                                                    |
+| Membership                        | userId, hospitalId, role (`HOSPITAL_ADMIN`/`RECEPTIONIST`/`DOCTOR`); Super Admin is a flag on User                |
+| Department                        | hospitalId, name (i18n), description, serviceKeywords[]                                                           |
+| Doctor                            | hospitalId, userId, departmentId, title, slotMinutes, maxDailyBookings, minNoticeMinutes, requiresApproval        |
+| WorkingHours                      | doctorId, weekday, start, end (local time) · Break: doctorId, weekday, start, end                                 |
+| TimeBlock                         | doctorId, startsAt, endsAt, reason · Holiday: hospitalId, date                                                    |
+| BookingPolicy                     | hospitalId, horizonDays, cancelCutoffMinutes, holdMinutes                                                         |
+| Patient                           | hospitalId, fullName, phoneE164 (unique per hospital), email?, dob?, preferredChannel, locale, hospitalPatientId  |
+| Appointment                       | hospitalId, doctorId, patientId, startsAt, endsAt (timestamptz), status, channel, holdExpiresAt?, idempotencyKey  |
+| AppointmentEvent                  | appointmentId, fromStatus, toStatus, actorType, actorId, at                                                       |
+| Conversation / Message            | hospitalId, patientId?, channel, state (`AI`/`HUMAN`/`CLOSED`), assignedUserId? · role, content, toolCalls        |
+| OutboxEvent · Notification        | type, payload, attempts, processedAt · kind, status, dedupeKey, scheduledFor, channel, masked recipient, attempts |
+| AuditLog · RefreshToken · OtpCode | Built in Phase 1 (see below)                                                                                      |
 
-**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Migration `appointments` (Phase 3): Appointment, AppointmentEvent, the `btree_gist` extension, and the exclusion constraint.
+**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Migration `appointments` (Phase 3): Appointment, AppointmentEvent, the `btree_gist` extension, and the exclusion constraint. Migration `notifications` (Phase 5): OutboxEvent, Notification (the notification log), `NotificationKind` and `NotificationStatus` enums.
 
 - **Phase 2 conventions:** times of day are minutes since local midnight (0–1440) in the hospital timezone, and weekdays are ISO (1 = Monday … 7 = Sunday). Several working ranges per day are allowed. A missing `BookingPolicy` row means the defaults (30 days / 120 min / 5 min).
 - **Composite foreign keys** `(doctor_id, hospital_id)` → `doctors(id, hospital_id)` on working_hours, schedule_breaks, and time_blocks, and `(department_id, hospital_id)` on doctors. The database itself refuses a row that mixes hospitals.
@@ -130,7 +137,7 @@ Import alias: `@/` → `src/` in each app. Packages are imported as `@mediagent/
   - Other CHECKs: `starts_at < ends_at`, and `(status = HELD) = (hold_expires_at IS NOT NULL)`.
   - Composite foreign keys `(doctor_id, hospital_id)` and `(patient_id, hospital_id)`. `(hospital_id, idempotency_key)` is unique, and `rescheduled_from_id` links a rescheduled booking to its predecessor.
   - `AppointmentEvent` is the append-only status history.
-- **Holds:** a hold is a HELD row with `hold_expires_at` (policy `holdMinutes`, default 5). Expired holds count as free everywhere. A new hold deletes the doctor's overlapping expired holds first, and the sweeper (`jobs/expire-holds.ts`, every 60 s) deletes the rest. Releasing or expiring a hold **deletes** it, because holds aren't appointments. Each patient keeps at most one hold per hospital: a new hold replaces the old one.
+- **Holds:** a hold is a HELD row with `hold_expires_at` (policy `holdMinutes`, default 5). Expired holds count as free everywhere. A new hold deletes the doctor's overlapping expired holds first, and the maintenance sweep (BullMQ, every 60 s) deletes the rest. Releasing or expiring a hold **deletes** it, because holds aren't appointments. Each patient keeps at most one hold per hospital: a new hold replaces the old one.
 - **Booking writes** run in a transaction that takes `pg_advisory_xact_lock(hash('doctor:<id>'))`, re-computes availability inside the lock (`findSlot`), then inserts. The lock makes the daily-cap check atomic. The exclusion constraint enforces overlap regardless. Postgres `23P01` (surfaced by Prisma as P2039) → 409 `SLOT_UNAVAILABLE`.
 - **Availability engine** (`modules/availability/engine.ts`, pure): working hours − breaks − time blocks − holidays − active appointments, slots aligned to each range start, `minNoticeMinutes`, `horizonDays`, and `maxDailyBookings` counted per **local** day. Local minutes are converted per date with `@date-fns/tz` (DST-safe).
 
@@ -154,7 +161,7 @@ Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELL
 | `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/accept-invitation`                                                          | Staff auth                             | public                       |
 | `/dashboard`                                                                                                                                    | Redirects by role                      | staff                        |
 | `/dashboard/admin` (overview), `/dashboard/admin/{hospital,departments,doctors,doctors/[doctorId],staff,holidays,policies}` (reports: Phase 10) | Admin                                  | HOSPITAL_ADMIN               |
-| `/dashboard/reception` (day board), `/dashboard/reception/{book,patients}` (built); `/dashboard/reception/inbox` (Phase 7)                      | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
+| `/dashboard/reception` (day board), `/dashboard/reception/{book,patients,notifications}` (built); `/dashboard/reception/inbox` (Phase 7)        | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
 | `/dashboard/doctor` (my schedule: requests + day board), `/dashboard/doctor/availability` (built)                                               | Doctor                                 | DOCTOR                       |
 | `/platform/*`                                                                                                                                   | Super admin                            | SUPER_ADMIN                  |
 | `*`                                                                                                                                             | NotFound                               |                              |
@@ -173,6 +180,7 @@ Built API routes:
 | `GET /public/hospitals/:slug/directory`, `GET /public/hospitals/:slug/availability`                | public, rate-limited (300 / 5 min per IP): active departments + listed doctors; free slots for listed doctors only           |
 | `GET /hospitals/:id/patients?q=`, `GET /patients/:patientId`                                       | staff (search by name, phone digits, hospital patient id, or email)                                                          |
 | `POST /hospitals/:id/patients`, `PATCH /patients/:patientId`                                       | reception, admin (409 `PATIENT_EXISTS` / `HOSPITAL_PATIENT_ID_TAKEN` with the existing patient id)                           |
+| `GET /hospitals/:id/notifications?status=&appointmentId=`, `POST /notifications/:nid/retry`        | reception, admin: the notification log (masked recipients, no message text); retry only FAILED (409 `INVALID_TRANSITION`)    |
 | `GET /hospitals/:hospitalId`                                                                       | tenant member or tenant patient                                                                                              |
 | `PATCH /hospitals/:hospitalId`                                                                     | admin                                                                                                                        |
 | `GET`/`PUT /hospitals/:id/operating-hours`, `GET`/`PUT /booking-policy`                            | GET staff · PUT admin                                                                                                        |
@@ -214,11 +222,17 @@ Planned: `/api/v1/{conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhoo
 - **Patient web session:** patient pages live under `/h/[slug]` and use `PatientProviders`. `PatientSessionProvider` restores the session from the patient cookie (`/auth/patient/refresh`); a session that belongs to another hospital counts as signed out on this hospital's pages. The API client has two **realms** (`session.selectRealm('staff' | 'patient')`, chosen by each area's provider): each realm refreshes through its own endpoint, and switching realms drops the other realm's in-memory token.
 - **Patient booking order:** browse publicly (directory + public availability) → pick a slot → phone OTP if not signed in → hold → name if missing → confirm. Holds still require an identified patient (Invariant 3).
 - **Current hospital:** staff with several memberships switch hospitals in the top bar. Only the chosen hospital id is kept in localStorage.
-- **Messaging:** SMS and email go through the `SmsSender` / `Mailer` interfaces. Until Phase 5 they are dev log senders (message bodies are logged only outside production). Templates are per locale in `modules/auth/templates.ts`.
+- **Messaging:** SMS and email go through the `SmsSender` / `Mailer` interfaces, chosen in `infra/senders.ts` from `SMS_PROVIDER` (`log` | `pindo`) and `EMAIL_PROVIDER` (`log` | `resend`). The log senders write bodies to the log outside production only. Providers throw `DeliveryError` (`permanent` for 4xx except 408/429). Login codes and staff emails are sent synchronously (a failure is 503 `MESSAGE_NOT_SENT`); auth templates stay in `modules/auth/templates.ts`, patient notification templates are in `modules/notifications/templates.ts`.
+- **Notification pipeline (Phase 5):**
+  1. A booking change writes an `outbox_events` row **in its own transaction** (`recordAppointmentEvent`) and, after commit, calls `signalOutbox()` (fire-and-forget BullMQ job, deduplicated).
+  2. The relay (on signal + every 15 s) locks each event `FOR UPDATE SKIP LOCKED`, plans messages (`planner.ts`), inserts `notifications` rows (unique `dedupeKey` = appointment + kind, so relaying twice is harmless), cancels queued reminders of cancelled/replaced appointments, then enqueues one BullMQ job per message (`jobId` = notification id, delayed until `scheduledFor`).
+  3. The delivery worker claims QUEUED → SENDING (compare-and-set), re-checks relevance (a message for a cancelled or already-started appointment is SKIPPED), renders in the patient's locale, and sends by email when preferred and an address exists, otherwise SMS (WhatsApp patients get SMS until Phase 8).
+  4. Temporary failures retry with capped exponential backoff (30 s doubling to 30 min, 12 attempts ≈ 3 h); permanent rejections or the last attempt mark it FAILED (and the job stays in BullMQ's failed set: the dead-letter list). Staff can retry FAILED rows.
+  5. A 60 s sweep re-enqueues every due QUEUED notification and releases SENDING rows older than 5 min, so Postgres stays the source of truth: a Redis flush or an enqueue that failed while Redis was down only delays messages. Delivery is at-least-once (a worker crash right after a send can repeat it).
 
 ## External Services
 
-- Groq (LLM), Resend (email), WhatsApp Cloud API (Phase 8), Vapi (Phase 9), SMS provider (Phase 5), Sentry, tracing. All are pending account setup.
+- Groq (LLM), Resend (email, adapter built), Pindo (SMS, adapter built per docs.pindo.ai), WhatsApp Cloud API (Phase 8), Vapi (Phase 9), Sentry, tracing. All are pending account setup.
 
 ## Invariants
 

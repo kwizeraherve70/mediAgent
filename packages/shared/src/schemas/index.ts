@@ -7,3 +7,4 @@ export * from './error';
 export * from './health';
 export * from './hospital';
 export * from './patients';
+export * from './notifications';

@@ -13,3 +13,5 @@ allowBuilds:
   # Prebuilt binaries ship via optional deps; their install scripts aren't needed.
   '@parcel/watcher': false
   '@swc/core': false
+  # BullMQ's msgpack accelerator is optional; the pure-JS fallback is used without it.
+  msgpackr-extract: false

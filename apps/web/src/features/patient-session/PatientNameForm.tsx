@@ -1,12 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import type { PatientProfile } from '@mediagent/shared';
+import { LOCALES, type Locale, type PatientProfile } from '@mediagent/shared';
 
 import { useErrorMessage } from '@/components/common/useErrorMessage';
 import { useFieldError } from '@/components/common/useFieldError';
@@ -25,13 +25,18 @@ export function PatientNameForm({ onSaved }: { onSaved: (profile: PatientProfile
   const fieldError = useFieldError();
   const errorMessage = useErrorMessage();
   const { updateProfile } = usePatientSession();
+  const locale = useLocale();
   const [error, setError] = useState<unknown>(null);
   const form = useForm({ resolver: zodResolver(nameForm), defaultValues: { fullName: '' } });
 
   const onSubmit = form.handleSubmit(async ({ fullName }) => {
     setError(null);
     try {
-      onSaved(await updateProfile({ fullName }));
+      // New patients get their messages (confirmations, reminders) in the language they booked in.
+      const language = (LOCALES as readonly string[]).includes(locale)
+        ? (locale as Locale)
+        : undefined;
+      onSaved(await updateProfile({ fullName, ...(language && { locale: language }) }));
     } catch (err) {
       setError(err);
     }

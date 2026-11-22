@@ -89,6 +89,10 @@ Composites (`components/common/`):
 - Destructive or time-changing actions open a `Dialog` that recaps the appointment (`AppointmentSummary`) before the action.
 - The emergency line on the hospital page is a bracketed placeholder until the pilot clinic confirms it.
 
+## Notification log (built in Phase 5)
+
+- **Messages** (`/dashboard/reception/notifications`, reception + admin): a status filter, then a table of patient, message kind (with "Due …" for scheduled reminders or "Sent …"), appointment time, channel with the masked recipient, and a `NotificationStatusBadge` (Waiting / Sending / Sent / Failed / Not needed / Cancelled; text always shown). Failed rows show the attempt count, the provider's reason in `text-danger`, and a "Send again" ghost button. The list refreshes every 30 s.
+
 ## Chat UI
 
 - Assistant messages sit on the left on `surface`, patient messages on the right on `brand-700` with white text.

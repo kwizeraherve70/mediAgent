@@ -25,6 +25,9 @@
 - Status changes are compare-and-set (`updateMany where status = from`), checked by `assertTransition()` from `appointments/state-machine.ts`, and always write an `AppointmentEvent`.
 - Patient identity for bookings comes from the session (`ctx.actorId`), never from the body. Staff must pass a `patientId` that belongs to the tenant.
 - Mutating booking endpoints accept an `Idempotency-Key` header.
+- **Notifications go through the outbox.** A change that should notify the patient calls `recordAppointmentEvent(tx, …)` with the change's own transaction client, then `signalOutbox()` after commit (never awaited). No provider call, queue call, or message rendering happens inside a request's booking path. New message kinds need a planner rule, a relevance rule, and templates in all three locales (`templates.test.ts` checks the set).
+- Background code depends on the `NotificationQueue` port (`modules/notifications/queue.ts`), never on BullMQ directly; only `infra/queues.ts` and `jobs/workers.ts` import `bullmq`. Queue calls are best effort: Postgres rows are the truth and the sweep repairs the queue.
+- Provider adapters throw `DeliveryError` with `permanent` set correctly (4xx except 408/429 = permanent) and use a 10 s `AbortSignal.timeout`. Logs and the notification log store masked recipients only.
 - Every tenant-scoped service function takes `ctx: TenantContext` (from `getTenant(req)`), and repositories take `hospitalId` as an explicit argument. A `hospitalId` from the request body or query is never trusted.
 - Large modules split the service by concern: `<concern>.service.ts` (e.g. `auth/staff.service.ts`, `auth/patient.service.ts`, `auth/session.service.ts`).
 - Time comes from the injected `Clock` (`deps.clock()`), never `new Date()` in services, so expiry is testable.
@@ -98,6 +101,7 @@
 
 - **Unit (Vitest):** availability calculation, the status state machine, guardrails. These sit next to the code as `*.test.ts`.
 - **Integration (Vitest + Supertest):** in `apps/api/test/`, against the real `mediagent_test` database. `test/setup/global-setup.ts` creates it and runs `prisma migrate deploy`. Each test calls `resetDatabase()`. Files run serially. Build the app with `createTestApp()`, which uses fakes for SMS, email, time (`clock.advanceSeconds`), and rate limiting.
+- **Notification tests:** `test/notifications.test.ts` drives the relay and delivery by hand with `FakeSms.failure = 'down' | 'reject'` and the test clock (outages, late reminders, cancellations); `test/queue-workers.test.ts` runs the real BullMQ workers against Redis (CI has a Redis service) with a unique key prefix and shrunk backoff.
 - **Required tests:** concurrency tests in `test/concurrency.test.ts` (50 parallel holds on one slot → exactly 1 success, raw parallel inserts rejected by the constraint, daily cap under load, confirm and reschedule races), and every tenant-scoped route added to the matrix in `test/tenancy.test.ts`, and every public route tested for what it must not reveal (`test/public-booking.test.ts`). Booking fixtures live in `test/booking-helpers.ts`.
 - **Agent evals:** `apps/api/evals/*.eval.ts`, run with `pnpm eval`.
 - **E2E (Playwright):** `apps/web/e2e/` covers manual booking, chat booking, reschedule/cancel, and receptionist takeover.

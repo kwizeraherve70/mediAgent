@@ -8,7 +8,7 @@ import { ErrorState, LoadingState } from '@/components/common/States';
 import { RoleGate } from '@/features/dashboard/RoleGate';
 import { useHospital } from '@/features/hospital/api';
 
-type Section = 'board' | 'book' | 'patients';
+type Section = 'board' | 'book' | 'patients' | 'notifications';
 
 /** Front-desk page frame: reception + admins, translated header, hospital timezone loaded. */
 export function DeskPage({

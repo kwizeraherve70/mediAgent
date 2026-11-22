@@ -4,31 +4,31 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 4 · Booking without AI: done (2026-11-22).** "Done when: a clinic could actually run on this with zero AI" is met for the web: patients book, change, and cancel online; reception books for callers and walk-ins and runs the day board; doctors approve requests and record attendance. Notifications (Phase 5) are still missing, so patients get no SMS confirmation or reminder yet.
+- **Phase 5 · Notifications: done (2026-11-22), not committed.** "Done when: killing the SMS provider doesn't affect bookings, and reminders still go out after recovery" is met and tested (fakes + real BullMQ/Redis). Real delivery still needs provider accounts: SMS and email run on the log senders until `SMS_PROVIDER=pindo` / `EMAIL_PROVIDER=resend` are configured.
 
 ## Current Goal
 
-- The developer reviews and commits Phase 4. Then Phase 5: notifications (outbox, BullMQ workers, SMS/email, 24 h and 1 h reminders).
+- The developer reviews and commits Phase 5, and opens the Pindo account (token, sender ID request, $5 minimum top-up) so a real SMS can be tested. Then Phase 6: the AI agent (web chat).
 
 ## Roadmap
 
 Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 
-| Phase                        | Work                                                                                                                        | Status                        | Needs from developer / clinic        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------ |
-| 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider          |
-| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)               |
-| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors |
-| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults              |
-| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                       | —                                    |
-| 5 · Notifications            | Outbox, BullMQ workers, Resend, SMS, 24h/1h reminders, notification log                                                     | —                             | Provider accounts, sender ID         |
-| 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | —                             | Groq key, Kinyarwanda test result    |
-| 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | —                             | —                                    |
-| 8 · WhatsApp                 | Cloud API adapter, approved templates, 24h-window handling                                                                  | —                             | Meta Business verification, number   |
-| 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | —                             | Vapi account, phone number           |
-| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | —                             | —                                    |
-| 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | —                             | Legal texts, DPO contact             |
-| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                             | Pricing, payment provider            |
+| Phase                        | Work                                                                                                                        | Status                        | Needs from developer / clinic            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------- |
+| 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider              |
+| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)                   |
+| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors     |
+| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults                  |
+| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                       | —                                        |
+| 5 · Notifications            | Outbox, BullMQ workers, Resend, SMS, 24h/1h reminders, notification log                                                     | ✅ Done (log senders)         | Pindo account + sender ID, Resend domain |
+| 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | —                             | Groq key, Kinyarwanda test result        |
+| 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | —                             | —                                        |
+| 8 · WhatsApp                 | Cloud API adapter, approved templates, 24h-window handling                                                                  | —                             | Meta Business verification, number       |
+| 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | —                             | Vapi account, phone number               |
+| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | —                             | —                                        |
+| 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | —                             | Legal texts, DPO contact                 |
+| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                             | Pricing, payment provider                |
 
 ## Completed
 
@@ -155,6 +155,20 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
     - rw/fr wording (native review).
     - Playwright specs in `apps/web/e2e/`: the browser checks are scratch scripts for now.
 
+- 2026-11-22: Phase 4 pushed as `209c207`, CI green.
+- 2026-11-22: **Phase 5: notifications.**
+  - Migration `notifications`: `outbox_events`, `notifications` (the log; unique `dedupe_key`, masked `recipient`), enums `NotificationKind` and `NotificationStatus`.
+  - API:
+    - Booking changes (confirm/request, cancel, reschedule, approve, decline, attended/no-show) write an outbox event inside their transaction and signal the relay after commit.
+    - `modules/notifications`: pure planner (confirmation + 24 h / 1 h reminders that are still ahead; cancellations cancel queued reminders; reschedule moves them) with a send-time relevance check; templates in en/rw/fr (24-hour times in the hospital timezone; no department or visit reason in messages); relay (`FOR UPDATE SKIP LOCKED`, idempotent), delivery (claim CAS, email when preferred, else SMS; permanent vs temporary errors), dispatch sweep (re-enqueue due, release stuck).
+    - BullMQ 6: `notifications` queue (12 attempts, capped exponential backoff 30 s → 30 min, failed set kept 30 days as the dead-letter list) and `maintenance` queue (relay every 15 s + on signal; 60 s sweep that also replaces the old hold-sweeper timer). Workers run in the API process (`RUN_WORKERS=true`, default) or in `src/worker.ts` (`pnpm --filter @mediagent/api worker`). The API starts even if Redis is down.
+    - Providers: Pindo SMS (`infra/pindo-sms.ts`, checked against docs.pindo.ai) and Resend email, chosen by env (`SMS_PROVIDER`, `PINDO_API_TOKEN`, `SMS_SENDER_ID`, `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`); a synchronous send failure (login code) is 503 `MESSAGE_NOT_SENT`.
+    - Staff log: `GET /hospitals/:id/notifications`, `POST /notifications/:id/retry` (FAILED only, audited).
+  - Web: reception/admin **Messages** page (`/dashboard/reception/notifications`): filter, table, masked recipients, failure reason, "Send again". New patients' name form now saves the language they booked in, so their messages arrive in it.
+  - CI: Redis service added for the BullMQ tests. `msgpackr-extract` install script denied (optional accelerator).
+  - **Verified:** 237 tests (API 221 incl. 22 new notification/queue tests + Phase 5 tenancy matrix; shared 9; web 7), lint, typecheck, format, build. Live run against the dev servers (11/11): a reception booking → confirmation SMS logged by the worker ~0.5–1 s after confirm, reminders queued; Messages page shows a failed row with reason and attempts, "Send again" re-sends it, filter works, no horizontal scroll at 1280 px and 375 px. Test data removed afterwards.
+  - **Not verified:** a real Pindo or Resend send (no accounts yet); Pindo's error body and insufficient-balance status (undocumented); rw/fr message wording (native review).
+
 ## In Progress
 
 - None.
@@ -162,8 +176,10 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 ## Next Up
 
 - Finish Phase 0: set up the staging deploy once hosting is chosen.
-- Phase 5, unit 1: outbox table written in the booking transactions (confirmed, cancelled, rescheduled, approved), and a BullMQ worker that delivers through the existing `SmsSender` / `Mailer`.
-- Phase 5, unit 2: 24 h and 1 h reminders, notification log, and moving the hold sweeper to BullMQ.
+- Pindo go-live check: create the account, request the sender ID, top up ($5 minimum), set `SMS_PROVIDER=pindo`, send one booking to your own number, and confirm the 201 response / `sms_id` and an error case (wrong number → 409).
+- Rate limiter for login codes: switch from fail-open to fail-closed once real SMS (cost) is live.
+- Optional: Pindo delivery reports (DLR webhook in the dashboard → `DELIVRD` / `UNDELIV` on the notification row).
+- Phase 6: AI agent (web chat).
 - Turn the scratch browser checks into Playwright specs (`apps/web/e2e/`).
 
 ## Known Issues
@@ -183,7 +199,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Tagline:** `[Tagline to confirm]`
   - **Emergency guidance:** `[Emergency number — 912 to confirm with pilot clinic]` and the exact wording
   - **Pilot clinic:** `[Pilot clinic name]`, address, contacts, departments, doctors, real booking policies
-  - **Providers:** `[Neon or Supabase — pending]`, `[SMS provider — Pindo / Africa's Talking]`, `[LangSmith or Langfuse — pending]`, `[model pending Kinyarwanda test]`
+  - **Providers:** `[Neon or Supabase — pending]`, Pindo account + approved sender ID (adapter built; **Pindo's docs mention no free trial or sandbox**: billing is prepaid USD with a $5 minimum top-up, about $0.01 per SMS segment in Rwanda), Resend account + verified sending domain, `[LangSmith or Langfuse — pending]`, `[model pending Kinyarwanda test]`
 - **Compliance:** whether to register with NCSA under Law No. 058/2021, the privacy policy and terms text, the patient consent wording, and data retention periods.
 - **WhatsApp:** Meta Business verification and approved message templates (reminders fall outside the 24-hour window).
 - **Kinyarwanda quality:** the LLM and STT may not handle Kinyarwanda well enough. Run the test in Phase 0 or 1, because the result may change the LLM provider.
@@ -207,6 +223,11 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 - **Domain**, analytics tool, favicon.
 
 ## Architecture Decisions
+
+- 2026-11-22: **Notifications: Postgres is the source of truth, BullMQ only schedules.** Outbox rows are written in the booking transaction; notification rows (unique per appointment + kind) are created by the relay; BullMQ jobs use the notification id as `jobId`, and a 60 s sweep re-enqueues anything due. A Redis loss delays messages but never loses them. Delivery is at-least-once.
+- 2026-11-22: Reminders are re-checked at send time (appointment still CONFIRMED and not started) instead of trusting job removal alone; late messages after an outage are skipped once the appointment has started.
+- 2026-11-22: SMS content is minimal (hospital, doctor, time, manage link), never the department or visit reason. Times use a 24-hour clock.
+- 2026-11-22: WhatsApp-preferring patients get SMS until Phase 8. Email is used only when preferred and an address exists.
 
 - 2026-11-22: Patient pages are hospital-scoped at `/h/[slug]/…` (My appointments is `/h/[slug]/appointments`, not `/me/appointments`), because patient accounts are per hospital. Phone sign-in is inline in the flows; there is no separate `/verify` page.
 - 2026-11-22: Patients browse without signing in through public, rate-limited endpoints (directory + availability, listed doctors only). Identification happens only when they've chosen a slot, right before the hold.

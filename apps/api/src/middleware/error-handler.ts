@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { Prisma } from '@mediagent/db';
 import type { ApiError } from '@mediagent/shared';
 
+import { DeliveryError } from '@/infra/messaging';
 import { isExclusionViolation } from '@/lib/db-errors';
 import { AppError } from '@/lib/errors';
 
@@ -29,6 +30,15 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
   } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
     status = 400;
     body = { error: { code: 'INVALID_REFERENCE', message: 'A referenced record does not exist' } };
+  } else if (err instanceof DeliveryError) {
+    // A synchronous message (login code, invitation) the provider couldn't take right now.
+    status = 503;
+    body = {
+      error: {
+        code: 'MESSAGE_NOT_SENT',
+        message: 'We could not send the message. Please try again.',
+      },
+    };
   } else if (err instanceof ZodError) {
     status = 400;
     body = {

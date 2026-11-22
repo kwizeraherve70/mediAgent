@@ -15,6 +15,8 @@ import { utcToLocalDate } from '@/lib/time';
 import type { AuditLogger } from '@/modules/audit/service';
 import { findSlot } from '@/modules/availability/engine';
 import { loadAvailabilityInput } from '@/modules/availability/service';
+import { recordAppointmentEvent, type AppointmentEventType } from '@/modules/notifications/events';
+import type { OutboxSignal } from '@/modules/notifications/queue';
 import type { TenantContext } from '@/types/auth';
 
 import { createAppointmentsRepo, type AppointmentRow, type AppointmentsRepo } from './repo';
@@ -57,12 +59,22 @@ const isPatient = (ctx: TenantContext) => ctx.role === 'PATIENT';
 const actorType = (ctx: TenantContext) =>
   isPatient(ctx) ? ('PATIENT' as const) : ('USER' as const);
 
+/** Which notification event a staff status change produces. */
+function statusEventType(from: AppointmentStatus, to: AppointmentStatus): AppointmentEventType {
+  if (to === 'CONFIRMED') return 'appointment.approved';
+  if (to === 'CANCELLED')
+    return from === 'PENDING' ? 'appointment.declined' : 'appointment.cancelled';
+  return 'appointment.closed';
+}
+
 export function createAppointmentsService(deps: {
   prisma: PrismaClient;
   audit: AuditLogger;
   clock: Clock;
+  /** Wakes the outbox relay after a commit. Never awaited: it must not affect the booking. */
+  signalOutbox: OutboxSignal;
 }) {
-  const { prisma, audit, clock } = deps;
+  const { prisma, audit, clock, signalOutbox } = deps;
   const repo = createAppointmentsRepo(prisma);
 
   /** Loads an appointment the caller may see. Patients only see their own; others look absent. */
@@ -248,8 +260,14 @@ export function createAppointmentsService(deps: {
           actorType: actorType(ctx),
           actorId: ctx.actorId,
         });
-        // Phase 5: write an outbox event here so the confirmation is sent after commit.
+        await recordAppointmentEvent(
+          tx,
+          ctx.hospitalId,
+          target === 'PENDING' ? 'appointment.requested' : 'appointment.confirmed',
+          { appointmentId: id },
+        );
       });
+      signalOutbox();
 
       await audit.record({
         action: target === 'PENDING' ? 'appointment.requested' : 'appointment.confirmed',
@@ -301,7 +319,11 @@ export function createAppointmentsService(deps: {
           actorId: ctx.actorId,
           note: reason ?? null,
         });
+        await recordAppointmentEvent(tx, ctx.hospitalId, 'appointment.cancelled', {
+          appointmentId: id,
+        });
       });
+      signalOutbox();
       await audit.record({
         action: 'appointment.cancelled',
         actorType: actorType(ctx),
@@ -411,8 +433,13 @@ export function createAppointmentsService(deps: {
             actorId: ctx.actorId,
             note: `Rescheduled from ${id}`,
           });
+          await recordAppointmentEvent(tx, ctx.hospitalId, 'appointment.rescheduled', {
+            appointmentId: next.id,
+            previousAppointmentId: id,
+          });
           return next;
         }, TX_OPTIONS);
+        signalOutbox();
 
         await audit.record({
           action: 'appointment.rescheduled',
@@ -477,7 +504,14 @@ export function createAppointmentsService(deps: {
           actorId: ctx.actorId,
           note: input.note ?? null,
         });
+        await recordAppointmentEvent(
+          tx,
+          ctx.hospitalId,
+          statusEventType(appointment.status, input.status),
+          { appointmentId: id },
+        );
       });
+      signalOutbox();
       await audit.record({
         action: `appointment.${input.status.toLowerCase()}`,
         actorType: 'USER',

@@ -7,6 +7,7 @@ import {
   Contact,
   LayoutDashboard,
   Layers,
+  MessageSquare,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -28,6 +29,7 @@ export interface NavItem {
     | 'appointments'
     | 'newBooking'
     | 'patients'
+    | 'notifications'
     | 'mySchedule'
     | 'myAvailability';
   icon: LucideIcon;
@@ -37,6 +39,7 @@ const desk: NavItem[] = [
   { href: '/dashboard/reception', labelKey: 'appointments', icon: CalendarDays },
   { href: '/dashboard/reception/book', labelKey: 'newBooking', icon: CalendarPlus },
   { href: '/dashboard/reception/patients', labelKey: 'patients', icon: Contact },
+  { href: '/dashboard/reception/notifications', labelKey: 'notifications', icon: MessageSquare },
 ];
 
 const admin: NavItem[] = [

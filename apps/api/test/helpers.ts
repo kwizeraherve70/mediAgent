@@ -4,10 +4,11 @@ import request from 'supertest';
 import { createPrismaClient, type StaffRole } from '@mediagent/db';
 
 import { createApp, type AppDeps } from '@/app';
-import type { EmailMessage, Mailer, SmsSender } from '@/infra/messaging';
+import { DeliveryError, type EmailMessage, type Mailer, type SmsSender } from '@/infra/messaging';
 import { createTokenSigner } from '@/lib/jwt';
 import { hashPassword } from '@/lib/password';
 import { createMemoryRateLimiter } from '@/lib/rate-limiter';
+import type { NotificationQueue } from '@/modules/notifications/queue';
 
 import { testDatabaseUrl } from './setup/database-url';
 
@@ -27,8 +28,13 @@ export async function resetDatabase(): Promise<void> {
 
 export class FakeSms implements SmsSender {
   readonly sent: { to: string; body: string }[] = [];
+  /** Set to simulate a provider outage (transient) or a rejected message (permanent). */
+  failure: 'down' | 'reject' | null = null;
   async send(to: string, body: string) {
+    if (this.failure)
+      throw new DeliveryError(`fake sms ${this.failure}`, this.failure === 'reject');
     this.sent.push({ to, body });
+    return { providerMessageId: `sms-${this.sent.length}` };
   }
   lastCode(): string {
     const match = this.sent.at(-1)?.body.match(/\b(\d{6})\b/);
@@ -41,6 +47,7 @@ export class FakeMailer implements Mailer {
   readonly sent: EmailMessage[] = [];
   async send(message: EmailMessage) {
     this.sent.push(message);
+    return { providerMessageId: `email-${this.sent.length}` };
   }
   lastToken(): string {
     const match = this.sent.at(-1)?.text.match(/token=([A-Za-z0-9_\-%]+)/);
@@ -60,11 +67,29 @@ export function createTestClock() {
   };
 }
 
-/** Builds the real app against the test database, with fakes for SMS, email, and time. */
+/** Records queue calls; tests run the pipeline by calling the relay and delivery directly. */
+export class FakeNotificationQueue implements NotificationQueue {
+  readonly enqueued: { id: string; runAt: Date }[] = [];
+  readonly removed: string[] = [];
+  readonly requeued: string[] = [];
+  async enqueue(id: string, runAt: Date) {
+    this.enqueued.push({ id, runAt });
+  }
+  async remove(id: string) {
+    this.removed.push(id);
+  }
+  async requeue(id: string) {
+    this.requeued.push(id);
+  }
+}
+
+/** Builds the real app against the test database, with fakes for SMS, email, queue, and time. */
 export function createTestApp(overrides: Partial<AppDeps> = {}) {
   const sms = new FakeSms();
   const mailer = new FakeMailer();
   const clock = createTestClock();
+  const queue = new FakeNotificationQueue();
+  let outboxSignals = 0;
   const app = createApp({
     logger: pino({ level: 'silent' }),
     prisma: testPrisma,
@@ -80,9 +105,13 @@ export function createTestApp(overrides: Partial<AppDeps> = {}) {
     mailer,
     config: { webUrl: 'http://localhost:3000', secureCookies: false, refreshTokenTtlDays: 30 },
     healthChecks: {},
+    notificationQueue: queue,
+    signalOutbox: () => {
+      outboxSignals += 1;
+    },
     ...overrides,
   });
-  return { app, sms, mailer, clock };
+  return { app, sms, mailer, clock, queue, outboxSignals: () => outboxSignals };
 }
 
 let passwordHashCache: Promise<string> | undefined;

@@ -26,6 +26,10 @@ import { createHealthRouter } from '@/modules/health/routes';
 import type { HealthCheck } from '@/modules/health/service';
 import { createHospitalsRepo } from '@/modules/hospitals/repo';
 import { createHospitalsRouter, createPublicHospitalsRouter } from '@/modules/hospitals/routes';
+import type { NotificationQueue, OutboxSignal } from '@/modules/notifications/queue';
+import { createNotificationsRepo } from '@/modules/notifications/repo';
+import { createNotificationsRouter } from '@/modules/notifications/routes';
+import { createNotificationsService } from '@/modules/notifications/service';
 import { createPatientsRepo } from '@/modules/patients/repo';
 import { createPatientsRouter } from '@/modules/patients/routes';
 import { createPatientsService } from '@/modules/patients/service';
@@ -51,6 +55,10 @@ export interface ApiRouterDeps {
   clock: Clock;
   config: ApiConfig;
   healthChecks: Record<string, HealthCheck>;
+  /** Delivery queue (BullMQ) — used by the notification log's retry. */
+  notificationQueue: NotificationQueue;
+  /** Wakes the outbox relay after a booking change commits. */
+  signalOutbox: OutboxSignal;
 }
 
 /** Wires repositories, shared middleware, and every feature module under /api/v1. */
@@ -76,7 +84,19 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   const doctors = createDoctorsService({ prisma: deps.prisma, staff, audit, clock: deps.clock });
   const hospitalsDeps = { repo: hospitalsRepo, audit, clock: deps.clock };
   const availability = createAvailabilityService({ prisma: deps.prisma, clock: deps.clock });
-  const appointments = createAppointmentsService({ prisma: deps.prisma, audit, clock: deps.clock });
+  const appointments = createAppointmentsService({
+    prisma: deps.prisma,
+    audit,
+    clock: deps.clock,
+    signalOutbox: deps.signalOutbox,
+  });
+  const notifications = createNotificationsService({
+    repo: createNotificationsRepo(deps.prisma),
+    queue: deps.notificationQueue,
+    audit,
+    clock: deps.clock,
+    logger: deps.logger,
+  });
   const patients = createPatientsService({ repo: createPatientsRepo(deps.prisma), audit });
   const publicBooking = createPublicBookingService({
     repo: createPublicBookingRepo(deps.prisma),
@@ -91,6 +111,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   tenantRouter.use('/availability', createAvailabilityRouter(availability));
   tenantRouter.use('/appointments', createAppointmentsRouter(appointments));
   tenantRouter.use('/patients', createPatientsRouter(patients));
+  tenantRouter.use('/notifications', createNotificationsRouter(notifications));
   tenantRouter.use('/', createHospitalsRouter(hospitalsDeps));
 
   const router = Router();

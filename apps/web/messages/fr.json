@@ -93,7 +93,9 @@
     "OTP_INVALID": "Ce code est incorrect ou a expiré. Vérifiez-le ou demandez-en un nouveau.",
     "TIME_BLOCK_CONFLICT": "Des patients ont rendez-vous sur cette période. Déplacez ou annulez d'abord ces rendez-vous.",
     "HOLIDAY_CONFLICT": "Des patients ont rendez-vous ce jour-là. Déplacez ou annulez d'abord ces rendez-vous.",
-    "HOSPITAL_PATIENT_ID_TAKEN": "Un autre patient a déjà ce n° patient."
+    "HOSPITAL_PATIENT_ID_TAKEN": "Un autre patient a déjà ce n° patient.",
+    "NOTIFICATION_NOT_FOUND": "Ce message n'existe plus.",
+    "MESSAGE_NOT_SENT": "Nous n'avons pas pu envoyer le message. Réessayez dans un instant."
   },
   "weekdays": {
     "1": "Lundi",
@@ -167,7 +169,8 @@
       "appointments": "Rendez-vous",
       "newBooking": "Nouvelle réservation",
       "patients": "Patients",
-      "mySchedule": "Mon planning"
+      "mySchedule": "Mon planning",
+      "notifications": "Messages"
     },
     "shell": {
       "openMenu": "Ouvrir le menu",
@@ -555,6 +558,10 @@
     "patients": {
       "title": "Patients",
       "description": "Recherchez, enregistrez et mettez à jour les patients."
+    },
+    "notifications": {
+      "title": "Messages aux patients",
+      "description": "Confirmations et rappels envoyés aux patients par SMS ou e-mail. Renvoyez ici un message qui a échoué."
     }
   },
   "doctorSchedule": {
@@ -564,5 +571,45 @@
     "requests": "Demandes de réservation",
     "requestsDescription": "Patients en attente de votre approbation.",
     "noRequests": "Aucune demande en attente."
+  },
+  "notifications": {
+    "filter": "Afficher",
+    "all": "Tous les messages",
+    "timesIn": "Heures en {zone}",
+    "empty": "Aucun message pour l'instant. Ils apparaissent ici dès que des rendez-vous sont pris.",
+    "emptyFiltered": "Aucun message avec ce statut.",
+    "caption": "Messages envoyés et programmés pour les patients",
+    "noName": "Nom non indiqué",
+    "sentAt": "Envoyé le {when}",
+    "scheduledFor": "Prévu le {when}",
+    "attempts": "{count, plural, one {# tentative} other {# tentatives}}",
+    "retry": "Renvoyer",
+    "retried": "Le message sera renvoyé.",
+    "columns": {
+      "patient": "Patient",
+      "message": "Message",
+      "appointment": "Rendez-vous",
+      "sentTo": "Envoyé à",
+      "status": "Statut",
+      "actions": "Actions"
+    },
+    "kind": {
+      "BOOKING_CONFIRMED": "Rendez-vous confirmé",
+      "BOOKING_REQUESTED": "Demande reçue",
+      "BOOKING_APPROVED": "Demande acceptée",
+      "BOOKING_DECLINED": "Demande refusée",
+      "BOOKING_CANCELLED": "Annulation",
+      "BOOKING_RESCHEDULED": "Nouvel horaire",
+      "REMINDER_24H": "Rappel (24 heures)",
+      "REMINDER_1H": "Rappel (1 heure)"
+    },
+    "status": {
+      "QUEUED": "En attente",
+      "SENDING": "Envoi en cours",
+      "SENT": "Envoyé",
+      "FAILED": "Échec",
+      "SKIPPED": "Plus nécessaire",
+      "CANCELLED": "Annulé"
+    }
   }
 }

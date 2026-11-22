@@ -93,7 +93,9 @@
     "OTP_INVALID": "Iyo kode si yo cyangwa yarangiye. Yisuzume cyangwa usabe indi.",
     "TIME_BLOCK_CONFLICT": "Hari abarwayi bafite gahunda muri icyo gihe. Banza uzimure cyangwa uzihagarike.",
     "HOLIDAY_CONFLICT": "Hari abarwayi bafite gahunda kuri uwo munsi. Banza uzimure cyangwa uzihagarike.",
-    "HOSPITAL_PATIENT_ID_TAKEN": "Undi murwayi asanzwe afite iyi nimero y'umurwayi."
+    "HOSPITAL_PATIENT_ID_TAKEN": "Undi murwayi asanzwe afite iyi nimero y'umurwayi.",
+    "NOTIFICATION_NOT_FOUND": "Ubu butumwa ntibukibaho.",
+    "MESSAGE_NOT_SENT": "Ntitwashoboye kohereza ubutumwa. Ongera ugerageze mu kanya."
   },
   "weekdays": {
     "1": "Kuwa mbere",
@@ -167,7 +169,8 @@
       "appointments": "Gahunda",
       "newBooking": "Gufata gahunda nshya",
       "patients": "Abarwayi",
-      "mySchedule": "Gahunda zanjye"
+      "mySchedule": "Gahunda zanjye",
+      "notifications": "Ubutumwa"
     },
     "shell": {
       "openMenu": "Fungura menu",
@@ -555,6 +558,10 @@
     "patients": {
       "title": "Abarwayi",
       "description": "Shakisha, wandike kandi uvugurure abarwayi."
+    },
+    "notifications": {
+      "title": "Ubutumwa bw'abarwayi",
+      "description": "Ubutumwa bwemeza gahunda n'ubwibutsa bwoherejwe ku barwayi kuri SMS cyangwa imeli. Ohereza hano ubutumwa butagiye."
     }
   },
   "doctorSchedule": {
@@ -564,5 +571,45 @@
     "requests": "Ibyifuzo bya gahunda",
     "requestsDescription": "Abarwayi bategereje ko wemeza.",
     "noRequests": "Nta byifuzo bitegereje."
+  },
+  "notifications": {
+    "filter": "Erekana",
+    "all": "Ubutumwa bwose",
+    "timesIn": "Amasaha ya {zone}",
+    "empty": "Nta butumwa buraboneka. Buzagaragara hano gahunda zimaze gufatwa.",
+    "emptyFiltered": "Nta butumwa bufite iyi miterere.",
+    "caption": "Ubutumwa bwoherejwe n'ubuteganyijwe ku barwayi",
+    "noName": "Izina ntiryatanzwe",
+    "sentAt": "Bwoherejwe {when}",
+    "scheduledFor": "Buzoherezwa {when}",
+    "attempts": "{count, plural, one {Igerageza #} other {Amagerageza #}}",
+    "retry": "Ongera wohereze",
+    "retried": "Ubutumwa bugiye kongera koherezwa.",
+    "columns": {
+      "patient": "Umurwayi",
+      "message": "Ubutumwa",
+      "appointment": "Gahunda",
+      "sentTo": "Bwoherejwe kuri",
+      "status": "Uko bimeze",
+      "actions": "Ibikorwa"
+    },
+    "kind": {
+      "BOOKING_CONFIRMED": "Gahunda yemejwe",
+      "BOOKING_REQUESTED": "Icyifuzo cyakiriwe",
+      "BOOKING_APPROVED": "Icyifuzo cyemewe",
+      "BOOKING_DECLINED": "Icyifuzo nticyemewe",
+      "BOOKING_CANCELLED": "Ihagarikwa",
+      "BOOKING_RESCHEDULED": "Igihe gishya",
+      "REMINDER_24H": "Kwibutsa (amasaha 24)",
+      "REMINDER_1H": "Kwibutsa (isaha 1)"
+    },
+    "status": {
+      "QUEUED": "Birategereje",
+      "SENDING": "Biroherezwa",
+      "SENT": "Byoherejwe",
+      "FAILED": "Byanze",
+      "SKIPPED": "Ntibikenewe",
+      "CANCELLED": "Byahagaritswe"
+    }
   }
 }
