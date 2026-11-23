@@ -5,7 +5,7 @@ import { Prisma } from '@mediagent/db';
 import type { ApiError } from '@mediagent/shared';
 
 import { DeliveryError } from '@/infra/messaging';
-import { isExclusionViolation } from '@/lib/db-errors';
+import { isExclusionViolation, isTransientConflict } from '@/lib/db-errors';
 import { AppError } from '@/lib/errors';
 
 /** Formats every error into the shared `ApiError` shape. Registered last. */
@@ -20,8 +20,12 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
     // Safety net: services translate this themselves, but a booking overlap must never surface as a 500.
     status = 409;
     body = { error: { code: 'SLOT_UNAVAILABLE', message: 'That time is no longer available' } };
-  } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2028') {
-    // Couldn't start a transaction in time (heavy contention): safe to retry.
+  } else if (
+    isTransientConflict(err) ||
+    (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2028')
+  ) {
+    // Deadlock, serialization conflict, or no transaction slot in time (heavy contention): nothing
+    // was written, so it is safe to retry.
     status = 503;
     body = { error: { code: 'BUSY', message: 'The system is busy. Please try again.' } };
   } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {

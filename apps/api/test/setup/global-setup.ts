@@ -24,6 +24,12 @@ export default async function globalSetup(): Promise<void> {
       databaseName,
     ]);
     if (!rowCount) await client.query(`CREATE DATABASE "${databaseName}"`);
+    // Concurrency tests make Postgres break deadlocks between racing inserts; the default 1 s
+    // check per deadlock adds up past test timeouts on slow CI runners. Needs superuser (true for
+    // the Docker and CI databases); otherwise keep the default.
+    await client
+      .query(`ALTER DATABASE "${databaseName}" SET deadlock_timeout = '100ms'`)
+      .catch(() => undefined);
   } finally {
     await client.end();
   }

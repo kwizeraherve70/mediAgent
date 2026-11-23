@@ -4,6 +4,8 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { postgresCode } from '@/lib/db-errors';
+
 import { bookAs, bookingFixture, type BookingFixture } from './booking-helpers';
 import { testPrisma } from './helpers';
 
@@ -85,7 +87,13 @@ describe('concurrency', () => {
     const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(49);
-    expect(rejected.every((r) => String(r.reason).includes('appointments_no_overlap'))).toBe(true);
+    // Racing inserts on an exclusion constraint end either with the overlap error or, when two
+    // check each other's uncommitted rows, with Postgres breaking the deadlock. Both reject the row.
+    const reasons = rejected.map((r) => postgresCode(r.reason));
+    expect(reasons.every((code) => code === '23P01' || code === '40P01')).toBe(true);
+    expect(await testPrisma.appointment.count({ where: { doctorId: f.doctor.id, startsAt } })).toBe(
+      1,
+    );
   });
 
   it('overlapping-but-not-identical times are also rejected by the database', async () => {
