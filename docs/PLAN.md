@@ -2,6 +2,21 @@
 
 An AI-powered appointment booking and patient communication platform for hospitals, clinics, and independent doctors. Patients book, reschedule, and cancel through web chat, WhatsApp, or voice. The AI handles **administrative scheduling only** — it never diagnoses, prescribes, or decides treatment.
 
+## Status (2026-11-23)
+
+| Phase                        | Status                            |
+| ---------------------------- | --------------------------------- |
+| 0 · Foundations              | 🟡 Done except the staging deploy |
+| 1 · Data, auth, tenancy      | ✅ Done                           |
+| 2 · Hospital & doctor config | ✅ Done                           |
+| 3 · Scheduling engine        | ✅ Done                           |
+| 4 · Booking without AI       | ✅ Done                           |
+| 5 · Notifications            | ✅ Done (email only)              |
+| 6 · AI agent (web chat)      | ⏭️ Next                           |
+| 7–12                         | Not started                       |
+
+Day-to-day detail lives in `context/progress-tracker.md`.
+
 ## Guiding principle
 
 **Build the booking engine first, the AI last.** The AI is just another client of the booking API — same as the web form or a receptionist. If booking works without AI, adding the agent is mostly wiring.
@@ -30,7 +45,7 @@ Vapi voice┘                              │                                  
 - Prisma schema: Organization (hospital), User, Role, Department, Doctor, Patient, Appointment, AuditLog
 - Every tenant-owned table has `hospitalId`; enforce via Prisma extension or Postgres RLS so one hospital can never see another's data
 - Argon2 hashing, JWT access + rotating refresh tokens (httpOnly cookies), RBAC + organization-scope middleware, password reset, email verification
-- Patients authenticate via **phone OTP**, not passwords (they mostly arrive via WhatsApp/voice)
+- Patients authenticate with a **one-time code sent by email**, not passwords. It was phone OTP first; switched to email when SMS was dropped (2026-11-23). WhatsApp/voice will identify patients by phone (Phase 8/9)
 - Roles: SaaS Super Admin, Hospital Admin, Receptionist, Doctor, Patient
 - **Done when:** tests prove a Hospital A doctor gets 403 on Hospital B data.
 
@@ -89,7 +104,8 @@ Vapi voice┘                              │                                  
 
 - Cloud API webhook adapter → same agent core; sessions keyed by phone number
 - **24-hour rule:** outside the 24h window only pre-approved template messages can be sent — reminders need templates; submit them early
-- Meta Business verification can take weeks — start paperwork during Phase 5
+- Meta Business verification can take weeks — start the paperwork now, before Phase 8 begins
+- WhatsApp also brings back a non-email channel for patients reception registered without an email
 
 ## Phase 9 — Voice channel (Vapi)
 

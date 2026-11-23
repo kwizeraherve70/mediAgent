@@ -4,7 +4,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 5 · Notifications: done, email-only (2026-11-23), the email-only switch not committed.** Phase 5 was committed as `3622a22` with Pindo SMS; on 2026-11-23 the developer chose **email only**: patients sign in with an email code, all notifications are emailed through Nodemailer (any SMTP server), and SMS/Pindo/Resend code is removed. "Done when" still holds for email: an email-server outage never affects bookings, and messages (including reminders) go out after recovery.
+- **Phase 5 · Notifications: done, email-only (2026-11-23); the switch is committed as `c103631`.** Phase 5 was committed as `3622a22` with Pindo SMS; on 2026-11-23 the developer chose **email only**: patients sign in with an email code, all notifications are emailed through Nodemailer (any SMTP server), and SMS/Pindo/Resend code is removed. "Done when" still holds for email: an email-server outage never affects bookings, and messages (including reminders) go out after recovery.
 
 ## Current Goal
 
@@ -17,7 +17,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 | Phase                        | Work                                                                                                                        | Status                        | Needs from developer / clinic        |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------ |
 | 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider          |
-| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)               |
+| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | —                                    |
 | 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors |
 | 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults              |
 | 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                       | —                                    |
@@ -170,6 +170,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Not verified:** a real Pindo or Resend send (no accounts yet); Pindo's error body and insufficient-balance status (undocumented); rw/fr message wording (native review).
 
 - 2026-11-22: Phase 5 pushed as `3622a22`, CI green.
+- 2026-11-23: **CI actions moved to Node 24:** `actions/checkout@v7`, `actions/setup-node@v7`, `pnpm/action-setup@v6` (GitHub is retiring Node 20 for actions). `docs/PLAN.md` gained a status table, and its patient-login line now says email code.
 - 2026-11-23: **Email only (developer decision): SMS and Pindo removed.**
   - Migration `email_only_patients`: patients keyed by email (unique per hospital, lowercase CHECK), phone optional and no longer unique, `phone_verified_at` → `email_verified_at`, OTP codes keyed by email (old codes dropped), `preferred_channel` defaults to and is set to `EMAIL`. Existing duplicate emails per hospital keep only the oldest record's address.
   - API: patient login by email code (`POST /auth/patient/otp|verify` take `email`; rate limits per hospital+email; the first sign-in links to a reception-created record with that email). Patient profile: name, optional phone, language (email is the login, not editable there). Staff patients: email optional, phone optional, at least one required (`PATIENT_CONTACT_REQUIRED` on update), `PATIENT_EXISTS` on duplicate email, an email change clears verification, search by email. Delivery is email-only; no email → SKIPPED `NO_EMAIL`. `AppointmentDto.patientEmail` added, `patientPhone` nullable.
