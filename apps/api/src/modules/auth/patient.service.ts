@@ -1,6 +1,6 @@
 import type { Locale, PatientProfile, UpdatePatientProfileInput } from '@mediagent/shared';
 
-import type { SmsSender } from '@/infra/messaging';
+import type { Mailer } from '@/infra/messaging';
 import { addSeconds, type Clock } from '@/lib/clock';
 import { generateOtp, sha256 } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
@@ -17,19 +17,19 @@ export const OTP_MAX_ATTEMPTS = 5;
 const invalidCode = () =>
   new AppError('OTP_INVALID', 400, 'The code is incorrect or has expired. Request a new one.');
 
-/** Codes are bound to hospital + phone, so a code can't be replayed against another hospital. */
-function hashOtp(hospitalId: string, phone: string, code: string): string {
-  return sha256(`${hospitalId}:${phone}:${code}`);
+/** Codes are bound to hospital + email, so a code can't be replayed against another hospital. */
+function hashOtp(hospitalId: string, email: string, code: string): string {
+  return sha256(`${hospitalId}:${email}:${code}`);
 }
 
 export function createPatientAuthService(deps: {
   repo: AuthRepo;
   sessions: SessionService;
   audit: AuditLogger;
-  sms: SmsSender;
+  mailer: Mailer;
   clock: Clock;
 }) {
-  const { repo, sessions, audit, sms, clock } = deps;
+  const { repo, sessions, audit, mailer, clock } = deps;
 
   async function getHospital(slug: string) {
     const hospital = await repo.findActiveHospitalBySlug(slug);
@@ -38,35 +38,40 @@ export function createPatientAuthService(deps: {
   }
 
   return {
-    async requestOtp(input: { hospitalSlug: string; phone: string; locale?: Locale | undefined }) {
+    async requestOtp(input: { hospitalSlug: string; email: string; locale?: Locale | undefined }) {
       const hospital = await getHospital(input.hospitalSlug);
       const now = clock();
       const code = generateOtp();
 
-      await repo.invalidateOtps(hospital.id, input.phone, 'PATIENT_LOGIN', now);
+      await repo.invalidateOtps(hospital.id, input.email, 'PATIENT_LOGIN', now);
       await repo.createOtp({
         hospitalId: hospital.id,
-        phoneE164: input.phone,
+        email: input.email,
         purpose: 'PATIENT_LOGIN',
-        codeHash: hashOtp(hospital.id, input.phone, code),
+        codeHash: hashOtp(hospital.id, input.email, code),
         expiresAt: addSeconds(now, OTP_TTL_SECONDS),
       });
 
       const locale = input.locale ?? hospital.defaultLocale;
-      await sms.send(input.phone, authTemplates(locale).otpSms(code, hospital.name));
+      const t = authTemplates(locale);
+      await mailer.send({
+        to: input.email,
+        subject: t.otpSubject(code, hospital.name),
+        text: t.otpText(code, hospital.name),
+      });
       return { expiresIn: OTP_TTL_SECONDS };
     },
 
     async verifyOtp(
-      input: { hospitalSlug: string; phone: string; code: string },
+      input: { hospitalSlug: string; email: string; code: string },
       meta: RequestMeta,
     ) {
       const hospital = await getHospital(input.hospitalSlug);
       const now = clock();
-      const otp = await repo.findLatestActiveOtp(hospital.id, input.phone, 'PATIENT_LOGIN', now);
+      const otp = await repo.findLatestActiveOtp(hospital.id, input.email, 'PATIENT_LOGIN', now);
       if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) throw invalidCode();
 
-      if (otp.codeHash !== hashOtp(hospital.id, input.phone, input.code)) {
+      if (otp.codeHash !== hashOtp(hospital.id, input.email, input.code)) {
         await repo.incrementOtpAttempts(otp.id);
         throw invalidCode();
       }
@@ -74,7 +79,7 @@ export function createPatientAuthService(deps: {
 
       const patient = await repo.upsertVerifiedPatient(
         hospital.id,
-        input.phone,
+        input.email,
         hospital.defaultLocale,
         now,
       );
@@ -95,7 +100,11 @@ export function createPatientAuthService(deps: {
       patientId: string,
       input: UpdatePatientProfileInput,
     ): Promise<PatientProfile> {
-      const updated = await repo.updatePatient(patientId, input);
+      const updated = await repo.updatePatient(patientId, {
+        ...(input.fullName !== undefined && { fullName: input.fullName }),
+        ...(input.phone !== undefined && { phoneE164: input.phone }),
+        ...(input.locale !== undefined && { locale: input.locale }),
+      });
       return toProfile(updated);
     },
 
@@ -112,13 +121,16 @@ export function createPatientAuthService(deps: {
 function toProfile(patient: {
   id: string;
   hospitalId: string;
-  phoneE164: string;
+  email: string | null;
+  phoneE164: string | null;
   fullName: string | null;
   locale: Locale;
 }): PatientProfile {
   return {
     id: patient.id,
     hospitalId: patient.hospitalId,
+    // Signed-in patients always have the email they signed in with.
+    email: patient.email ?? '',
     phone: patient.phoneE164,
     fullName: patient.fullName,
     locale: patient.locale,

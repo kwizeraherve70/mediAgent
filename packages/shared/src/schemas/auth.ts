@@ -3,8 +3,6 @@ import { z } from 'zod';
 import { LOCALES } from '../constants/locales';
 import { STAFF_ROLES } from '../constants/roles';
 
-import { phoneE164Schema } from './common';
-
 /** Emails are compared and stored lowercase. */
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
@@ -45,16 +43,17 @@ export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 
 // ---------- patient ----------
 
+/** Patients sign in with their email and a 6-digit code sent to it. */
 export const patientOtpRequestSchema = z.object({
   hospitalSlug: hospitalSlugSchema,
-  phone: phoneE164Schema,
+  email: emailSchema,
   locale: localeSchema.optional(),
 });
 export type PatientOtpRequestInput = z.infer<typeof patientOtpRequestSchema>;
 
 export const patientOtpVerifySchema = z.object({
   hospitalSlug: hospitalSlugSchema,
-  phone: phoneE164Schema,
+  email: emailSchema,
   code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
 });
 export type PatientOtpVerifyInput = z.infer<typeof patientOtpVerifySchema>;
@@ -89,7 +88,8 @@ export type StaffProfile = z.infer<typeof staffProfileSchema>;
 export const patientProfileSchema = z.object({
   id: z.string(),
   hospitalId: z.string(),
-  phone: z.string(),
+  email: z.string(),
+  phone: z.string().nullable(),
   fullName: z.string().nullable(),
   locale: localeSchema,
   hasCompletedProfile: z.boolean(),

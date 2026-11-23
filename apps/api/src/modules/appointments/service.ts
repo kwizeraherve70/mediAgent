@@ -43,6 +43,7 @@ export function toAppointmentDto(a: AppointmentRow): AppointmentDto {
     doctorRequiresApproval: a.doctor.requiresApproval,
     patientId: a.patientId,
     patientName: a.patient.fullName,
+    patientEmail: a.patient.email,
     patientPhone: a.patient.phoneE164,
     startsAt: a.startsAt.toISOString(),
     endsAt: a.endsAt.toISOString(),

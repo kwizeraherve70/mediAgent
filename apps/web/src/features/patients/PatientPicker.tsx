@@ -87,8 +87,7 @@ export function PatientPicker({ onPick }: { onPick: (patient: PatientDto) => voi
               >
                 <span className="font-medium">{p.fullName ?? t('noName')}</span>
                 <span className="text-ink-muted tabular-nums">
-                  {p.phone}
-                  {p.hospitalPatientId && ` · ${p.hospitalPatientId}`}
+                  {[p.email ?? p.phone, p.hospitalPatientId].filter(Boolean).join(' · ')}
                 </span>
               </button>
             </li>

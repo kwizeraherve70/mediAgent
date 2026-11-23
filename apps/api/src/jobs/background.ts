@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@mediagent/db';
 
-import type { Mailer, SmsSender } from '@/infra/messaging';
+import type { Mailer } from '@/infra/messaging';
 import type { QueueConnection, Queues } from '@/infra/queues';
 import type { Clock } from '@/lib/clock';
 import type { Logger } from '@/lib/logger';
@@ -14,7 +14,6 @@ export interface BackgroundDeps {
   connection: QueueConnection;
   queues: Queues;
   prisma: PrismaClient;
-  sms: SmsSender;
   mailer: Mailer;
   clock: Clock;
   logger: Logger;
@@ -34,7 +33,6 @@ export function startBackgroundJobs(deps: BackgroundDeps): Promise<() => Promise
     relay: createOutboxRelay({ prisma, queue: queues.notifications, clock, logger }),
     delivery: createNotificationDelivery({
       prisma,
-      sms: deps.sms,
       mailer: deps.mailer,
       clock,
       logger,

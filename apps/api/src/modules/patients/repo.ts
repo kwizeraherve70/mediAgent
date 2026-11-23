@@ -6,16 +6,19 @@ export function createPatientsRepo(prisma: PrismaClient) {
     search: (hospitalId: string, q: string | undefined, limit: number) => {
       const digits = q?.replace(/[\s()-]/g, '') ?? '';
       const looksLikePhone = /^\+?\d{3,}$/.test(digits);
+      const looksLikeEmail = q?.includes('@') ?? false;
       const where: Prisma.PatientWhereInput = {
         hospitalId,
         ...(q && {
           OR: looksLikePhone
             ? [{ phoneE164: { contains: digits.replace(/^\+/, '') } }]
-            : [
-                { fullName: { contains: q, mode: 'insensitive' } },
-                { hospitalPatientId: { equals: q, mode: 'insensitive' } },
-                { email: { equals: q.toLowerCase() } },
-              ],
+            : looksLikeEmail
+              ? [{ email: { contains: q.toLowerCase() } }]
+              : [
+                  { fullName: { contains: q, mode: 'insensitive' } },
+                  { hospitalPatientId: { equals: q, mode: 'insensitive' } },
+                  { email: { startsWith: q.toLowerCase() } },
+                ],
         }),
       };
       return prisma.patient.findMany({
@@ -28,8 +31,8 @@ export function createPatientsRepo(prisma: PrismaClient) {
     findById: (hospitalId: string, id: string) =>
       prisma.patient.findFirst({ where: { id, hospitalId } }),
 
-    findByPhone: (hospitalId: string, phoneE164: string) =>
-      prisma.patient.findUnique({ where: { hospitalId_phoneE164: { hospitalId, phoneE164 } } }),
+    findByEmail: (hospitalId: string, email: string) =>
+      prisma.patient.findUnique({ where: { hospitalId_email: { hospitalId, email } } }),
 
     findByHospitalPatientId: (hospitalId: string, hospitalPatientId: string) =>
       prisma.patient.findUnique({

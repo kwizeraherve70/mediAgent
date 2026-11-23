@@ -31,8 +31,8 @@ interface PatientSessionValue {
   hospital: PublicHospitalDto;
   scope: HospitalScope;
   state: PatientSessionState;
-  requestCode(phone: string, locale: string): Promise<OtpRequestedResponse>;
-  verifyCode(phone: string, code: string): Promise<PatientProfile>;
+  requestCode(email: string, locale: string): Promise<OtpRequestedResponse>;
+  verifyCode(email: string, code: string): Promise<PatientProfile>;
   updateProfile(input: UpdatePatientProfileInput): Promise<PatientProfile>;
   logout(): Promise<void>;
 }
@@ -95,16 +95,16 @@ export function PatientSessionProvider({ hospital, children }: PatientSessionPro
       hospital,
       scope: { hospitalId: hospital.id, base: `/hospitals/${hospital.id}` },
       state,
-      requestCode: (phone, locale) =>
+      requestCode: (email, locale) =>
         api<OtpRequestedResponse>('/auth/patient/otp', {
           method: 'POST',
-          body: { hospitalSlug: hospital.slug, phone, locale },
+          body: { hospitalSlug: hospital.slug, email, locale },
           auth: false,
         }),
-      async verifyCode(phone, code) {
+      async verifyCode(email, code) {
         const token = await api<AccessTokenResponse>('/auth/patient/verify', {
           method: 'POST',
-          body: { hospitalSlug: hospital.slug, phone, code },
+          body: { hospitalSlug: hospital.slug, email, code },
           auth: false,
         });
         session.setAccessToken(token.accessToken);

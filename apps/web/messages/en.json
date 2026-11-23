@@ -81,7 +81,7 @@
     "HOLD_EXPIRED": "Your reserved time has expired. Please choose a time again.",
     "CANCEL_CUTOFF_PASSED": "It's too close to the appointment to change it online. Please call the hospital.",
     "INVALID_TRANSITION": "This appointment can no longer be changed this way.",
-    "PATIENT_EXISTS": "A patient with this phone number is already registered.",
+    "PATIENT_EXISTS": "A patient with this email is already registered.",
     "PATIENT_NOT_FOUND": "That patient wasn't found.",
     "PATIENT_PROFILE_INCOMPLETE": "Add the patient's name before confirming.",
     "PATIENT_REQUIRED": "Choose a patient first.",
@@ -95,7 +95,8 @@
     "HOLIDAY_CONFLICT": "Patients are booked on that day. Reschedule or cancel those appointments first.",
     "HOSPITAL_PATIENT_ID_TAKEN": "Another patient already has this patient ID.",
     "NOTIFICATION_NOT_FOUND": "This message no longer exists.",
-    "MESSAGE_NOT_SENT": "We could not send the message. Please try again in a moment."
+    "MESSAGE_NOT_SENT": "We could not send the message. Please try again in a moment.",
+    "PATIENT_CONTACT_REQUIRED": "Keep at least an email or a phone number for this patient."
   },
   "weekdays": {
     "1": "Monday",
@@ -354,25 +355,20 @@
     "VOICE": "Phone (AI)",
     "RECEPTION": "Reception"
   },
-  "contactChannel": {
-    "SMS": "SMS",
-    "WHATSAPP": "WhatsApp",
-    "EMAIL": "Email"
-  },
   "patientSession": {
-    "phone": "Phone number",
-    "phoneHint": "We'll text you a 6-digit code. Example: +250788123456",
     "sendCode": "Send code",
-    "codeSent": "We sent a code to {phone}.",
+    "codeSent": "We sent a code to {email}. Check your inbox (and the spam folder).",
     "codeResent": "A new code is on its way.",
     "code": "6-digit code",
-    "codeInvalid": "Enter the 6 digits from the message.",
+    "codeInvalid": "Enter the 6 digits from the email.",
     "verify": "Continue",
     "resend": "Send a new code",
-    "changePhone": "Use another number",
     "nameIntro": "The hospital needs your name to confirm the booking.",
     "fullName": "Full name",
-    "saveName": "Save and continue"
+    "saveName": "Save and continue",
+    "email": "Email address",
+    "emailHint": "We'll email you a 6-digit code.",
+    "changeEmail": "Use another email"
   },
   "slots": {
     "none": "No free times in the next {days} days. Try another doctor or call the hospital.",
@@ -413,8 +409,8 @@
     "timesIn": "times in {zone}",
     "continue": "Continue",
     "slotTaken": "Someone just booked that time. Please choose another.",
-    "identifyTitle": "Confirm your phone number",
-    "identifyDescription": "We use it to send your booking details and reminders.",
+    "identifyTitle": "Confirm your email address",
+    "identifyDescription": "We send your booking details and reminders there.",
     "nameTitle": "Your name",
     "bookedTitle": "You're booked",
     "requestedTitle": "Request sent",
@@ -473,8 +469,8 @@
   },
   "myAppointments": {
     "title": "My appointments",
-    "signInTitle": "Sign in with your phone",
-    "signInDescription": "Use the number you booked with.",
+    "signInTitle": "Sign in with your email",
+    "signInDescription": "Use the email address you booked with.",
     "upcoming": "Upcoming",
     "past": "Past and cancelled",
     "bookNew": "Book an appointment",
@@ -497,7 +493,7 @@
   },
   "patients": {
     "search": "Search patients",
-    "searchPlaceholder": "Name, phone or patient ID",
+    "searchPlaceholder": "Name, email, phone or patient ID",
     "new": "New patient",
     "newTitle": "Register a patient",
     "editTitle": "Edit patient",
@@ -513,8 +509,8 @@
       "name": "Name",
       "phone": "Phone",
       "patientId": "Patient ID",
-      "channel": "Contact by",
-      "actions": "Actions"
+      "actions": "Actions",
+      "email": "Email"
     },
     "form": {
       "fullName": "Full name",
@@ -522,11 +518,13 @@
       "email": "Email",
       "hospitalPatientId": "Hospital patient ID",
       "hospitalPatientIdHint": "The number on the patient's file, if they have one.",
-      "preferredChannel": "Send messages by",
       "locale": "Language",
       "create": "Register patient",
-      "findExisting": "Find them"
-    }
+      "findExisting": "Find them",
+      "emailHint": "Confirmations and reminders are sent here. Without an email the patient gets no messages.",
+      "contactRequired": "Give an email or a phone number."
+    },
+    "noEmail": "No email"
   },
   "reception": {
     "board": {
@@ -553,7 +551,8 @@
       "bookedTitle": "Booked",
       "bookedSummary": "{patient} with {doctor}, {when}",
       "bookAnother": "Book another",
-      "toBoard": "Back to appointments"
+      "toBoard": "Back to appointments",
+      "noEmailWarning": "This patient has no email, so they won't get a confirmation or reminders. Tell them the date and time in person."
     },
     "patients": {
       "title": "Patients",
@@ -561,7 +560,7 @@
     },
     "notifications": {
       "title": "Patient messages",
-      "description": "Confirmations and reminders sent to patients by SMS or email. Send a failed message again from here."
+      "description": "Confirmations and reminders emailed to patients. Send a failed message again from here."
     }
   },
   "doctorSchedule": {
@@ -610,6 +609,7 @@
       "FAILED": "Failed",
       "SKIPPED": "Not needed",
       "CANCELLED": "Cancelled"
-    }
+    },
+    "noEmail": "No email"
   }
 }

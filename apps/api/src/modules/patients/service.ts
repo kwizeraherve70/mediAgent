@@ -20,18 +20,17 @@ import type { PatientsRepo } from './repo';
 export const toPatientDto = (p: Patient): PatientDto => ({
   id: p.id,
   fullName: p.fullName,
-  phone: p.phoneE164,
   email: p.email,
-  preferredChannel: p.preferredChannel,
+  phone: p.phoneE164,
   locale: p.locale,
   hospitalPatientId: p.hospitalPatientId,
-  phoneVerified: p.phoneVerifiedAt !== null,
+  emailVerified: p.emailVerifiedAt !== null,
   createdAt: p.createdAt.toISOString(),
 });
 
 const notFound = () => new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
 const exists = (patientId: string) =>
-  new AppError('PATIENT_EXISTS', 409, 'A patient with this phone number already exists', {
+  new AppError('PATIENT_EXISTS', 409, 'A patient with this email already exists', {
     patientId,
   });
 
@@ -68,18 +67,19 @@ export function createPatientsService(deps: { repo: PatientsRepo; audit: AuditLo
 
     async create(ctx: TenantContext, raw: CreatePatientInput): Promise<PatientDto> {
       const input = createPatientSchema.parse(raw);
-      const existing = await repo.findByPhone(ctx.hospitalId, input.phone);
-      if (existing) throw exists(existing.id);
+      if (input.email) {
+        const existing = await repo.findByEmail(ctx.hospitalId, input.email);
+        if (existing) throw exists(existing.id);
+      }
       if (input.hospitalPatientId) {
         const holder = await repo.findByHospitalPatientId(ctx.hospitalId, input.hospitalPatientId);
         if (holder) throw idTaken(holder.id);
       }
       const created = await repo.create({
         hospitalId: ctx.hospitalId,
-        phoneE164: input.phone,
-        fullName: input.fullName,
         email: input.email ?? null,
-        preferredChannel: input.preferredChannel,
+        phoneE164: input.phone ?? null,
+        fullName: input.fullName,
         locale: input.locale,
         hospitalPatientId: input.hospitalPatientId ?? null,
       });
@@ -92,20 +92,25 @@ export function createPatientsService(deps: { repo: PatientsRepo; audit: AuditLo
       const current = await repo.findById(ctx.hospitalId, id);
       if (!current) throw notFound();
 
-      const phoneChanged = input.phone !== undefined && input.phone !== current.phoneE164;
-      if (phoneChanged) {
-        const other = await repo.findByPhone(ctx.hospitalId, input.phone as string);
+      const emailChanged = input.email !== undefined && input.email !== current.email;
+      if (emailChanged && input.email) {
+        const other = await repo.findByEmail(ctx.hospitalId, input.email);
         if (other) throw exists(other.id);
+      }
+      const nextEmail = input.email !== undefined ? input.email : current.email;
+      const nextPhone = input.phone !== undefined ? input.phone : current.phoneE164;
+      if (!nextEmail && !nextPhone) {
+        throw new AppError('PATIENT_CONTACT_REQUIRED', 422, 'Give an email or a phone number');
       }
       if (input.hospitalPatientId && input.hospitalPatientId !== current.hospitalPatientId) {
         const holder = await repo.findByHospitalPatientId(ctx.hospitalId, input.hospitalPatientId);
         if (holder) throw idTaken(holder.id);
       }
       await repo.update(ctx.hospitalId, id, {
-        ...(phoneChanged && { phoneE164: input.phone, phoneVerifiedAt: null }),
+        // A new address must be proven again by signing in with it.
+        ...(emailChanged && { email: input.email, emailVerifiedAt: null }),
+        ...(input.phone !== undefined && { phoneE164: input.phone }),
         ...(input.fullName !== undefined && { fullName: input.fullName }),
-        ...(input.email !== undefined && { email: input.email }),
-        ...(input.preferredChannel !== undefined && { preferredChannel: input.preferredChannel }),
         ...(input.locale !== undefined && { locale: input.locale }),
         ...(input.hospitalPatientId !== undefined && {
           hospitalPatientId: input.hospitalPatientId,

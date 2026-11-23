@@ -113,11 +113,12 @@ export function createAuthRepo(prisma: PrismaClient) {
         include: { hospital: { select: { isActive: true } } },
       }),
 
-    upsertVerifiedPatient: (hospitalId: string, phoneE164: string, locale: Locale, at: Date) =>
+    /** Signs in to the patient record with this email (one reception may have created), or creates it. */
+    upsertVerifiedPatient: (hospitalId: string, email: string, locale: Locale, at: Date) =>
       prisma.patient.upsert({
-        where: { hospitalId_phoneE164: { hospitalId, phoneE164 } },
-        update: { phoneVerifiedAt: at },
-        create: { hospitalId, phoneE164, locale, phoneVerifiedAt: at },
+        where: { hospitalId_email: { hospitalId, email } },
+        update: { emailVerifiedAt: at },
+        create: { hospitalId, email, locale, emailVerifiedAt: at },
       }),
 
     updatePatient: (patientId: string, data: Prisma.PatientUpdateInput) =>
@@ -130,15 +131,15 @@ export function createAuthRepo(prisma: PrismaClient) {
     // ---------- one-time codes ----------
     createOtp: (data: Prisma.OtpCodeUncheckedCreateInput) => prisma.otpCode.create({ data }),
 
-    invalidateOtps: (hospitalId: string, phoneE164: string, purpose: OtpPurpose, at: Date) =>
+    invalidateOtps: (hospitalId: string, email: string, purpose: OtpPurpose, at: Date) =>
       prisma.otpCode.updateMany({
-        where: { hospitalId, phoneE164, purpose, consumedAt: null },
+        where: { hospitalId, email, purpose, consumedAt: null },
         data: { consumedAt: at },
       }),
 
-    findLatestActiveOtp: (hospitalId: string, phoneE164: string, purpose: OtpPurpose, at: Date) =>
+    findLatestActiveOtp: (hospitalId: string, email: string, purpose: OtpPurpose, at: Date) =>
       prisma.otpCode.findFirst({
-        where: { hospitalId, phoneE164, purpose, consumedAt: null, expiresAt: { gt: at } },
+        where: { hospitalId, email, purpose, consumedAt: null, expiresAt: { gt: at } },
         orderBy: { createdAt: 'desc' },
       }),
 

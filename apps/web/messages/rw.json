@@ -81,7 +81,7 @@
     "HOLD_EXPIRED": "Igihe wari wafatiwe cyarangiye. Ongera uhitemo isaha.",
     "CANCEL_CUTOFF_PASSED": "Igihe cya gahunda cyegereje cyane ku buryo utayihindura kuri interineti. Hamagara ibitaro.",
     "INVALID_TRANSITION": "Iyi gahunda ntigishobora guhindurwa muri ubu buryo.",
-    "PATIENT_EXISTS": "Umurwayi ufite iyi nimero asanzwe yanditswe.",
+    "PATIENT_EXISTS": "Umurwayi ufite iyi imeli asanzwe yanditswe.",
     "PATIENT_NOT_FOUND": "Uwo murwayi ntiyabonetse.",
     "PATIENT_PROFILE_INCOMPLETE": "Banza wandike izina ry'umurwayi mbere yo kwemeza.",
     "PATIENT_REQUIRED": "Banza uhitemo umurwayi.",
@@ -95,7 +95,8 @@
     "HOLIDAY_CONFLICT": "Hari abarwayi bafite gahunda kuri uwo munsi. Banza uzimure cyangwa uzihagarike.",
     "HOSPITAL_PATIENT_ID_TAKEN": "Undi murwayi asanzwe afite iyi nimero y'umurwayi.",
     "NOTIFICATION_NOT_FOUND": "Ubu butumwa ntibukibaho.",
-    "MESSAGE_NOT_SENT": "Ntitwashoboye kohereza ubutumwa. Ongera ugerageze mu kanya."
+    "MESSAGE_NOT_SENT": "Ntitwashoboye kohereza ubutumwa. Ongera ugerageze mu kanya.",
+    "PATIENT_CONTACT_REQUIRED": "Siga nibura imeli cyangwa nimero ya telefoni y'uyu murwayi."
   },
   "weekdays": {
     "1": "Kuwa mbere",
@@ -354,25 +355,20 @@
     "VOICE": "Telefoni (AI)",
     "RECEPTION": "Kwakira abarwayi"
   },
-  "contactChannel": {
-    "SMS": "SMS",
-    "WHATSAPP": "WhatsApp",
-    "EMAIL": "Imeyili"
-  },
   "patientSession": {
-    "phone": "Nimero ya telefoni",
-    "phoneHint": "Tuzakoherereza kode y'imibare 6 kuri SMS. Urugero: +250788123456",
     "sendCode": "Ohereza kode",
-    "codeSent": "Twohereje kode kuri {phone}.",
+    "codeSent": "Twohereje kode kuri {email}. Reba mu butumwa bwawe (no muri spam).",
     "codeResent": "Kode nshya iri mu nzira.",
     "code": "Kode y'imibare 6",
-    "codeInvalid": "Andika imibare 6 iri mu butumwa.",
+    "codeInvalid": "Andika imibare 6 iri muri imeli.",
     "verify": "Komeza",
     "resend": "Ohereza indi kode",
-    "changePhone": "Koresha indi nimero",
     "nameIntro": "Ibitaro bikeneye izina ryawe kugira ngo byemeze gahunda.",
     "fullName": "Amazina yombi",
-    "saveName": "Bika ukomeze"
+    "saveName": "Bika ukomeze",
+    "email": "Aderesi ya imeli",
+    "emailHint": "Tuzakoherereza kode y'imibare 6 kuri imeli.",
+    "changeEmail": "Koresha indi imeli"
   },
   "slots": {
     "none": "Nta saha zihari mu minsi {days} iri imbere. Gerageza undi muganga cyangwa uhamagare ibitaro.",
@@ -413,8 +409,8 @@
     "timesIn": "amasaha ya {zone}",
     "continue": "Komeza",
     "slotTaken": "Hari umaze gufata iyo saha. Hitamo indi.",
-    "identifyTitle": "Emeza nimero ya telefoni yawe",
-    "identifyDescription": "Tuyikoresha kukoherereza amakuru ya gahunda n'ibibutsa.",
+    "identifyTitle": "Emeza aderesi ya imeli yawe",
+    "identifyDescription": "Ni ho tukoherereza amakuru ya gahunda n'ibibutsa.",
     "nameTitle": "Izina ryawe",
     "bookedTitle": "Gahunda yawe yemejwe",
     "requestedTitle": "Icyifuzo cyoherejwe",
@@ -473,8 +469,8 @@
   },
   "myAppointments": {
     "title": "Gahunda zanjye",
-    "signInTitle": "Injira ukoresheje telefoni yawe",
-    "signInDescription": "Koresha nimero wafashe gahunda ukoresheje.",
+    "signInTitle": "Injira ukoresheje imeli yawe",
+    "signInDescription": "Koresha imeli wafashe gahunda ukoresheje.",
     "upcoming": "Iziri imbere",
     "past": "Izashize n'izahagaritswe",
     "bookNew": "Fata gahunda",
@@ -497,7 +493,7 @@
   },
   "patients": {
     "search": "Shakisha abarwayi",
-    "searchPlaceholder": "Izina, telefoni cyangwa nimero y'umurwayi",
+    "searchPlaceholder": "Izina, imeli, telefoni cyangwa nimero y'umurwayi",
     "new": "Umurwayi mushya",
     "newTitle": "Kwandika umurwayi",
     "editTitle": "Guhindura umurwayi",
@@ -513,8 +509,8 @@
       "name": "Izina",
       "phone": "Telefoni",
       "patientId": "Nimero y'umurwayi",
-      "channel": "Abonekera kuri",
-      "actions": "Ibikorwa"
+      "actions": "Ibikorwa",
+      "email": "Imeli"
     },
     "form": {
       "fullName": "Amazina yombi",
@@ -522,11 +518,13 @@
       "email": "Imeyili",
       "hospitalPatientId": "Nimero y'umurwayi mu bitaro",
       "hospitalPatientIdHint": "Nimero iri ku idosiye y'umurwayi, niba ayifite.",
-      "preferredChannel": "Ohereza ubutumwa binyuze kuri",
       "locale": "Ururimi",
       "create": "Andika umurwayi",
-      "findExisting": "Mushakishe"
-    }
+      "findExisting": "Mushakishe",
+      "emailHint": "Ubutumwa bwemeza gahunda n'ibibutsa byoherezwa hano. Udafite imeli nta butumwa abona.",
+      "contactRequired": "Tanga imeli cyangwa nimero ya telefoni."
+    },
+    "noEmail": "Nta imeli"
   },
   "reception": {
     "board": {
@@ -553,7 +551,8 @@
       "bookedTitle": "Byafashwe",
       "bookedSummary": "{patient} kwa {doctor}, {when}",
       "bookAnother": "Fata indi",
-      "toBoard": "Subira kuri gahunda"
+      "toBoard": "Subira kuri gahunda",
+      "noEmailWarning": "Uyu murwayi nta imeli afite, ntazabona ubutumwa bwemeza cyangwa ibibutsa. Mubwire itariki n'isaha imbonankubone."
     },
     "patients": {
       "title": "Abarwayi",
@@ -561,7 +560,7 @@
     },
     "notifications": {
       "title": "Ubutumwa bw'abarwayi",
-      "description": "Ubutumwa bwemeza gahunda n'ubwibutsa bwoherejwe ku barwayi kuri SMS cyangwa imeli. Ohereza hano ubutumwa butagiye."
+      "description": "Ubutumwa bwemeza gahunda n'ibibutsa byoherejwe ku barwayi kuri imeli. Ohereza hano ubutumwa butagiye."
     }
   },
   "doctorSchedule": {
@@ -610,6 +609,7 @@
       "FAILED": "Byanze",
       "SKIPPED": "Ntibikenewe",
       "CANCELLED": "Byahagaritswe"
-    }
+    },
+    "noEmail": "Nta imeli"
   }
 }

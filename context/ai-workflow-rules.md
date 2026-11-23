@@ -17,7 +17,7 @@ Build incrementally against these specs. Do not infer or invent behaviour. `docs
 Split a step if it combines:
 
 - A schema migration and the UI that uses it
-- A new external provider (Groq, Resend, SMS, WhatsApp, Vapi) and business logic
+- A new external provider (Groq, SMTP provider, WhatsApp, Vapi) and business logic
 - More than one API module, or more than one agent tool with its prompt changes
 - New shared primitives and the screen that uses them, when either is large
 - Behaviour that the context files don't clearly define

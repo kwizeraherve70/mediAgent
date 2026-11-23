@@ -21,7 +21,6 @@ import { useDebouncedValue } from './useDebouncedValue';
 /** Reception's patient directory: search, register, correct details, start a booking. */
 export function PatientsManager() {
   const t = useTranslations('patients');
-  const tc = useTranslations('contactChannel');
   const [query, setQuery] = useState('');
   const q = useDebouncedValue(query.trim());
   const list = usePatients(q);
@@ -70,9 +69,9 @@ export function PatientsManager() {
             <thead>
               <tr>
                 <Th>{t('columns.name')}</Th>
-                <Th>{t('columns.phone')}</Th>
+                <Th>{t('columns.email')}</Th>
+                <Th className="hidden md:table-cell">{t('columns.phone')}</Th>
                 <Th className="hidden md:table-cell">{t('columns.patientId')}</Th>
-                <Th className="hidden md:table-cell">{t('columns.channel')}</Th>
                 <Th>
                   <span className="sr-only">{t('columns.actions')}</span>
                 </Th>
@@ -82,9 +81,11 @@ export function PatientsManager() {
               {list.data.map((p) => (
                 <tr key={p.id}>
                   <Td className="font-medium">{p.fullName ?? t('noName')}</Td>
-                  <Td className="tabular-nums">{p.phone}</Td>
+                  <Td className="break-all">
+                    {p.email ?? <span className="text-ink-muted">{t('noEmail')}</span>}
+                  </Td>
+                  <Td className="hidden tabular-nums md:table-cell">{p.phone ?? '—'}</Td>
                   <Td className="hidden md:table-cell">{p.hospitalPatientId ?? '—'}</Td>
-                  <Td className="hidden md:table-cell">{tc(p.preferredChannel)}</Td>
                   <Td>
                     <div className="flex justify-end gap-1">
                       <Link
@@ -93,11 +94,11 @@ export function PatientsManager() {
                       >
                         <CalendarPlus aria-hidden="true" className="size-4" />
                         {t('book')}
-                        <span className="sr-only">: {p.fullName ?? p.phone}</span>
+                        <span className="sr-only">: {p.fullName ?? p.email ?? p.phone}</span>
                       </Link>
                       <Button variant="ghost" size="sm" onClick={() => setEditing(p)}>
                         {t('edit')}
-                        <span className="sr-only">: {p.fullName ?? p.phone}</span>
+                        <span className="sr-only">: {p.fullName ?? p.email ?? p.phone}</span>
                       </Button>
                     </div>
                   </Td>

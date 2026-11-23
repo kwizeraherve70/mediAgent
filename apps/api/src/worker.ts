@@ -1,7 +1,7 @@
 import { loadEnv } from '@/config/env';
 import { createDatabase } from '@/infra/database';
+import { createMailer } from '@/infra/mailer';
 import { createQueues } from '@/infra/queues';
-import { createSenders } from '@/infra/senders';
 import { startBackgroundJobs } from '@/jobs/background';
 import { systemClock } from '@/lib/clock';
 import { createLogger } from '@/lib/logger';
@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const env = loadEnv();
   const logger = createLogger(env);
   const prisma = createDatabase(env.DATABASE_URL);
-  const { sms, mailer } = createSenders(env, logger);
+  const mailer = createMailer(env, logger);
   const connection = { redisUrl: env.REDIS_URL, prefix: 'mediagent' };
   const queues = createQueues(connection, logger);
 
@@ -22,13 +22,12 @@ async function main(): Promise<void> {
     connection,
     queues,
     prisma,
-    sms,
     mailer,
     clock: systemClock,
     logger,
     webUrl: env.WEB_URL,
   });
-  logger.info({ sms: env.SMS_PROVIDER, email: env.EMAIL_PROVIDER }, 'workers started');
+  logger.info({ email: env.EMAIL_PROVIDER }, 'workers started');
 
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'stopping workers');

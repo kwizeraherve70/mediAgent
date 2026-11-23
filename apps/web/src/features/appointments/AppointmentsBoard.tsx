@@ -119,7 +119,9 @@ export function AppointmentsBoard({ timeZone, showDoctor }: AppointmentsBoardPro
                 </Td>
                 <Td>
                   <span className="block font-medium">{a.patientName ?? t('noName')}</span>
-                  <span className="block text-ink-muted tabular-nums">{a.patientPhone}</span>
+                  <span className="block break-all text-ink-muted tabular-nums">
+                    {a.patientEmail ?? a.patientPhone}
+                  </span>
                 </Td>
                 {showDoctor && (
                   <Td className="hidden md:table-cell">

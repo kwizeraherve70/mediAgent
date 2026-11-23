@@ -7,7 +7,7 @@ import type { PatientsService } from './service';
 
 /**
  * Mounted at /hospitals/:hospitalId/patients. Staff only (patients use /auth/patient/me).
- *   GET   /?q=&limit=     any staff (search by name, phone digits, or hospital patient id)
+ *   GET   /?q=&limit=     any staff (search by name, email, phone digits, or hospital patient id)
  *   GET   /:patientId     any staff
  *   POST  /               reception or admin (409 PATIENT_EXISTS with the existing id)
  *   PATCH /:patientId     reception or admin

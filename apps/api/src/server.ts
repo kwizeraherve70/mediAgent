@@ -1,10 +1,10 @@
 import { createApp } from '@/app';
 import { loadEnv } from '@/config/env';
 import { createDatabase, pingDatabase } from '@/infra/database';
+import { createMailer } from '@/infra/mailer';
 import { createQueues } from '@/infra/queues';
 import { createRedis, pingRedis } from '@/infra/redis';
 import { createRedisRateLimiter } from '@/infra/redis-rate-limiter';
-import { createSenders } from '@/infra/senders';
 import { startBackgroundJobs } from '@/jobs/background';
 import { systemClock } from '@/lib/clock';
 import { createTokenSigner } from '@/lib/jwt';
@@ -17,7 +17,7 @@ async function main(): Promise<void> {
   const logger = createLogger(env);
   const prisma = createDatabase(env.DATABASE_URL);
   const redis = createRedis(env.REDIS_URL, logger);
-  const { sms, mailer } = createSenders(env, logger);
+  const mailer = createMailer(env, logger);
   const connection = { redisUrl: env.REDIS_URL, prefix: 'mediagent' };
   const queues = createQueues(connection, logger);
 
@@ -32,7 +32,6 @@ async function main(): Promise<void> {
       accessTtlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
     }),
     rateLimiter: createRedisRateLimiter(redis),
-    sms,
     mailer,
     notificationQueue: queues.notifications,
     signalOutbox: queues.signalOutbox,
@@ -55,7 +54,6 @@ async function main(): Promise<void> {
       connection,
       queues,
       prisma,
-      sms,
       mailer,
       clock: systemClock,
       logger,
@@ -70,7 +68,7 @@ async function main(): Promise<void> {
 
   const server = app.listen(env.API_PORT, () => {
     logger.info(
-      { workers: env.RUN_WORKERS, sms: env.SMS_PROVIDER, email: env.EMAIL_PROVIDER },
+      { workers: env.RUN_WORKERS, email: env.EMAIL_PROVIDER },
       `API listening on http://localhost:${env.API_PORT}/api/v1`,
     );
   });

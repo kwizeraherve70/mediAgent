@@ -48,7 +48,7 @@ describe('availability API', () => {
   it('is available to the hospital’s patients', async () => {
     const patient = asUser(
       f.ctx.app,
-      (await loginPatient(f.ctx, 'hospital-a', '+250788100002')).accessToken,
+      (await loginPatient(f.ctx, 'hospital-a', 'p788100002@patient.test')).accessToken,
     );
     const day = f.dayFromNow(1);
     expect(
@@ -125,7 +125,7 @@ describe('booking lifecycle', () => {
   });
 
   it('a patient books for themself and must give their name first', async () => {
-    const session = await loginPatient(f.ctx, 'hospital-a', '+250788100003');
+    const session = await loginPatient(f.ctx, 'hospital-a', 'p788100003@patient.test');
     const patient = asUser(f.ctx.app, session.accessToken);
     const held = await hold(
       f.at(1, '09:00'),
@@ -153,7 +153,7 @@ describe('booking lifecycle', () => {
     });
     const patient = asUser(
       f.ctx.app,
-      (await loginPatient(f.ctx, 'hospital-a', '+250788100004')).accessToken,
+      (await loginPatient(f.ctx, 'hospital-a', 'p788100004@patient.test')).accessToken,
     );
     const res = await hold(f.at(1, '09:00'), { patientId: other.id }, patient);
     expect(res.status).toBe(201);
@@ -171,7 +171,7 @@ describe('booking lifecycle', () => {
       where: { id: f.doctor.id },
       data: { requiresApproval: true },
     });
-    const session = await loginPatient(f.ctx, 'hospital-a', '+250788100005');
+    const session = await loginPatient(f.ctx, 'hospital-a', 'p788100005@patient.test');
     const patient = asUser(f.ctx.app, session.accessToken);
     await patient.patch('/api/v1/auth/patient/me', { fullName: 'Bob Patient' });
     const held = await hold(f.at(1, '11:00'), { patientId: undefined }, patient);
@@ -329,7 +329,7 @@ describe('cancel, reschedule, attendance', () => {
   });
 
   it('a patient cancels outside the cutoff; inside it they must call, staff still can', async () => {
-    const session = await loginPatient(f.ctx, 'hospital-a', '+250788100010');
+    const session = await loginPatient(f.ctx, 'hospital-a', 'p788100010@patient.test');
     const patient = asUser(f.ctx.app, session.accessToken);
     await patient.patch('/api/v1/auth/patient/me', { fullName: 'Carol Patient' });
 
@@ -424,7 +424,7 @@ describe('cancel, reschedule, attendance', () => {
   });
 
   it('lists: patients see their own, doctors see theirs, holds are hidden', async () => {
-    const session = await loginPatient(f.ctx, 'hospital-a', '+250788100013');
+    const session = await loginPatient(f.ctx, 'hospital-a', 'p788100013@patient.test');
     const patient = asUser(f.ctx.app, session.accessToken);
     await patient.patch('/api/v1/auth/patient/me', { fullName: 'Dan Patient' });
     await bookAs(f, f.at(1, '09:00'));
@@ -453,7 +453,7 @@ describe('cancel, reschedule, attendance', () => {
     const booked = await bookAs(f, f.at(1, '09:00'));
     const patient = asUser(
       f.ctx.app,
-      (await loginPatient(f.ctx, 'hospital-a', '+250788100015')).accessToken,
+      (await loginPatient(f.ctx, 'hospital-a', 'p788100015@patient.test')).accessToken,
     );
     expect((await patient.get(`${f.base}/appointments/${booked.id}`)).status).toBe(404);
     expect((await patient.post(`${f.base}/appointments/${booked.id}/cancel`)).status).toBe(404);

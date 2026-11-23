@@ -1,13 +1,16 @@
-import type { ContactChannel, PrismaClient } from '@mediagent/db';
+import type { PrismaClient } from '@mediagent/db';
 
-import { DeliveryError, type Mailer, type SmsSender } from '@/infra/messaging';
+import { DeliveryError, type Mailer } from '@/infra/messaging';
 import type { Clock } from '@/lib/clock';
 import type { Logger } from '@/lib/logger';
-import { maskEmail, maskPhone } from '@/lib/mask';
+import { maskEmail } from '@/lib/mask';
 
 import { isStillRelevant } from './planner';
 import { createNotificationsRepo } from './repo';
 import { formatWhen, renderNotification } from './templates';
+
+/** Stable reasons stored in `lastError` for SKIPPED rows (the staff log translates them). */
+export const SKIP_REASONS = { NOT_RELEVANT: 'NOT_RELEVANT', NO_EMAIL: 'NO_EMAIL' } as const;
 
 /**
  * - SENT / SKIPPED / FAILED: final, nothing more to do.
@@ -19,13 +22,12 @@ export type DeliveryOutcome = 'SENT' | 'SKIPPED' | 'FAILED' | 'RETRY' | 'NOT_CLA
 /** Sends one notification. Called by the queue worker; safe to call more than once. */
 export function createNotificationDelivery(deps: {
   prisma: PrismaClient;
-  sms: SmsSender;
   mailer: Mailer;
   clock: Clock;
   logger: Logger;
   webUrl: string;
 }) {
-  const { sms, mailer, clock, logger, webUrl } = deps;
+  const { mailer, clock, logger, webUrl } = deps;
   const repo = createNotificationsRepo(deps.prisma);
 
   return {
@@ -36,15 +38,20 @@ export function createNotificationDelivery(deps: {
 
       const now = clock();
       if (!isStillRelevant(n.kind, n.appointment, now)) {
-        await repo.finish(id, 'SKIPPED', { lastError: 'No longer relevant at send time' });
+        await repo.finish(id, 'SKIPPED', { lastError: SKIP_REASONS.NOT_RELEVANT });
         return 'SKIPPED';
       }
 
       const { patient, hospital, appointment } = n;
+      // Notifications are email-only. A patient registered without an email gets none; the staff
+      // log shows "No email" so reception can tell them in person.
+      if (!patient.email) {
+        await repo.finish(id, 'SKIPPED', { lastError: SKIP_REASONS.NO_EMAIL });
+        return 'SKIPPED';
+      }
+      const email = patient.email;
       const locale = patient.locale;
-      // WhatsApp arrives in Phase 8; until then those patients get SMS.
-      const channel: ContactChannel =
-        patient.preferredChannel === 'EMAIL' && patient.email ? 'EMAIL' : 'SMS';
+      const channel = 'EMAIL' as const;
       const message = renderNotification(n.kind, locale, {
         hospital: hospital.name,
         doctor: appointment.doctor.user.fullName,
@@ -55,16 +62,14 @@ export function createNotificationDelivery(deps: {
           (await repo.lastCancellationActor(n.appointmentId)) !== 'PATIENT',
         awaitingApproval: appointment.status === 'PENDING',
       });
-      const recipient =
-        channel === 'EMAIL' && patient.email
-          ? maskEmail(patient.email)
-          : maskPhone(patient.phoneE164);
+      const recipient = maskEmail(email);
 
       try {
-        const receipt =
-          channel === 'EMAIL' && patient.email
-            ? await mailer.send({ to: patient.email, subject: message.subject, text: message.text })
-            : await sms.send(patient.phoneE164, message.text);
+        const receipt = await mailer.send({
+          to: email,
+          subject: message.subject,
+          text: message.text,
+        });
         await repo.finish(id, 'SENT', {
           channel,
           recipient,

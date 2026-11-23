@@ -27,11 +27,10 @@ export interface NotificationsLogProps {
 
 /**
  * What was sent to patients, what is scheduled (reminders), and what failed. Reception can send a
- * failed message again once the cause is fixed (provider back up, phone number corrected).
+ * failed message again once the cause is fixed (email server back up, address corrected).
  */
 export function NotificationsLog({ timeZone }: NotificationsLogProps) {
   const t = useTranslations('notifications');
-  const tc = useTranslations('contactChannel');
   const locale = useLocale();
   const errorMessage = useErrorMessage();
   const [filter, setFilter] = useState<Filter>('all');
@@ -111,18 +110,11 @@ export function NotificationsLog({ timeZone }: NotificationsLogProps) {
                     {when(n.appointmentStartsAt)}
                   </Td>
                   <Td className="hidden md:table-cell">
-                    {n.channel ? (
-                      <>
-                        <div>{tc(n.channel)}</div>
-                        <div className="text-xs text-ink-muted tabular-nums">{n.recipient}</div>
-                      </>
-                    ) : (
-                      '—'
-                    )}
+                    {n.recipient ? <span className="break-all">{n.recipient}</span> : '—'}
                   </Td>
                   <Td>
                     <div className="flex flex-col items-start gap-1">
-                      <NotificationStatusBadge status={n.status} />
+                      <NotificationStatusBadge status={n.status} reason={n.lastError} />
                       {n.attempts > 1 && (
                         <span className="text-xs text-ink-muted">
                           {t('attempts', { count: n.attempts })}

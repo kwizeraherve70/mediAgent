@@ -17,8 +17,8 @@ import {
 import { AppointmentCard } from '@/features/appointments/AppointmentCard';
 import { CancelAppointmentDialog } from '@/features/appointments/CancelAppointmentDialog';
 import { RESCHEDULE_WINDOW_DAYS, RescheduleDialog } from '@/features/appointments/RescheduleDialog';
+import { EmailSignIn } from '@/features/patient-session/EmailSignIn';
 import { usePatientSession } from '@/features/patient-session/PatientSessionProvider';
-import { PhoneSignIn } from '@/features/patient-session/PhoneSignIn';
 import { Link } from '@/i18n/navigation';
 import { addDays, localDateOf } from '@/lib/time';
 
@@ -41,7 +41,7 @@ export function MyAppointments() {
             <h2 className="font-display text-lg font-semibold">{t('signInTitle')}</h2>
             <p className="mt-1 text-base text-ink-muted">{t('signInDescription')}</p>
           </div>
-          <PhoneSignIn />
+          <EmailSignIn />
         </CardBody>
       </Card>
     );

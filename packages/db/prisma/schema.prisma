@@ -201,14 +201,17 @@ model UserToken {
 model Patient {
   id                String         @id @default(uuid(7)) @db.Uuid
   hospitalId        String         @map("hospital_id") @db.Uuid
-  phoneE164         String         @map("phone_e164")
-  fullName          String?        @map("full_name")
+  /// Lowercase. The patient's login and the address all notifications go to. Optional only for
+  /// patients registered by reception without an email (they get no messages).
   email             String?
+  phoneE164         String?        @map("phone_e164")
+  fullName          String?        @map("full_name")
   dateOfBirth       DateTime?      @map("date_of_birth") @db.Date
-  preferredChannel  ContactChannel @default(SMS) @map("preferred_channel")
+  /// Kept for future channels (WhatsApp, Phase 8). Notifications are email-only for now.
+  preferredChannel  ContactChannel @default(EMAIL) @map("preferred_channel")
   locale            Locale         @default(en)
   hospitalPatientId String?        @map("hospital_patient_id")
-  phoneVerifiedAt   DateTime?      @map("phone_verified_at") @db.Timestamptz(3)
+  emailVerifiedAt   DateTime?      @map("email_verified_at") @db.Timestamptz(3)
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -217,17 +220,18 @@ model Patient {
   appointments  Appointment[]
   notifications Notification[]
 
-  @@unique([hospitalId, phoneE164])
+  @@unique([hospitalId, email])
   @@unique([hospitalId, hospitalPatientId])
   @@unique([id, hospitalId])
+  @@index([hospitalId, phoneE164])
   @@map("patients")
 }
 
-/// One-time codes sent by SMS for patient login. Only the hash is stored.
+/// One-time codes sent by email for patient login. Only the hash is stored.
 model OtpCode {
   id         String     @id @default(uuid(7)) @db.Uuid
   hospitalId String     @map("hospital_id") @db.Uuid
-  phoneE164  String     @map("phone_e164")
+  email      String
   purpose    OtpPurpose @default(PATIENT_LOGIN)
   codeHash   String     @map("code_hash")
   attempts   Int        @default(0)
@@ -237,7 +241,7 @@ model OtpCode {
 
   hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
 
-  @@index([hospitalId, phoneE164, createdAt])
+  @@index([hospitalId, email, createdAt])
   @@map("otp_codes")
 }
 

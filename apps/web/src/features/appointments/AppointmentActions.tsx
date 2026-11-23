@@ -40,7 +40,7 @@ export function AppointmentActions({ appointment, timeZone }: AppointmentActions
   const now = useNow();
   const started = new Date(appointment.startsAt).getTime() <= now;
   const active = appointment.status === 'PENDING' || appointment.status === 'CONFIRMED';
-  const who = appointment.patientName ?? appointment.patientPhone;
+  const who = appointment.patientName ?? appointment.patientEmail ?? appointment.patientPhone ?? '';
   const setStatus = (next: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW') =>
     status.mutate({ id: appointment.id, input: { status: next } });
   const pendingTarget = status.isPending ? status.variables.input.status : null;

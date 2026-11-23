@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import type { PrismaClient } from '@mediagent/db';
 
-import type { Mailer, SmsSender } from '@/infra/messaging';
+import type { Mailer } from '@/infra/messaging';
 import type { Clock } from '@/lib/clock';
 import type { TokenSigner } from '@/lib/jwt';
 import type { Logger } from '@/lib/logger';
@@ -50,7 +50,6 @@ export interface ApiRouterDeps {
   prisma: PrismaClient;
   signer: TokenSigner;
   rateLimiter: RateLimiter;
-  sms: SmsSender;
   mailer: Mailer;
   clock: Clock;
   config: ApiConfig;
@@ -123,7 +122,6 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       audit,
       signer: deps.signer,
       rateLimiter: deps.rateLimiter,
-      sms: deps.sms,
       mailer: deps.mailer,
       clock: deps.clock,
       authenticate,

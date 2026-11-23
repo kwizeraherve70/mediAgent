@@ -54,7 +54,7 @@ Vapi voice┘                              │                                  
 
 ## Phase 4 — Booking without AI (web)
 
-- Patient: department → doctor → slot → OTP verify → confirm; appointment history
+- Patient: department → doctor → slot → email code verify → confirm; appointment history
 - Doctor dashboard: daily schedule, approve/reject, block time, change status
 - Receptionist: book/edit on behalf of patients, patient search
 - **Done when:** a clinic could actually run on this with zero AI.
@@ -62,10 +62,10 @@ Vapi voice┘                              │                                  
 ## Phase 5 — Notifications
 
 - Redis + BullMQ; booking emits an event after commit (outbox pattern) → worker sends
-- Email via Resend; SMS via a Rwanda-capable provider (e.g. Pindo, Africa's Talking — verify pricing/deliverability)
+- Email via Nodemailer over SMTP (any provider). SMS was built with Pindo, then dropped for email-only (2026-11-23)
 - Reminders at 24h and 1h as delayed jobs, cancelled/rescheduled when the appointment changes
 - Retries, dead-letter queue, notification log
-- **Done when:** killing the SMS provider doesn't affect bookings, and reminders still go out after recovery.
+- **Done when:** killing the email server doesn't affect bookings, and reminders still go out after recovery.
 
 ## Phase 6 — AI agent (web chat)
 
@@ -115,7 +115,7 @@ Vapi voice┘                              │                                  
 ## Gaps to resolve
 
 1. **Language:** Kinyarwanda / English / French. Groq-hosted models and most STT engines are weak in Kinyarwanda — test in week one; it may decide the LLM choice.
-2. **Patient identity across channels:** one patient record across web/WhatsApp/phone; phone + OTP is the natural key.
+2. **Patient identity across channels:** one patient record across web/WhatsApp/phone. Web uses email + code (decided 2026-11-23); WhatsApp/voice (Phase 8/9) will need to link a phone to that record.
 3. **Emergency handling:** mandatory for any health-facing AI.
 4. **Approval flow vs "Booked":** if doctor approval is required, the AI must say "requested", not "confirmed", and notify on approval.
 5. **Waitlist & no-show policy:** what happens when no slots exist or a patient repeatedly no-shows.

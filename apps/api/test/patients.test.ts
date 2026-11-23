@@ -7,6 +7,7 @@ describe('patients (staff)', () => {
   it('reception registers a patient who can then be booked', async () => {
     const f = await bookingFixture();
     const res = await f.reception.post(`${f.base}/patients`, {
+      email: '  Walk.In@Example.TEST ',
       phone: '+250788300001',
       fullName: 'Walk In',
       hospitalPatientId: 'CC-0042',
@@ -14,11 +15,11 @@ describe('patients (staff)', () => {
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       fullName: 'Walk In',
+      email: 'walk.in@example.test', // stored lowercase
       phone: '+250788300001',
-      preferredChannel: 'SMS',
       locale: 'en',
       hospitalPatientId: 'CC-0042',
-      phoneVerified: false,
+      emailVerified: false,
     });
 
     const hold = await f.reception.post(`${f.base}/appointments/holds`, {
@@ -32,15 +33,33 @@ describe('patients (staff)', () => {
     expect(audit?.entityId).toBe(res.body.id);
   });
 
-  it('refuses a duplicate phone and points to the existing record', async () => {
+  it('refuses a duplicate email and points to the existing record', async () => {
     const f = await bookingFixture();
     const res = await f.reception.post(`${f.base}/patients`, {
-      phone: f.patient.phoneE164,
+      email: 'PETER@patient.test',
       fullName: 'Someone Else',
     });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('PATIENT_EXISTS');
     expect(res.body.error.details).toEqual({ patientId: f.patient.id });
+  });
+
+  it('allows a shared phone and a patient with no email, but needs some contact', async () => {
+    const f = await bookingFixture();
+    const relative = await f.reception.post(`${f.base}/patients`, {
+      phone: f.patient.phoneE164,
+      fullName: 'Peter’s Mother',
+    });
+    expect(relative.status).toBe(201);
+    expect(relative.body).toMatchObject({ email: null, phone: f.patient.phoneE164 });
+
+    const nothing = await f.reception.post(`${f.base}/patients`, { fullName: 'No Contact' });
+    expect(nothing.status).toBe(400);
+    const cleared = await f.reception.patch(`${f.base}/patients/${relative.body.id}`, {
+      phone: null,
+    });
+    expect(cleared.status).toBe(422);
+    expect(cleared.body.error.code).toBe('PATIENT_CONTACT_REQUIRED');
   });
 
   it('refuses a hospital patient id that another patient already has', async () => {
@@ -76,11 +95,12 @@ describe('patients (staff)', () => {
     expect(same.status).toBe(200);
   });
 
-  it('searches by name, phone digits, and hospital patient id', async () => {
+  it('searches by name, email, phone digits, and hospital patient id', async () => {
     const f = await bookingFixture();
     await testPrisma.patient.create({
       data: {
         hospitalId: f.hospitalId,
+        email: 'alice@example.test',
         phoneE164: '+250722555666',
         fullName: 'Alice Uwase',
         hospitalPatientId: 'CC-7',
@@ -97,22 +117,24 @@ describe('patients (staff)', () => {
     expect(await names('555 666')).toEqual(['Alice Uwase']);
     expect(await names('+250788100001')).toEqual(['Peter Patient']);
     expect(await names('cc-7')).toEqual(['Alice Uwase']);
+    expect(await names('ALICE@example')).toEqual(['Alice Uwase']);
+    expect(await names('peter@')).toEqual(['Peter Patient']);
     expect(await names('nobody')).toEqual([]);
     expect((await names('')).sort()).toEqual(['Alice Uwase', 'Peter Patient']);
   });
 
-  it('updates details; a phone change clears verification and must stay unique', async () => {
+  it('updates details; an email change clears verification and must stay unique', async () => {
     const f = await bookingFixture();
     await testPrisma.patient.update({
       where: { id: f.patient.id },
-      data: { phoneVerifiedAt: new Date() },
+      data: { emailVerifiedAt: new Date() },
     });
     const other = await testPrisma.patient.create({
-      data: { hospitalId: f.hospitalId, phoneE164: '+250788300009', fullName: 'Other' },
+      data: { hospitalId: f.hospitalId, email: 'other@example.test', fullName: 'Other' },
     });
 
     const taken = await f.reception.patch(`${f.base}/patients/${f.patient.id}`, {
-      phone: other.phoneE164,
+      email: other.email,
     });
     expect(taken.status).toBe(409);
 
@@ -126,7 +148,7 @@ describe('patients (staff)', () => {
       fullName: 'Peter Renamed',
       phone: '+250788300010',
       email: 'peter@example.test',
-      phoneVerified: false,
+      emailVerified: false,
     });
   });
 
@@ -135,7 +157,7 @@ describe('patients (staff)', () => {
     expect((await f.doctorClient.get(`${f.base}/patients`)).status).toBe(200);
     expect((await f.doctorClient.get(`${f.base}/patients/${f.patient.id}`)).status).toBe(200);
     expect(
-      (await f.doctorClient.post(`${f.base}/patients`, { phone: '+250788300002', fullName: 'X Y' }))
+      (await f.doctorClient.post(`${f.base}/patients`, { email: 'x@y.test', fullName: 'X Y' }))
         .status,
     ).toBe(403);
     expect(
@@ -145,7 +167,7 @@ describe('patients (staff)', () => {
 
     const patient = asUser(
       f.ctx.app,
-      (await loginPatient(f.ctx, 'hospital-a', '+250788300003')).accessToken,
+      (await loginPatient(f.ctx, 'hospital-a', 'p788300003@patient.test')).accessToken,
     );
     expect((await patient.get(`${f.base}/patients`)).status).toBe(403);
     expect((await patient.get(`${f.base}/patients/${f.patient.id}`)).status).toBe(403);
@@ -153,7 +175,12 @@ describe('patients (staff)', () => {
 
   it('validates input', async () => {
     const f = await bookingFixture();
-    const res = await f.reception.post(`${f.base}/patients`, { phone: '0788', fullName: 'A' });
-    expect(res.status).toBe(400);
+    for (const body of [
+      { phone: '0788', fullName: 'Al Bert' },
+      { email: 'not-an-email', fullName: 'Al Bert' },
+      { email: 'a@b.test', fullName: 'A' },
+    ]) {
+      expect((await f.reception.post(`${f.base}/patients`, body)).status).toBe(400);
+    }
   });
 });

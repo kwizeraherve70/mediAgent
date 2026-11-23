@@ -17,7 +17,6 @@ function pipeline(f: BookingFixture) {
   const relay = createOutboxRelay({ prisma: testPrisma, queue: f.ctx.queue, clock, logger });
   const delivery = createNotificationDelivery({
     prisma: testPrisma,
-    sms: f.ctx.sms,
     mailer: f.ctx.mailer,
     clock,
     logger,
@@ -107,15 +106,15 @@ describe('notification pipeline', () => {
     // Delayed jobs were handed to the queue for each message.
     expect(f.ctx.queue.enqueued.map((j) => j.id).sort()).toEqual(rows.map((n) => n.id).sort());
 
-    const sms = f.ctx.sms.sent.at(-1);
-    expect(sms?.to).toBe('+250788100001');
-    expect(sms?.body).toContain('Hospital A');
-    expect(sms?.body).toContain('doctor');
-    expect(sms?.body).toContain('10:00');
-    expect(sms?.body).toContain('http://localhost:3000/en/h/hospital-a/appointments');
+    const email = f.ctx.mailer.sent.at(-1);
+    expect(email?.to).toBe('peter@patient.test');
+    expect(email?.subject).toContain('Hospital A');
+    expect(email?.text).toContain('doctor');
+    expect(email?.text).toContain('10:00');
+    expect(email?.text).toContain('http://localhost:3000/en/h/hospital-a/appointments');
     expect(rows[0]).toMatchObject({
-      channel: 'SMS',
-      recipient: '+2507****001',
+      channel: 'EMAIL',
+      recipient: 'p***@patient.test',
       locale: 'en',
       attempts: 1,
       providerMessageId: expect.any(String),
@@ -136,8 +135,8 @@ describe('notification pipeline', () => {
     expect(await testPrisma.notification.count()).toBe(3);
   });
 
-  it('keeps bookings working while the SMS provider is down, and sends after recovery', async () => {
-    f.ctx.sms.failure = 'down';
+  it('keeps bookings working while the email server is down, and sends after recovery', async () => {
+    f.ctx.mailer.failure = 'down';
     const booked = await bookAs(f, f.at(3, '10:00'));
     expect(booked.status).toBe('CONFIRMED');
 
@@ -145,7 +144,7 @@ describe('notification pipeline', () => {
     const [pending] = await notificationsFor(booked.id);
     expect(pending).toMatchObject({ status: 'QUEUED', attempts: 1, lastError: expect.any(String) });
 
-    f.ctx.sms.failure = null;
+    f.ctx.mailer.failure = null;
     f.ctx.clock.advanceSeconds(60);
     expect(await p.runDue()).toEqual([{ kind: 'BOOKING_CONFIRMED', outcome: 'SENT' }]);
     expect((await notificationsFor(booked.id))[0]).toMatchObject({ status: 'SENT', attempts: 2 });
@@ -156,45 +155,45 @@ describe('notification pipeline', () => {
     await p.runDue();
     const startsAt = new Date(booked.startsAt).getTime();
 
-    f.ctx.sms.failure = 'down';
+    f.ctx.mailer.failure = 'down';
     f.ctx.clock.advanceSeconds((startsAt - f.ctx.clock.now().getTime()) / 1000 - 24 * HOUR + 60);
     expect(await p.runDue()).toEqual([{ kind: 'REMINDER_24H', outcome: 'RETRY' }]);
 
     f.ctx.clock.advanceSeconds(2 * HOUR);
-    f.ctx.sms.failure = null;
+    f.ctx.mailer.failure = null;
     expect(await p.runDue()).toEqual([{ kind: 'REMINDER_24H', outcome: 'SENT' }]);
-    expect(f.ctx.sms.sent.at(-1)?.body).toContain('reminder');
+    expect(f.ctx.mailer.sent.at(-1)?.text).toContain('reminder');
 
     f.ctx.clock.advanceSeconds(21 * HOUR);
     expect(await p.runDue()).toEqual([{ kind: 'REMINDER_1H', outcome: 'SENT' }]);
-    expect(f.ctx.sms.sent.at(-1)?.body).toContain('starts soon');
+    expect(f.ctx.mailer.sent.at(-1)?.text).toContain('starts soon');
   });
 
   it('skips a message that is no longer relevant when it finally goes out', async () => {
     const booked = await bookAs(f, f.at(1, '10:00'));
     await p.relay.relayPending();
     // The provider stays down until the appointment has started.
-    f.ctx.sms.failure = 'down';
+    f.ctx.mailer.failure = 'down';
     f.ctx.clock.advanceSeconds(3 * 86_400);
-    f.ctx.sms.failure = null;
+    f.ctx.mailer.failure = null;
     const outcomes = await p.runDue();
     expect(outcomes.every((o) => o.outcome === 'SKIPPED')).toBe(true);
-    expect(f.ctx.sms.sent).toHaveLength(0);
+    expect(f.ctx.mailer.sent).toHaveLength(0);
     expect((await notificationsFor(booked.id)).every((n) => n.status === 'SKIPPED')).toBe(true);
   });
 
   it('parks a message as FAILED on the last attempt or when the provider rejects it', async () => {
     const booked = await bookAs(f, f.at(3, '10:00'));
-    f.ctx.sms.failure = 'down';
+    f.ctx.mailer.failure = 'down';
     expect(await p.runDue({ finalAttempt: true })).toEqual([
       { kind: 'BOOKING_CONFIRMED', outcome: 'FAILED' },
     ]);
 
     const other = await testPrisma.patient.create({
-      data: { hospitalId: f.hospitalId, phoneE164: '+250788100009', fullName: 'Other Patient' },
+      data: { hospitalId: f.hospitalId, email: 'other@patient.test', fullName: 'Other Patient' },
     });
     await bookAs(f, f.at(4, '10:00'), other.id);
-    f.ctx.sms.failure = 'reject';
+    f.ctx.mailer.failure = 'reject';
     expect(await p.runDue()).toEqual([{ kind: 'BOOKING_CONFIRMED', outcome: 'FAILED' }]);
     expect((await notificationsFor(booked.id))[0]?.status).toBe('FAILED');
   });
@@ -204,14 +203,14 @@ describe('notification pipeline', () => {
     await p.runDue();
     const patient = asUser(
       f.ctx.app,
-      (await loginPatient(f.ctx, 'hospital-a', '+250788100001')).accessToken,
+      (await loginPatient(f.ctx, 'hospital-a', 'peter@patient.test')).accessToken,
     );
     expect(
       (await patient.post(`${f.base}/appointments/${booked.id}/cancel`, { reason: 'Better' }))
         .status,
     ).toBe(200);
     expect(await p.runDue()).toEqual([{ kind: 'BOOKING_CANCELLED', outcome: 'SENT' }]);
-    expect(f.ctx.sms.sent.at(-1)?.body).toMatch(/is cancelled\.$/);
+    expect(f.ctx.mailer.sent.at(-1)?.text).toMatch(/is cancelled\.$/);
 
     const rows = await notificationsFor(booked.id);
     const reminders = rows.filter((n) => n.kind.startsWith('REMINDER'));
@@ -226,8 +225,8 @@ describe('notification pipeline', () => {
     await p.runDue();
     await f.reception.post(`${f.base}/appointments/${second.id}/cancel`, { reason: 'Doctor away' });
     await p.runDue();
-    expect(f.ctx.sms.sent.at(-1)?.body).toContain('We are sorry');
-    expect(f.ctx.sms.sent.at(-1)?.body).not.toContain('Doctor away');
+    expect(f.ctx.mailer.sent.at(-1)?.text).toContain('We are sorry');
+    expect(f.ctx.mailer.sent.at(-1)?.text).not.toContain('Doctor away');
   });
 
   it('moves reminders to the new time on reschedule', async () => {
@@ -238,7 +237,7 @@ describe('notification pipeline', () => {
     });
     expect(moved.status).toBe(200);
     expect(await p.runDue()).toEqual([{ kind: 'BOOKING_RESCHEDULED', outcome: 'SENT' }]);
-    expect(f.ctx.sms.sent.at(-1)?.body).toContain('11:00');
+    expect(f.ctx.mailer.sent.at(-1)?.text).toContain('11:00');
 
     expect(
       (await notificationsFor(booked.id))
@@ -276,22 +275,29 @@ describe('notification pipeline', () => {
     expect(await p.runDue()).toEqual([{ kind: 'BOOKING_DECLINED', outcome: 'SENT' }]);
   });
 
-  it("uses the patient's email and language when they prefer it", async () => {
-    await testPrisma.patient.update({
-      where: { id: f.patient.id },
-      data: { preferredChannel: 'EMAIL', email: 'peter@example.test', locale: 'rw' },
-    });
+  it("writes in the patient's language", async () => {
+    await testPrisma.patient.update({ where: { id: f.patient.id }, data: { locale: 'rw' } });
     await bookAs(f, f.at(3, '10:00'));
     await p.runDue();
-    expect(f.ctx.sms.sent).toHaveLength(0);
     const email = f.ctx.mailer.sent.at(-1);
-    expect(email?.to).toBe('peter@example.test');
     expect(email?.subject).toContain('Gahunda');
     expect(email?.text).toContain('/rw/h/hospital-a/appointments');
     expect(await testPrisma.notification.findFirst({ where: { status: 'SENT' } })).toMatchObject({
-      channel: 'EMAIL',
-      recipient: 'p***@example.test',
       locale: 'rw',
+    });
+  });
+
+  it('books a patient without an email but sends nothing, recording why', async () => {
+    const walkIn = await testPrisma.patient.create({
+      data: { hospitalId: f.hospitalId, phoneE164: '+250788100077', fullName: 'Walk In' },
+    });
+    const booked = await bookAs(f, f.at(3, '10:00'), walkIn.id);
+    expect(booked.status).toBe('CONFIRMED');
+    expect(await p.runDue()).toEqual([{ kind: 'BOOKING_CONFIRMED', outcome: 'SKIPPED' }]);
+    expect(f.ctx.mailer.sent).toHaveLength(0);
+    expect((await notificationsFor(booked.id))[0]).toMatchObject({
+      status: 'SKIPPED',
+      lastError: 'NO_EMAIL',
     });
   });
 
@@ -334,11 +340,11 @@ describe('notification log API', () => {
       res.body.items.find((n: { kind: string }) => n.kind === 'BOOKING_CONFIRMED'),
     ).toMatchObject({
       status: 'SENT',
-      channel: 'SMS',
-      recipient: '+2507****001',
+      channel: 'EMAIL',
+      recipient: 'p***@patient.test',
       patientName: 'Peter Patient',
     });
-    expect(JSON.stringify(res.body)).not.toContain('+250788100001');
+    expect(JSON.stringify(res.body)).not.toContain('peter@patient.test');
 
     const failedOnly = await f.admin.get(`${f.base}/notifications?status=FAILED`);
     expect(failedOnly.body.items).toEqual([]);
@@ -347,7 +353,7 @@ describe('notification log API', () => {
 
   it('sends a failed message again on request', async () => {
     await bookAs(f, f.at(3, '10:00'));
-    f.ctx.sms.failure = 'reject';
+    f.ctx.mailer.failure = 'reject';
     await p.runDue();
     const failed = await testPrisma.notification.findFirstOrThrow({ where: { status: 'FAILED' } });
 
@@ -356,7 +362,7 @@ describe('notification log API', () => {
     expect(retried.body).toMatchObject({ status: 'QUEUED', attempts: 0, lastError: null });
     expect(f.ctx.queue.requeued).toEqual([failed.id]);
 
-    f.ctx.sms.failure = null;
+    f.ctx.mailer.failure = null;
     expect(await p.delivery.deliver(failed.id, { finalAttempt: false })).toBe('SENT');
     expect((await f.reception.post(`${f.base}/notifications/${failed.id}/retry`)).status).toBe(409);
     expect(await testPrisma.auditLog.count({ where: { action: 'notification.retried' } })).toBe(1);

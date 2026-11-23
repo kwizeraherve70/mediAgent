@@ -102,7 +102,7 @@ export function createNotificationsRepo(db: Db) {
         include: {
           hospital: { select: { name: true, slug: true, timezone: true } },
           patient: {
-            select: { phoneE164: true, email: true, preferredChannel: true, locale: true },
+            select: { email: true, locale: true },
           },
           appointment: {
             select: {

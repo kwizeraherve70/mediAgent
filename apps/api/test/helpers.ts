@@ -4,7 +4,7 @@ import request from 'supertest';
 import { createPrismaClient, type StaffRole } from '@mediagent/db';
 
 import { createApp, type AppDeps } from '@/app';
-import { DeliveryError, type EmailMessage, type Mailer, type SmsSender } from '@/infra/messaging';
+import { DeliveryError, type EmailMessage, type Mailer } from '@/infra/messaging';
 import { createTokenSigner } from '@/lib/jwt';
 import { hashPassword } from '@/lib/password';
 import { createMemoryRateLimiter } from '@/lib/rate-limiter';
@@ -26,28 +26,23 @@ export async function resetDatabase(): Promise<void> {
   await testPrisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
 }
 
-export class FakeSms implements SmsSender {
-  readonly sent: { to: string; body: string }[] = [];
-  /** Set to simulate a provider outage (transient) or a rejected message (permanent). */
-  failure: 'down' | 'reject' | null = null;
-  async send(to: string, body: string) {
-    if (this.failure)
-      throw new DeliveryError(`fake sms ${this.failure}`, this.failure === 'reject');
-    this.sent.push({ to, body });
-    return { providerMessageId: `sms-${this.sent.length}` };
-  }
-  lastCode(): string {
-    const match = this.sent.at(-1)?.body.match(/\b(\d{6})\b/);
-    if (!match?.[1]) throw new Error('No OTP has been sent');
-    return match[1];
-  }
-}
-
 export class FakeMailer implements Mailer {
   readonly sent: EmailMessage[] = [];
+  /** Set to simulate an email server outage (temporary) or a refused message (permanent). */
+  failure: 'down' | 'reject' | null = null;
   async send(message: EmailMessage) {
+    if (this.failure) {
+      throw new DeliveryError(`fake mailer ${this.failure}`, this.failure === 'reject');
+    }
     this.sent.push(message);
     return { providerMessageId: `email-${this.sent.length}` };
+  }
+  /** The 6-digit login code in the latest email (to `to`, when given). */
+  lastCode(to?: string): string {
+    const message = [...this.sent].reverse().find((m) => !to || m.to === to);
+    const match = message?.text.match(/\b(\d{6})\b/);
+    if (!match?.[1]) throw new Error('No login code has been sent');
+    return match[1];
   }
   lastToken(): string {
     const match = this.sent.at(-1)?.text.match(/token=([A-Za-z0-9_\-%]+)/);
@@ -83,9 +78,8 @@ export class FakeNotificationQueue implements NotificationQueue {
   }
 }
 
-/** Builds the real app against the test database, with fakes for SMS, email, queue, and time. */
+/** Builds the real app against the test database, with fakes for email, queue, and time. */
 export function createTestApp(overrides: Partial<AppDeps> = {}) {
-  const sms = new FakeSms();
   const mailer = new FakeMailer();
   const clock = createTestClock();
   const queue = new FakeNotificationQueue();
@@ -101,7 +95,6 @@ export function createTestApp(overrides: Partial<AppDeps> = {}) {
       accessTtlSeconds: 900,
     }),
     rateLimiter: createMemoryRateLimiter(),
-    sms,
     mailer,
     config: { webUrl: 'http://localhost:3000', secureCookies: false, refreshTokenTtlDays: 30 },
     healthChecks: {},
@@ -111,7 +104,7 @@ export function createTestApp(overrides: Partial<AppDeps> = {}) {
     },
     ...overrides,
   });
-  return { app, sms, mailer, clock, queue, outboxSignals: () => outboxSignals };
+  return { app, mailer, clock, queue, outboxSignals: () => outboxSignals };
 }
 
 let passwordHashCache: Promise<string> | undefined;
@@ -176,12 +169,12 @@ export async function loginStaff(app: App, email: string, password = TEST_PASSWO
 export async function loginPatient(
   ctx: ReturnType<typeof createTestApp>,
   hospitalSlug: string,
-  phone: string,
+  email: string,
 ) {
-  await request(ctx.app).post('/api/v1/auth/patient/otp').send({ hospitalSlug, phone }).expect(202);
+  await request(ctx.app).post('/api/v1/auth/patient/otp').send({ hospitalSlug, email }).expect(202);
   const res = await request(ctx.app)
     .post('/api/v1/auth/patient/verify')
-    .send({ hospitalSlug, phone, code: ctx.sms.lastCode() })
+    .send({ hospitalSlug, email, code: ctx.mailer.lastCode(email.trim().toLowerCase()) })
     .expect(200);
   return {
     accessToken: res.body.accessToken as string,

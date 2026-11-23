@@ -72,7 +72,9 @@ export function ConfirmBookingCard({
               <dt className="sr-only">{t('patient')}</dt>
               <dd>
                 {hold.patientName ?? t('noName')}{' '}
-                <span className="text-ink-muted tabular-nums">{hold.patientPhone}</span>
+                <span className="text-ink-muted tabular-nums">
+                  {hold.patientEmail ?? hold.patientPhone}
+                </span>
               </dd>
             </div>
           </div>

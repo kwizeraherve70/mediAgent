@@ -40,7 +40,12 @@ export async function bookingFixture(doctorOverrides: Record<string, unknown> = 
     })),
   });
   const patient = await testPrisma.patient.create({
-    data: { hospitalId, phoneE164: '+250788100001', fullName: 'Peter Patient' },
+    data: {
+      hospitalId,
+      email: 'peter@patient.test',
+      phoneE164: '+250788100001',
+      fullName: 'Peter Patient',
+    },
   });
 
   const login = async (email: string) =>

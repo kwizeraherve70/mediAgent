@@ -4,31 +4,31 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 5 · Notifications: done (2026-11-22), not committed.** "Done when: killing the SMS provider doesn't affect bookings, and reminders still go out after recovery" is met and tested (fakes + real BullMQ/Redis). Real delivery still needs provider accounts: SMS and email run on the log senders until `SMS_PROVIDER=pindo` / `EMAIL_PROVIDER=resend` are configured.
+- **Phase 5 · Notifications: done, email-only (2026-11-23), the email-only switch not committed.** Phase 5 was committed as `3622a22` with Pindo SMS; on 2026-11-23 the developer chose **email only**: patients sign in with an email code, all notifications are emailed through Nodemailer (any SMTP server), and SMS/Pindo/Resend code is removed. "Done when" still holds for email: an email-server outage never affects bookings, and messages (including reminders) go out after recovery.
 
 ## Current Goal
 
-- The developer reviews and commits Phase 5, and opens the Pindo account (token, sender ID request, $5 minimum top-up) so a real SMS can be tested. Then Phase 6: the AI agent (web chat).
+- The developer reviews and commits the email-only switch, and picks an SMTP provider for real sending (e.g. Brevo, Mailgun, Gmail with an app password, Resend SMTP) with a verified sender domain. Then Phase 6: the AI agent (web chat).
 
 ## Roadmap
 
 Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 
-| Phase                        | Work                                                                                                                        | Status                        | Needs from developer / clinic            |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------- |
-| 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider              |
-| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)                   |
-| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors     |
-| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults                  |
-| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                       | —                                        |
-| 5 · Notifications            | Outbox, BullMQ workers, Resend, SMS, 24h/1h reminders, notification log                                                     | ✅ Done (log senders)         | Pindo account + sender ID, Resend domain |
-| 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | —                             | Groq key, Kinyarwanda test result        |
-| 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | —                             | —                                        |
-| 8 · WhatsApp                 | Cloud API adapter, approved templates, 24h-window handling                                                                  | —                             | Meta Business verification, number       |
-| 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | —                             | Vapi account, phone number               |
-| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | —                             | —                                        |
-| 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | —                             | Legal texts, DPO contact                 |
-| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                             | Pricing, payment provider                |
+| Phase                        | Work                                                                                                                        | Status                        | Needs from developer / clinic        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------ |
+| 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider          |
+| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | SMS provider (for OTP)               |
+| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors |
+| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults              |
+| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                       | —                                    |
+| 5 · Notifications            | Outbox, BullMQ workers, email (Nodemailer/SMTP), 24h/1h reminders, notification log                                         | ✅ Done (email only)          | SMTP provider + sender domain        |
+| 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | —                             | Groq key, Kinyarwanda test result    |
+| 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | —                             | —                                    |
+| 8 · WhatsApp                 | Cloud API adapter, approved templates, 24h-window handling                                                                  | —                             | Meta Business verification, number   |
+| 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | —                             | Vapi account, phone number           |
+| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | —                             | —                                    |
+| 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | —                             | Legal texts, DPO contact             |
+| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                             | Pricing, payment provider            |
 
 ## Completed
 
@@ -169,6 +169,15 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Verified:** 237 tests (API 221 incl. 22 new notification/queue tests + Phase 5 tenancy matrix; shared 9; web 7), lint, typecheck, format, build. Live run against the dev servers (11/11): a reception booking → confirmation SMS logged by the worker ~0.5–1 s after confirm, reminders queued; Messages page shows a failed row with reason and attempts, "Send again" re-sends it, filter works, no horizontal scroll at 1280 px and 375 px. Test data removed afterwards.
   - **Not verified:** a real Pindo or Resend send (no accounts yet); Pindo's error body and insufficient-balance status (undocumented); rw/fr message wording (native review).
 
+- 2026-11-22: Phase 5 pushed as `3622a22`, CI green.
+- 2026-11-23: **Email only (developer decision): SMS and Pindo removed.**
+  - Migration `email_only_patients`: patients keyed by email (unique per hospital, lowercase CHECK), phone optional and no longer unique, `phone_verified_at` → `email_verified_at`, OTP codes keyed by email (old codes dropped), `preferred_channel` defaults to and is set to `EMAIL`. Existing duplicate emails per hospital keep only the oldest record's address.
+  - API: patient login by email code (`POST /auth/patient/otp|verify` take `email`; rate limits per hospital+email; the first sign-in links to a reception-created record with that email). Patient profile: name, optional phone, language (email is the login, not editable there). Staff patients: email optional, phone optional, at least one required (`PATIENT_CONTACT_REQUIRED` on update), `PATIENT_EXISTS` on duplicate email, an email change clears verification, search by email. Delivery is email-only; no email → SKIPPED `NO_EMAIL`. `AppointmentDto.patientEmail` added, `patientPhone` nullable.
+  - Infra: `infra/smtp-mailer.ts` (Nodemailer 10, ships its own types; `isPermanentSmtpError`), `infra/mailer.ts`; env `EMAIL_PROVIDER=log|smtp`, `SMTP_HOST/PORT/SECURE/USER/PASSWORD`, `EMAIL_FROM`; removed `SmsSender`, Pindo, Resend, `SMS_*`, `PINDO_*`, `RESEND_*`, `maskPhone`. Mailpit added to `docker-compose.yml` (SMTP 1025, inbox http://localhost:8025).
+  - Web: `EmailSignIn` replaces `PhoneSignIn`; patient form (email first with a hint that no email means no messages, optional phone, no channel picker); patients table shows Email (or "No email"); reception booking warns when the patient has no email; the Messages page shows "No email" badges and masked addresses. en/rw/fr updated (`contactChannel` namespace removed).
+  - **Verified:** 244 tests (API 228, shared 9, web 7), lint, typecheck, format, build. Live run with real SMTP into Mailpit (19/19): a patient at 375 px books with an email code read from Mailpit, gets the "Appointment confirmed" email (manage link, no department), reminders queued; reception registers a phone-only walk-in ("No email" in the list, warning on booking), her confirmation shows "No email" on the Messages page, and the patient's sent email shows masked; no console errors, no horizontal scroll at 375 / 1280 px.
+  - **Note:** `pnpm dev` runs through Turbo, which drops variables set on the command line; put `EMAIL_PROVIDER` / `SMTP_*` in `.env` (see `.env.example`).
+
 ## In Progress
 
 - None.
@@ -176,9 +185,8 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 ## Next Up
 
 - Finish Phase 0: set up the staging deploy once hosting is chosen.
-- Pindo go-live check: create the account, request the sender ID, top up ($5 minimum), set `SMS_PROVIDER=pindo`, send one booking to your own number, and confirm the 201 response / `sms_id` and an error case (wrong number → 409).
-- Rate limiter for login codes: switch from fail-open to fail-closed once real SMS (cost) is live.
-- Optional: Pindo delivery reports (DLR webhook in the dashboard → `DELIVRD` / `UNDELIV` on the notification row).
+- Choose an SMTP provider for real email, verify the sender domain (SPF/DKIM so mail doesn't land in spam), set `EMAIL_PROVIDER=smtp` + `SMTP_*` in production, and send one booking to your own inbox.
+- Rate limiter for login codes: consider fail-closed when Redis is down (email is cheap, so lower priority than it was for SMS).
 - Phase 6: AI agent (web chat).
 - Turn the scratch browser checks into Playwright specs (`apps/web/e2e/`).
 
@@ -199,7 +207,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Tagline:** `[Tagline to confirm]`
   - **Emergency guidance:** `[Emergency number — 912 to confirm with pilot clinic]` and the exact wording
   - **Pilot clinic:** `[Pilot clinic name]`, address, contacts, departments, doctors, real booking policies
-  - **Providers:** `[Neon or Supabase — pending]`, Pindo account + approved sender ID (adapter built; **Pindo's docs mention no free trial or sandbox**: billing is prepaid USD with a $5 minimum top-up, about $0.01 per SMS segment in Rwanda), Resend account + verified sending domain, `[LangSmith or Langfuse — pending]`, `[model pending Kinyarwanda test]`
+  - **Providers:** `[Neon or Supabase — pending]`, an SMTP provider + verified sender domain, `[LangSmith or Langfuse — pending]`, `[model pending Kinyarwanda test]`
 - **Compliance:** whether to register with NCSA under Law No. 058/2021, the privacy policy and terms text, the patient consent wording, and data retention periods.
 - **WhatsApp:** Meta Business verification and approved message templates (reminders fall outside the 24-hour window).
 - **Kinyarwanda quality:** the LLM and STT may not handle Kinyarwanda well enough. Run the test in Phase 0 or 1, because the result may change the LLM provider.
@@ -223,6 +231,8 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 - **Domain**, analytics tool, favicon.
 
 ## Architecture Decisions
+
+- 2026-11-23: **Email only (developer decision).** Patients sign in with a code sent by email and every notification is emailed (Nodemailer over SMTP, provider-agnostic). Email is the patient key per hospital; phone is optional and shareable. Reception may register patients without an email: they can be booked but receive no messages, and the staff UI says so. Supersedes the phone-OTP default (2026-11-21) and the SMS decisions of 2026-11-22. Trade-off accepted: patients without email (common in Rwanda) get no confirmations or reminders until WhatsApp (Phase 8) or SMS returns.
 
 - 2026-11-22: **Notifications: Postgres is the source of truth, BullMQ only schedules.** Outbox rows are written in the booking transaction; notification rows (unique per appointment + kind) are created by the relay; BullMQ jobs use the notification id as `jobId`, and a 60 s sweep re-enqueues anything due. A Redis loss delays messages but never loses them. Delivery is at-least-once.
 - 2026-11-22: Reminders are re-checked at send time (appointment still CONFIRMED and not started) instead of trusting job removal alone; late messages after an outage are skipped once the appointment has started.

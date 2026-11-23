@@ -179,9 +179,14 @@ async function main(): Promise<void> {
   });
 
   await prisma.patient.upsert({
-    where: { hospitalId_phoneE164: { hospitalId: citycare.id, phoneE164: '+250780000001' } },
+    where: { hospitalId_email: { hospitalId: citycare.id, email: 'patient@citycare.test' } },
     update: {},
-    create: { hospitalId: citycare.id, phoneE164: '+250780000001', fullName: 'Test Patient' },
+    create: {
+      hospitalId: citycare.id,
+      email: 'patient@citycare.test',
+      phoneE164: '+250780000001',
+      fullName: 'Test Patient',
+    },
   });
 
   await seedCityCareConfiguration(citycare.id, drDoe.id);

@@ -1,6 +1,6 @@
 import { Router, type Request, type RequestHandler } from 'express';
 
-import type { Mailer, SmsSender } from '@/infra/messaging';
+import type { Mailer } from '@/infra/messaging';
 import type { Clock } from '@/lib/clock';
 import type { TokenSigner } from '@/lib/jwt';
 import type { RateLimiter } from '@/lib/rate-limiter';
@@ -20,7 +20,6 @@ export interface AuthModuleDeps {
   audit: AuditLogger;
   signer: TokenSigner;
   rateLimiter: RateLimiter;
-  sms: SmsSender;
   mailer: Mailer;
   clock: Clock;
   authenticate: RequestHandler;
@@ -61,7 +60,7 @@ export function createAuthRouter(deps: AuthModuleDeps): Router {
       repo: deps.repo,
       sessions,
       audit: deps.audit,
-      sms: deps.sms,
+      mailer: deps.mailer,
       clock: deps.clock,
     }),
   });
@@ -73,7 +72,7 @@ export function createAuthRouter(deps: AuthModuleDeps): Router {
     key?: (req: Request) => string,
   ) => rateLimit(deps.rateLimiter, { name, limit: max, windowSeconds, ...(key && { key }) });
   const ip = (req: Request) => req.ip ?? 'unknown';
-  const phoneKey = (req: Request) => `${bodyField(req, 'hospitalSlug')}:${bodyField(req, 'phone')}`;
+  const emailKey = (req: Request) => `${bodyField(req, 'hospitalSlug')}:${bodyField(req, 'email')}`;
 
   const router = Router();
 
@@ -107,12 +106,12 @@ export function createAuthRouter(deps: AuthModuleDeps): Router {
   router.post(
     '/patient/otp',
     limit('otp:ip', 20, 60 * 60),
-    limit('otp:phone', 3, 10 * 60, phoneKey),
+    limit('otp:email', 3, 10 * 60, emailKey),
     controller.requestPatientOtp,
   );
   router.post(
     '/patient/verify',
-    limit('otp-verify:phone', 10, 10 * 60, phoneKey),
+    limit('otp-verify:email', 10, 10 * 60, emailKey),
     controller.verifyPatientOtp,
   );
   router.post('/patient/refresh', limit('refresh', 60, 15 * 60), controller.refreshPatient);

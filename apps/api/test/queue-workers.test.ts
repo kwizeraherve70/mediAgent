@@ -12,7 +12,7 @@ import { bookAs, bookingFixture, type BookingFixture } from './booking-helpers';
 import { testPrisma } from './helpers';
 
 /**
- * End to end through real BullMQ + Redis: the worker relays the outbox, retries while the SMS
+ * End to end through real BullMQ + Redis: the worker relays the outbox, retries while the email
  * provider is down, and delivers once it recovers — the Phase 5 "done when".
  */
 const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
@@ -42,7 +42,6 @@ describe('BullMQ workers', () => {
       connection,
       queues,
       prisma: testPrisma,
-      sms: f.ctx.sms,
       mailer: f.ctx.mailer,
       clock: f.ctx.clock.now,
       logger,
@@ -68,17 +67,17 @@ describe('BullMQ workers', () => {
     }
   });
 
-  it('retries while the SMS provider is down and delivers after recovery', async () => {
+  it('retries while the email server is down and delivers after recovery', async () => {
     await start();
-    f.ctx.sms.failure = 'down';
+    f.ctx.mailer.failure = 'down';
     const booked = await bookAs(f, f.at(3, '10:00'));
     expect(booked.status).toBe('CONFIRMED'); // the outage never touches the booking
 
     await waitFor(confirmation, (n) => (n?.attempts ?? 0) >= 2 && n?.status === 'QUEUED');
-    f.ctx.sms.failure = null;
+    f.ctx.mailer.failure = null;
     const sent = await waitFor(confirmation, (n) => n?.status === 'SENT');
     expect(sent?.attempts).toBeGreaterThanOrEqual(3);
-    expect(f.ctx.sms.sent.map((m) => m.body).join('\n')).toContain('is confirmed');
+    expect(f.ctx.mailer.sent.map((m) => m.text).join('\n')).toContain('is confirmed');
   });
 
   it('recovers messages whose jobs were lost (the sweep re-enqueues them)', async () => {

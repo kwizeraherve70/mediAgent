@@ -39,7 +39,9 @@ describe('multi-tenant isolation', () => {
     ] as const) {
       tokens[who] = (await loginStaff(ctx.app, email)).accessToken;
     }
-    tokens.patientA = (await loginPatient(ctx, 'hospital-a', '+250788000001')).accessToken;
+    tokens.patientA = (
+      await loginPatient(ctx, 'hospital-a', 'p788000001@patient.test')
+    ).accessToken;
   });
 
   describe('Hospital A staff and patients cannot reach Hospital B', () => {
@@ -256,7 +258,7 @@ describe('Phase 2 routes: tenant isolation', () => {
   it('patients cannot read staff-only configuration of their own hospital', async () => {
     const patient = asUser(
       ctx.app,
-      (await loginPatient(ctx, 'hospital-a', '+250788000009')).accessToken,
+      (await loginPatient(ctx, 'hospital-a', 'p788000009@patient.test')).accessToken,
     );
     const a = `/api/v1/hospitals/${fixture.hospitalA.id}`;
     for (const path of ['staff', 'departments', 'doctors', 'operating-hours', 'booking-policy']) {
@@ -295,7 +297,7 @@ describe('Phase 3 routes: tenant isolation', () => {
     // A staff and A patients get 403 on Hospital B's booking routes.
     const patientA = asUser(
       f.ctx.app,
-      (await loginPatient(f.ctx, 'hospital-a', '+250788200001')).accessToken,
+      (await loginPatient(f.ctx, 'hospital-a', 'p788200001@patient.test')).accessToken,
     );
     for (const client of [f.admin, f.reception, patientA]) {
       expect((await client.get(`${b}/appointments`)).status).toBe(403);
@@ -399,7 +401,7 @@ describe('Phase 4 routes: tenant isolation', () => {
     const f = await bookingFixture();
     const b = `/api/v1/hospitals/${f.hospitalB.id}`;
     const patientB = await testPrisma.patient.create({
-      data: { hospitalId: f.hospitalB.id, phoneE164: '+250788400001', fullName: 'B Patient' },
+      data: { hospitalId: f.hospitalB.id, email: 'b@patient.test', fullName: 'B Patient' },
     });
 
     // Hospital A staff → Hospital B's patients routes: 403.
@@ -408,7 +410,7 @@ describe('Phase 4 routes: tenant isolation', () => {
       expect((await client.get(`${b}/patients/${patientB.id}`)).status).toBe(403);
     }
     expect(
-      (await f.reception.post(`${b}/patients`, { phone: '+250788400002', fullName: 'X Y' })).status,
+      (await f.reception.post(`${b}/patients`, { email: 'x@y.test', fullName: 'X Y' })).status,
     ).toBe(403);
 
     // Hospital B's patient through Hospital A's path: 404, and never listed.
@@ -422,12 +424,12 @@ describe('Phase 4 routes: tenant isolation', () => {
       (await testPrisma.patient.findUniqueOrThrow({ where: { id: patientB.id } })).fullName,
     ).toBe('B Patient');
 
-    // The same phone may exist in both hospitals (patients are per hospital).
-    const samePhone = await f.reception.post(`${f.base}/patients`, {
-      phone: patientB.phoneE164,
+    // The same email may exist in both hospitals (patients are per hospital).
+    const sameEmail = await f.reception.post(`${f.base}/patients`, {
+      email: patientB.email,
       fullName: 'A Patient',
     });
-    expect(samePhone.status).toBe(201);
+    expect(sameEmail.status).toBe(201);
   });
 });
 

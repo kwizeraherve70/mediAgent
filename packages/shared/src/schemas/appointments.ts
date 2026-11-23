@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { APPOINTMENT_STATUSES } from '../constants/appointment-status';
 import { CHANNELS } from '../constants/channels';
 
+import { phoneE164Schema } from './common';
 import { isoDateSchema } from './config';
 
 const MAX_RANGE_DAYS = 31;
@@ -66,10 +67,10 @@ export const listAppointmentsQuerySchema = z.object({
 });
 export type ListAppointmentsQuery = z.infer<typeof listAppointmentsQuerySchema>;
 
+/** What a signed-in patient may change. Their email is their login, so it isn't editable here. */
 export const updatePatientProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
-  email: z.union([z.email(), z.literal('').transform(() => null), z.null()]).optional(),
-  preferredChannel: z.enum(['SMS', 'WHATSAPP', 'EMAIL']).optional(),
+  phone: z.union([phoneE164Schema, z.literal('').transform(() => null), z.null()]).optional(),
   locale: z.enum(['en', 'rw', 'fr']).optional(),
 });
 export type UpdatePatientProfileInput = z.infer<typeof updatePatientProfileSchema>;
@@ -108,7 +109,8 @@ export interface AppointmentDto {
   doctorRequiresApproval: boolean;
   patientId: string;
   patientName: string | null;
-  patientPhone: string;
+  patientEmail: string | null;
+  patientPhone: string | null;
   startsAt: string;
   endsAt: string;
   status: AppointmentStatusDto;

@@ -83,7 +83,7 @@ Composites (`components/common/`):
 
 ## Booking patterns (built in Phase 4)
 
-- **Patient booking** (`/h/[slug]/book`): one step per screen with "Step n of 4" and a Back button; large tappable option rows (`min-h-16`); the slot step has a sticky bottom "Continue" bar on mobile. Phone sign-in happens inline after the slot is chosen, never as a separate page.
+- **Patient booking** (`/h/[slug]/book`): one step per screen with "Step n of 4" and a Back button; large tappable option rows (`min-h-16`); the slot step has a sticky bottom "Continue" bar on mobile. Email sign-in (6-digit code by email) happens inline after the slot is chosen, never as a separate page.
 - **Hospital sub-header** on patient pages: hospital name, Book, My appointments, and Sign out when signed in.
 - **Reception booking** is one page: a patient card (search or register inline), then department / doctor selects and the slot picker, then the confirm card.
 - Destructive or time-changing actions open a `Dialog` that recaps the appointment (`AppointmentSummary`) before the action.
@@ -91,7 +91,7 @@ Composites (`components/common/`):
 
 ## Notification log (built in Phase 5)
 
-- **Messages** (`/dashboard/reception/notifications`, reception + admin): a status filter, then a table of patient, message kind (with "Due …" for scheduled reminders or "Sent …"), appointment time, channel with the masked recipient, and a `NotificationStatusBadge` (Waiting / Sending / Sent / Failed / Not needed / Cancelled; text always shown). Failed rows show the attempt count, the provider's reason in `text-danger`, and a "Send again" ghost button. The list refreshes every 30 s.
+- **Messages** (`/dashboard/reception/notifications`, reception + admin): a status filter, then a table of patient, message kind (with "Due …" for scheduled reminders or "Sent …"), appointment time, channel with the masked recipient, and a `NotificationStatusBadge` (Waiting / Sending / Sent / Failed / Not needed / Cancelled; text always shown). Messages for patients without an email show a "No email" badge (warning tone). Failed rows show the attempt count, the provider's reason in `text-danger`, and a "Send again" ghost button. The list refreshes every 30 s.
 
 ## Chat UI
 
@@ -105,7 +105,7 @@ Composites (`components/common/`):
 
 - Labels sit above inputs. Required fields are marked with `*` and an i18n "required" hint.
 - Errors appear below the field in `text-danger`. On submit, focus moves to the first invalid field.
-- Phone inputs default to `+250` and are validated to E.164.
+- Phone inputs are optional, empty by default with a `+250788123456` placeholder, and validated to E.164. Email is the patient's main contact (and login).
 - Submit buttons show a pending state and prevent double submission.
 
 ## Accessibility

@@ -35,7 +35,7 @@ describe('database constraints', () => {
     ).rejects.toThrow(/users_email_lowercase_check/);
   });
 
-  it('patient phones must be E.164 and unique per hospital', async () => {
+  it('patient phones must be E.164 but may be shared (families)', async () => {
     await expect(
       testPrisma.patient.create({
         data: { hospitalId: fixture.hospitalA.id, phoneE164: '0788123456' },
@@ -44,8 +44,18 @@ describe('database constraints', () => {
 
     const data = { hospitalId: fixture.hospitalA.id, phoneE164: '+250788123456' };
     await testPrisma.patient.create({ data });
+    await testPrisma.patient.create({ data });
+  });
+
+  it('patient emails are lowercase and unique per hospital', async () => {
+    await expect(
+      testPrisma.patient.create({ data: { hospitalId: fixture.hospitalA.id, email: 'A@b.test' } }),
+    ).rejects.toThrow(/patients_email_lowercase_check/);
+
+    const data = { hospitalId: fixture.hospitalA.id, email: 'same@patient.test' };
+    await testPrisma.patient.create({ data });
     await expect(testPrisma.patient.create({ data })).rejects.toThrow(/Unique constraint/);
-    // The same phone in another hospital is a different patient.
+    // The same email at another hospital is a different patient.
     await testPrisma.patient.create({ data: { ...data, hospitalId: fixture.hospitalB.id } });
   });
 

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { phoneE164Schema, type PatientProfile } from '@mediagent/shared';
+import { emailSchema, type PatientProfile } from '@mediagent/shared';
 
 import { useErrorMessage } from '@/components/common/useErrorMessage';
 import { useFieldError } from '@/components/common/useFieldError';
@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/Input';
 
 import { usePatientSession } from './PatientSessionProvider';
 
-const phoneForm = z.object({ phone: phoneE164Schema });
+const emailForm = z.object({ email: emailSchema });
 const codeForm = z.object({
   code: z
     .string()
@@ -25,50 +25,50 @@ const codeForm = z.object({
     .regex(/^\d{6}$/),
 });
 
-interface PhoneSignInProps {
+interface EmailSignInProps {
   /** Called once the patient is signed in to this hospital. */
   onSignedIn?: (profile: PatientProfile) => void;
 }
 
-/** Phone number → 6-digit SMS code. Creates the patient record on first sign-in. */
-export function PhoneSignIn({ onSignedIn }: PhoneSignInProps) {
+/** Email → 6-digit code by email. Creates the patient record on first sign-in. */
+export function EmailSignIn({ onSignedIn }: EmailSignInProps) {
   const t = useTranslations('patientSession');
   const v = useTranslations('validation');
   const locale = useLocale();
   const fieldError = useFieldError();
   const errorMessage = useErrorMessage();
   const { requestCode, verifyCode } = usePatientSession();
-  const [phone, setPhone] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [resent, setResent] = useState(false);
   const codeInput = useRef<HTMLInputElement | null>(null);
 
-  const phoneStep = useForm({
-    resolver: zodResolver(phoneForm),
-    defaultValues: { phone: '+250' },
+  const emailStep = useForm({
+    resolver: zodResolver(emailForm),
+    defaultValues: { email: '' },
   });
   const codeStep = useForm({ resolver: zodResolver(codeForm), defaultValues: { code: '' } });
 
   useEffect(() => {
-    if (phone) codeInput.current?.focus();
-  }, [phone]);
+    if (email) codeInput.current?.focus();
+  }, [email]);
 
-  const sendCode = phoneStep.handleSubmit(async (values) => {
+  const sendCode = emailStep.handleSubmit(async (values) => {
     setError(null);
     try {
-      await requestCode(values.phone, locale);
-      setPhone(values.phone);
+      await requestCode(values.email, locale);
+      setEmail(values.email);
     } catch (err) {
       setError(err);
     }
   });
 
   const resend = async () => {
-    if (!phone) return;
+    if (!email) return;
     setError(null);
     setResent(false);
     try {
-      await requestCode(phone, locale);
+      await requestCode(email, locale);
       setResent(true);
     } catch (err) {
       setError(err);
@@ -76,36 +76,36 @@ export function PhoneSignIn({ onSignedIn }: PhoneSignInProps) {
   };
 
   const verify = codeStep.handleSubmit(async ({ code }) => {
-    if (!phone) return;
+    if (!email) return;
     setError(null);
     try {
-      const profile = await verifyCode(phone, code);
+      const profile = await verifyCode(email, code);
       onSignedIn?.(profile);
     } catch (err) {
       setError(err);
     }
   });
 
-  if (!phone) {
+  if (!email) {
     return (
       <form onSubmit={sendCode} noValidate className="flex flex-col gap-4">
         {error ? <Alert tone="danger">{errorMessage(error)}</Alert> : null}
         <Field
-          id="patient-phone"
-          label={t('phone')}
-          hint={t('phoneHint')}
+          id="patient-email"
+          label={t('email')}
+          hint={t('emailHint')}
           required
-          error={fieldError(phoneStep.formState.errors.phone, { invalid_format: v('phone') })}
+          error={fieldError(emailStep.formState.errors.email, { invalid_format: v('email') })}
         >
           <Input
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
             className="text-base"
-            {...phoneStep.register('phone')}
+            {...emailStep.register('email')}
           />
         </Field>
-        <Button type="submit" size="lg" loading={phoneStep.formState.isSubmitting}>
+        <Button type="submit" size="lg" loading={emailStep.formState.isSubmitting}>
           {t('sendCode')}
         </Button>
       </form>
@@ -116,7 +116,7 @@ export function PhoneSignIn({ onSignedIn }: PhoneSignInProps) {
   return (
     <form onSubmit={verify} noValidate className="flex flex-col gap-4">
       <p className="text-base text-ink-muted" aria-live="polite">
-        {t('codeSent', { phone })}
+        {t('codeSent', { email })}
       </p>
       {error ? <Alert tone="danger">{errorMessage(error)}</Alert> : null}
       {resent && !error ? <Alert tone="success">{t('codeResent')}</Alert> : null}
@@ -149,12 +149,12 @@ export function PhoneSignIn({ onSignedIn }: PhoneSignInProps) {
           variant="ghost"
           size="sm"
           onClick={() => {
-            setPhone(null);
+            setEmail(null);
             setError(null);
             codeStep.reset();
           }}
         >
-          {t('changePhone')}
+          {t('changeEmail')}
         </Button>
       </div>
     </form>

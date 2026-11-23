@@ -13,9 +13,9 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
 import { useConfirmHold, useCreateHold, useReleaseHold } from '@/features/appointments/api';
+import { EmailSignIn } from '@/features/patient-session/EmailSignIn';
 import { PatientNameForm } from '@/features/patient-session/PatientNameForm';
 import { usePatientSession } from '@/features/patient-session/PatientSessionProvider';
-import { PhoneSignIn } from '@/features/patient-session/PhoneSignIn';
 import { ApiError } from '@/lib/api/client';
 
 import { useDirectory } from './api';
@@ -208,7 +208,7 @@ export function BookingFlow() {
             {createHold.isPending ? (
               <LoadingState />
             ) : (
-              <PhoneSignIn onSignedIn={() => slot && void placeHold(slot)} />
+              <EmailSignIn onSignedIn={() => slot && void placeHold(slot)} />
             )}
           </CardBody>
         </Card>

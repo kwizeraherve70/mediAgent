@@ -81,7 +81,7 @@
     "HOLD_EXPIRED": "Votre créneau réservé a expiré. Choisissez à nouveau un horaire.",
     "CANCEL_CUTOFF_PASSED": "Le rendez-vous est trop proche pour être modifié en ligne. Veuillez appeler l'hôpital.",
     "INVALID_TRANSITION": "Ce rendez-vous ne peut plus être modifié de cette façon.",
-    "PATIENT_EXISTS": "Un patient avec ce numéro est déjà enregistré.",
+    "PATIENT_EXISTS": "Un patient avec cet e-mail est déjà enregistré.",
     "PATIENT_NOT_FOUND": "Ce patient est introuvable.",
     "PATIENT_PROFILE_INCOMPLETE": "Ajoutez le nom du patient avant de confirmer.",
     "PATIENT_REQUIRED": "Choisissez d'abord un patient.",
@@ -95,7 +95,8 @@
     "HOLIDAY_CONFLICT": "Des patients ont rendez-vous ce jour-là. Déplacez ou annulez d'abord ces rendez-vous.",
     "HOSPITAL_PATIENT_ID_TAKEN": "Un autre patient a déjà ce n° patient.",
     "NOTIFICATION_NOT_FOUND": "Ce message n'existe plus.",
-    "MESSAGE_NOT_SENT": "Nous n'avons pas pu envoyer le message. Réessayez dans un instant."
+    "MESSAGE_NOT_SENT": "Nous n'avons pas pu envoyer le message. Réessayez dans un instant.",
+    "PATIENT_CONTACT_REQUIRED": "Gardez au moins un e-mail ou un numéro de téléphone pour ce patient."
   },
   "weekdays": {
     "1": "Lundi",
@@ -354,25 +355,20 @@
     "VOICE": "Téléphone (IA)",
     "RECEPTION": "Accueil"
   },
-  "contactChannel": {
-    "SMS": "SMS",
-    "WHATSAPP": "WhatsApp",
-    "EMAIL": "E-mail"
-  },
   "patientSession": {
-    "phone": "Numéro de téléphone",
-    "phoneHint": "Nous vous enverrons un code à 6 chiffres par SMS. Exemple : +250788123456",
     "sendCode": "Envoyer le code",
-    "codeSent": "Nous avons envoyé un code au {phone}.",
+    "codeSent": "Nous avons envoyé un code à {email}. Vérifiez votre boîte de réception (et les indésirables).",
     "codeResent": "Un nouveau code est en route.",
     "code": "Code à 6 chiffres",
-    "codeInvalid": "Saisissez les 6 chiffres du message.",
+    "codeInvalid": "Saisissez les 6 chiffres de l'e-mail.",
     "verify": "Continuer",
     "resend": "Renvoyer un code",
-    "changePhone": "Utiliser un autre numéro",
     "nameIntro": "L'hôpital a besoin de votre nom pour confirmer la réservation.",
     "fullName": "Nom complet",
-    "saveName": "Enregistrer et continuer"
+    "saveName": "Enregistrer et continuer",
+    "email": "Adresse e-mail",
+    "emailHint": "Nous vous enverrons un code à 6 chiffres par e-mail.",
+    "changeEmail": "Utiliser une autre adresse"
   },
   "slots": {
     "none": "Aucun créneau libre dans les {days} prochains jours. Essayez un autre médecin ou appelez l'hôpital.",
@@ -413,8 +409,8 @@
     "timesIn": "heures de {zone}",
     "continue": "Continuer",
     "slotTaken": "Quelqu'un vient de réserver ce créneau. Choisissez-en un autre.",
-    "identifyTitle": "Confirmez votre numéro de téléphone",
-    "identifyDescription": "Il sert à vous envoyer les détails de la réservation et les rappels.",
+    "identifyTitle": "Confirmez votre adresse e-mail",
+    "identifyDescription": "Nous y envoyons les détails de la réservation et les rappels.",
     "nameTitle": "Votre nom",
     "bookedTitle": "Votre rendez-vous est confirmé",
     "requestedTitle": "Demande envoyée",
@@ -473,8 +469,8 @@
   },
   "myAppointments": {
     "title": "Mes rendez-vous",
-    "signInTitle": "Connectez-vous avec votre téléphone",
-    "signInDescription": "Utilisez le numéro utilisé pour réserver.",
+    "signInTitle": "Connectez-vous avec votre e-mail",
+    "signInDescription": "Utilisez l'adresse e-mail utilisée pour réserver.",
     "upcoming": "À venir",
     "past": "Passés et annulés",
     "bookNew": "Prendre rendez-vous",
@@ -497,7 +493,7 @@
   },
   "patients": {
     "search": "Rechercher des patients",
-    "searchPlaceholder": "Nom, téléphone ou n° patient",
+    "searchPlaceholder": "Nom, e-mail, téléphone ou n° patient",
     "new": "Nouveau patient",
     "newTitle": "Enregistrer un patient",
     "editTitle": "Modifier le patient",
@@ -513,8 +509,8 @@
       "name": "Nom",
       "phone": "Téléphone",
       "patientId": "N° patient",
-      "channel": "Contact par",
-      "actions": "Actions"
+      "actions": "Actions",
+      "email": "E-mail"
     },
     "form": {
       "fullName": "Nom complet",
@@ -522,11 +518,13 @@
       "email": "E-mail",
       "hospitalPatientId": "N° patient de l'hôpital",
       "hospitalPatientIdHint": "Le numéro du dossier du patient, s'il en a un.",
-      "preferredChannel": "Envoyer les messages par",
       "locale": "Langue",
       "create": "Enregistrer le patient",
-      "findExisting": "Le retrouver"
-    }
+      "findExisting": "Le retrouver",
+      "emailHint": "Les confirmations et rappels sont envoyés ici. Sans e-mail, le patient ne reçoit aucun message.",
+      "contactRequired": "Indiquez un e-mail ou un numéro de téléphone."
+    },
+    "noEmail": "Pas d'e-mail"
   },
   "reception": {
     "board": {
@@ -553,7 +551,8 @@
       "bookedTitle": "Réservé",
       "bookedSummary": "{patient} avec {doctor}, {when}",
       "bookAnother": "Nouvelle réservation",
-      "toBoard": "Retour aux rendez-vous"
+      "toBoard": "Retour aux rendez-vous",
+      "noEmailWarning": "Ce patient n'a pas d'e-mail : il ne recevra ni confirmation ni rappel. Donnez-lui la date et l'heure de vive voix."
     },
     "patients": {
       "title": "Patients",
@@ -561,7 +560,7 @@
     },
     "notifications": {
       "title": "Messages aux patients",
-      "description": "Confirmations et rappels envoyés aux patients par SMS ou e-mail. Renvoyez ici un message qui a échoué."
+      "description": "Confirmations et rappels envoyés aux patients par e-mail. Renvoyez ici un message qui a échoué."
     }
   },
   "doctorSchedule": {
@@ -610,6 +609,7 @@
       "FAILED": "Échec",
       "SKIPPED": "Plus nécessaire",
       "CANCELLED": "Annulé"
-    }
+    },
+    "noEmail": "Pas d'e-mail"
   }
 }

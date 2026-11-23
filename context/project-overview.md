@@ -35,7 +35,7 @@ Tagline: **"[Tagline to confirm]"**
 2. They describe what they need ("heart specialist, tomorrow morning").
 3. The assistant maps the request to a department using the hospital's own department descriptions, then lists available slots.
 4. The patient picks a slot. It is held for about 5 minutes.
-5. The patient gives their name and phone number, verified by a one-time code on web.
+5. The patient gives their name and email address, verified by a one-time code sent by email.
 6. The assistant shows a summary and asks for explicit confirmation.
 7. The booking is committed as `CONFIRMED`, or as `PENDING` if the doctor must approve. A confirmation is queued and reminders are scheduled.
 
@@ -62,7 +62,7 @@ SaaS Super Admin · Hospital Admin · Receptionist · Doctor · Patient. Every u
 1. **Hospital booking page** (`/h/[slug]`): hospital info, departments, a "Chat with assistant" entry, and a manual booking entry.
 2. **AI chat** (`/h/[slug]/chat`): the conversation, slot cards, a confirmation card, and a "talk to a human" option.
 3. **Manual booking** (`/h/[slug]/book`): department → doctor → slot → verify → confirm.
-4. **Patient OTP verification** (`/verify`).
+4. **Patient email-code verification** (inline in the booking flow).
 5. **My appointments** (`/me/appointments`): upcoming and past, with reschedule and cancel.
 6. **Staff login, password reset** (`/login`, `/reset-password`).
 7. **Admin**: hospital profile, departments, doctors, booking policies, operating hours and holidays, staff, reports.
@@ -73,7 +73,7 @@ SaaS Super Admin · Hospital Admin · Receptionist · Doctor · Patient. Every u
 ### Cross-cutting
 
 - **Multilingual:** `en` (default), `rw`, `fr` across the UI, notifications, and AI replies.
-- **Notifications:** booked, rescheduled, cancelled, doctor unavailable, reminders at 24 hours and 1 hour. Sent by email, SMS, or WhatsApp through a queue.
+- **Notifications:** booked, rescheduled, cancelled, doctor unavailable, reminders at 24 hours and 1 hour. Sent by email through a queue (SMS was dropped on 2026-11-23; WhatsApp in Phase 8).
 - **Safety:** no medical advice. Emergency language triggers emergency guidance (`[Emergency number — 912 to confirm with pilot clinic]`) and a handoff to a human.
 - **Audit:** every booking change and every AI tool call is logged.
 
@@ -98,7 +98,7 @@ SaaS Super Admin · Hospital Admin · Receptionist · Doctor · Patient. Every u
 1. A concurrency test with 50 simultaneous bookings for one slot yields exactly 1 success.
 2. The agent cannot create a booking without a valid hold and explicit patient confirmation (covered by evals and tests).
 3. A user from Hospital A gets a 403 on any Hospital B resource (covered by tests).
-4. Taking the SMS or email provider down never fails or rolls back a booking, and queued messages send after recovery.
+4. Taking the email server down never fails or rolls back a booking, and queued messages send after recovery.
 5. The agent eval suite passes in CI, including emergency, injection, and out-of-scope cases.
 6. Every screen works at 375 px and 1280 px, in all three languages, with no missing translation keys.
 7. `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` pass with zero errors.

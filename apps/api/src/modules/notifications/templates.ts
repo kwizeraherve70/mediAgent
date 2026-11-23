@@ -6,7 +6,7 @@ import type { Locale } from '@mediagent/shared';
  * rw and fr are drafts until reviewed by a native speaker (see progress-tracker.md).
  *
  * Data minimisation: messages name the hospital, doctor, and time, never the department or reason
- * for the visit, because an SMS can be read by anyone holding the phone.
+ * for the visit, because email is often read on shared devices and previews show it.
  */
 export interface MessageContext {
   hospital: string;

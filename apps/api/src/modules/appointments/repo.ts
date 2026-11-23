@@ -11,7 +11,7 @@ export const appointmentInclude = {
       department: { select: { name: true } },
     },
   },
-  patient: { select: { fullName: true, phoneE164: true } },
+  patient: { select: { fullName: true, email: true, phoneE164: true } },
 } as const;
 
 export type AppointmentRow = Prisma.AppointmentGetPayload<{ include: typeof appointmentInclude }>;

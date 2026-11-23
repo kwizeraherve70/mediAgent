@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { CONTACT_CHANNELS, LOCALES, phoneE164Schema, type PatientDto } from '@mediagent/shared';
+import { emailSchema, LOCALES, phoneE164Schema, type PatientDto } from '@mediagent/shared';
 
 import { useErrorMessage } from '@/components/common/useErrorMessage';
 import { useFieldError } from '@/components/common/useFieldError';
@@ -18,28 +18,29 @@ import { ApiError } from '@/lib/api/client';
 
 import { useCreatePatient, useUpdatePatient } from './api';
 
-const formSchema = z.object({
-  phone: phoneE164Schema,
-  fullName: z.string().trim().min(2).max(120),
-  email: z.union([z.literal(''), z.email().max(254)]),
-  preferredChannel: z.enum(CONTACT_CHANNELS),
-  locale: z.enum(LOCALES),
-  hospitalPatientId: z.string().trim().max(64),
-});
+const formSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(120),
+    email: z.union([z.literal(''), emailSchema]),
+    phone: z.union([z.literal(''), phoneE164Schema]),
+    locale: z.enum(LOCALES),
+    hospitalPatientId: z.string().trim().max(64),
+  })
+  // Same rule as the API: some way to reach the patient. Email is what messages go to.
+  .refine((p) => Boolean(p.email || p.phone), { path: ['email'], message: 'contact' });
 type FormValues = z.infer<typeof formSchema>;
 
 interface PatientFormProps {
   /** Edit this patient; omit to register a new one. */
   patient?: PatientDto;
   onSaved: (patient: PatientDto) => void;
-  /** Called when the phone already belongs to a patient (create only). */
-  onExists?: (phone: string) => void;
+  /** Called when the email already belongs to a patient (create only). */
+  onExists?: (email: string) => void;
 }
 
 export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
   const t = useTranslations('patients.form');
   const tl = useTranslations('common.localeSwitcher');
-  const tc = useTranslations('contactChannel');
   const tCommon = useTranslations('common');
   const v = useTranslations('validation');
   const fieldError = useFieldError();
@@ -51,10 +52,9 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      phone: patient?.phone ?? '+250',
       fullName: patient?.fullName ?? '',
       email: patient?.email ?? '',
-      preferredChannel: patient?.preferredChannel ?? 'SMS',
+      phone: patient?.phone ?? '',
       locale: patient?.locale ?? 'rw',
       hospitalPatientId: patient?.hospitalPatientId ?? '',
     },
@@ -67,6 +67,7 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
       const body = {
         ...values,
         email: values.email || null,
+        phone: values.phone || null,
         hospitalPatientId: values.hospitalPatientId || null,
       };
       onSaved(patient ? await update.mutateAsync(body) : await create.mutateAsync(body));
@@ -88,7 +89,7 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
               <button
                 type="button"
                 className="font-medium underline"
-                onClick={() => onExists(form.getValues('phone'))}
+                onClick={() => onExists(form.getValues('email'))}
               >
                 {t('findExisting')}
               </button>
@@ -106,22 +107,32 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
           <Input autoComplete="off" {...form.register('fullName')} />
         </Field>
         <Field
-          id="patient-phone"
-          label={t('phone')}
-          required
-          error={fieldError(errors.phone, { invalid_format: v('phone') })}
-        >
-          <Input type="tel" inputMode="tel" autoComplete="off" {...form.register('phone')} />
-        </Field>
-        <Field
           id="patient-email"
-          label={`${t('email')} (${tCommon('optional')})`}
+          label={t('email')}
+          hint={t('emailHint')}
           error={fieldError(errors.email, {
             invalid_format: v('email'),
             invalid_union: v('email'),
+            custom: t('contactRequired'),
           })}
         >
           <Input type="email" autoComplete="off" {...form.register('email')} />
+        </Field>
+        <Field
+          id="patient-phone"
+          label={`${t('phone')} (${tCommon('optional')})`}
+          error={fieldError(errors.phone, {
+            invalid_format: v('phone'),
+            invalid_union: v('phone'),
+          })}
+        >
+          <Input
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="+250788123456"
+            {...form.register('phone')}
+          />
         </Field>
         <Field
           id="patient-hospitalPatientId"
@@ -130,15 +141,6 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
           error={fieldError(errors.hospitalPatientId)}
         >
           <Input autoComplete="off" {...form.register('hospitalPatientId')} />
-        </Field>
-        <Field id="patient-channel" label={t('preferredChannel')}>
-          <Select {...form.register('preferredChannel')}>
-            {CONTACT_CHANNELS.map((c) => (
-              <option key={c} value={c}>
-                {tc(c)}
-              </option>
-            ))}
-          </Select>
         </Field>
         <Field id="patient-locale" label={t('locale')}>
           <Select {...form.register('locale')}>

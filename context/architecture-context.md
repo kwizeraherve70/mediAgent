@@ -17,7 +17,7 @@
 | AI agent      | LangGraph.js + LangChain.js + Groq (`[model pending Kinyarwanda test]`)                                      | Tool-calling scheduling agent                                                          |
 | Agent tracing | `[LangSmith or Langfuse — pending]`                                                                          | Traces, eval runs                                                                      |
 | Voice         | Vapi (TTS provider inside Vapi, ElevenLabs optional)                                                         | Phone booking, Phase 9                                                                 |
-| Messaging     | Pindo (SMS, built) · Resend (email, built) · WhatsApp Cloud API (Phase 8)                                    |                                                                                        |
+| Messaging     | Email only (Nodemailer over any SMTP; Mailpit locally) · WhatsApp Cloud API (Phase 8)                        |                                                                                        |
 | Testing       | Vitest 5 · Supertest · Playwright                                                                            |
 | Linting       | ESLint 9 flat config (pinned: Next's plugins don't support ESLint 10 yet) + Prettier                         | Shared in `packages/config/eslint/`                                                    | Unit, API/integration, E2E |
 | Errors        | Sentry                                                                                                       | web + api                                                                              |
@@ -64,9 +64,9 @@ apps/
         ├── app.ts               createApp(deps): middleware + routers, no I/O
         ├── routes.ts            mounts every module router under /api/v1
         ├── config/env.ts        Zod-validated env
-        ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (SmsSender/Mailer
-        │                        interfaces, DeliveryError, log senders), pindo-sms.ts, resend-mailer.ts, senders.ts (picks
-        │                        providers from env), queues.ts (BullMQ producers implementing the NotificationQueue port)
+        ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (Mailer
+        │                        interface, DeliveryError, log mailer), smtp-mailer.ts (Nodemailer), mailer.ts (picks
+        │                        SMTP or log from env), queues.ts (BullMQ producers implementing the NotificationQueue port)
         ├── middleware/          authenticate, tenant, guards (requireStaff/Patient/SuperAdmin, requireRole), rate-limit, error-handler, not-found
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
         │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments,
@@ -142,9 +142,10 @@ Import alias: `@/` → `src/` in each app. Packages are imported as `@mediagent/
 - **Availability engine** (`modules/availability/engine.ts`, pure): working hours − breaks − time blocks − holidays − active appointments, slots aligned to each range start, `minNoticeMinutes`, `horizonDays`, and `maxDailyBookings` counted per **local** day. Local minutes are converted per date with `@date-fns/tz` (DST-safe).
 
 - `RefreshToken`: `familyId` groups a login's rotations. `subject` is `STAFF` or `PATIENT`, and a CHECK constraint requires exactly one of `userId`/`patientId`, matching `subject`.
-- Hand-written CHECK constraints: lowercase `users.email`, E.164 `patients.phone_e164` and `otp_codes.phone_e164`.
-- Tokens, OTP codes, and refresh tokens are stored only as SHA-256 hashes. OTP hashes are bound to hospital + phone.
-- `Patient.fullName` is nullable: OTP login creates the patient, and the name is collected before the first booking.
+- Hand-written CHECK constraints: lowercase `users.email` and `patients.email`, E.164 `patients.phone_e164` (optional).
+- Tokens, OTP codes, and refresh tokens are stored only as SHA-256 hashes. OTP hashes are bound to hospital + email.
+- `Patient.fullName` is nullable: email-code login creates the patient, and the name is collected before the first booking.
+- **Patients are keyed by email** (unique per hospital, lowercase). Phone is an optional contact field and may be shared (families). Reception can register a patient with only a phone; such a patient can be booked but gets no messages (notifications are SKIPPED with `NO_EMAIL`). Migration `email_only_patients` (2026-11-23) made this switch.
 
 Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELLED` from any active state. The active statuses (`HELD`, `PENDING`, `CONFIRMED`) are covered by the exclusion constraint:
 `EXCLUDE USING gist (doctor_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status IN ('HELD','PENDING','CONFIRMED'))`
@@ -155,9 +156,9 @@ Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELL
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------- |
 | `/`                                                                                                                                             | Placeholder platform landing (Phase 0) | public                       |
 | `/h/[slug]`                                                                                                                                     | Hospital booking page                  | public                       |
-| `/h/[slug]/chat`                                                                                                                                | AI chat                                | public; OTP before booking   |
-| `/h/[slug]/book`                                                                                                                                | Manual booking (phone OTP inline)      | public; OTP before the hold  |
-| `/h/[slug]/appointments`                                                                                                                        | My appointments (phone sign-in inline) | patient (of that hospital)   |
+| `/h/[slug]/chat`                                                                                                                                | AI chat                                | public; code before booking  |
+| `/h/[slug]/book`                                                                                                                                | Manual booking (email code inline)     | public; code before the hold |
+| `/h/[slug]/appointments`                                                                                                                        | My appointments (email sign-in inline) | patient (of that hospital)   |
 | `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/accept-invitation`                                                          | Staff auth                             | public                       |
 | `/dashboard`                                                                                                                                    | Redirects by role                      | staff                        |
 | `/dashboard/admin` (overview), `/dashboard/admin/{hospital,departments,doctors,doctors/[doctorId],staff,holidays,policies}` (reports: Phase 10) | Admin                                  | HOSPITAL_ADMIN               |
@@ -212,27 +213,27 @@ Planned: `/api/v1/{conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhoo
 ## Auth Model
 
 - **Staff:** email + password (Argon2id via `@node-rs/argon2`). Unknown emails are verified against a dummy hash, so timing doesn't reveal accounts. Email verification and password reset use single-use links (24 h / 30 min). A reset revokes every session.
-- **Patients:** phone OTP per hospital (6 digits, 5 minutes, at most 5 attempts, a new code invalidates the old one). The first successful verify creates the patient.
+- **Patients:** email code per hospital (6 digits by email, 5 minutes, at most 5 attempts, a new code invalidates the old one). The first successful verify creates the patient, or signs in to the record reception created with that email, and marks the email verified.
 - **Access token:** HS256 JWT, 15 min, sent as `Authorization: Bearer`. Claims are `{typ:'staff', sub, sa}` or `{typ:'patient', sub, hid}`. Roles are **not** in the token: they're looked up per request, so a removed membership loses access immediately.
 - **Refresh token:** random 256-bit value in an httpOnly, SameSite=Lax cookie (`ma_rt`, path `/api/v1/auth`; patients use `ma_prt`, path `/api/v1/auth/patient`). It rotates on every refresh. Reusing a rotated token revokes the whole family and is audited.
 - **Middleware chain:** `authenticate` sets `req.auth`. `tenant` resolves `:hospitalId` into `req.tenant` (staff need an active membership, super admins pass, patients must match `hid`). Unknown, malformed, and foreign ids all get the same 403 `FORBIDDEN_TENANT`. `requireRole(...)` checks the role inside the tenant (`FORBIDDEN_ROLE`).
 - **Tenant isolation is enforced in three layers:** the tenant middleware, repositories that take `hospitalId` from `req.tenant` only (never from the body), and `test/tenancy.test.ts`, the cross-tenant matrix every tenant-scoped module must extend. Postgres RLS was considered and deferred (decision in `progress-tracker.md`).
-- **Rate limits** (Redis fixed window, fails open if Redis is down): login 10/15 min per IP+email and 50/15 min per IP; OTP requests 3/10 min per hospital+phone and 20/h per IP; OTP verify 10/10 min; forgot-password 5/h.
+- **Rate limits** (Redis fixed window, fails open if Redis is down): login 10/15 min per IP+email and 50/15 min per IP; OTP requests 3/10 min per hospital+email and 20/h per IP; OTP verify 10/10 min; forgot-password 5/h.
 - **Web session:** the access token lives in memory only (`lib/api/client.ts`). On a 401, the client makes one shared refresh call to `/auth/refresh` (the cookie is sent with `credentials: 'include'`) and retries once. If that fails, `AuthProvider` drops to anonymous and `RequireAuth` redirects to `/login?next=…`. `?next` only accepts `/dashboard…` paths, so it can't be used as an open redirect.
 - **Patient web session:** patient pages live under `/h/[slug]` and use `PatientProviders`. `PatientSessionProvider` restores the session from the patient cookie (`/auth/patient/refresh`); a session that belongs to another hospital counts as signed out on this hospital's pages. The API client has two **realms** (`session.selectRealm('staff' | 'patient')`, chosen by each area's provider): each realm refreshes through its own endpoint, and switching realms drops the other realm's in-memory token.
-- **Patient booking order:** browse publicly (directory + public availability) → pick a slot → phone OTP if not signed in → hold → name if missing → confirm. Holds still require an identified patient (Invariant 3).
+- **Patient booking order:** browse publicly (directory + public availability) → pick a slot → email code if not signed in → hold → name if missing → confirm. Holds still require an identified patient (Invariant 3).
 - **Current hospital:** staff with several memberships switch hospitals in the top bar. Only the chosen hospital id is kept in localStorage.
-- **Messaging:** SMS and email go through the `SmsSender` / `Mailer` interfaces, chosen in `infra/senders.ts` from `SMS_PROVIDER` (`log` | `pindo`) and `EMAIL_PROVIDER` (`log` | `resend`). The log senders write bodies to the log outside production only. Providers throw `DeliveryError` (`permanent` for 4xx except 408/429). Login codes and staff emails are sent synchronously (a failure is 503 `MESSAGE_NOT_SENT`); auth templates stay in `modules/auth/templates.ts`, patient notification templates are in `modules/notifications/templates.ts`.
+- **Messaging (email only):** everything goes through the `Mailer` interface, chosen in `infra/mailer.ts` from `EMAIL_PROVIDER` (`log` | `smtp`). `smtp` uses Nodemailer with `SMTP_HOST/PORT/SECURE/USER/PASSWORD` and `EMAIL_FROM`, so any provider works (Gmail, Brevo, Mailgun, Resend SMTP); locally Mailpit (`docker compose`) catches mail at http://localhost:8025. The log mailer writes bodies to the log outside production only. The SMTP mailer throws `DeliveryError`: permanent for a 5xx refusal or an invalid address, temporary for connection, TLS, and authentication problems (fixing the config lets queued mail go out). SMS (Pindo) was built in Phase 5 and removed on 2026-11-23 by decision. Login codes and staff emails are sent synchronously (a failure is 503 `MESSAGE_NOT_SENT`); auth templates stay in `modules/auth/templates.ts`, patient notification templates are in `modules/notifications/templates.ts`.
 - **Notification pipeline (Phase 5):**
   1. A booking change writes an `outbox_events` row **in its own transaction** (`recordAppointmentEvent`) and, after commit, calls `signalOutbox()` (fire-and-forget BullMQ job, deduplicated).
   2. The relay (on signal + every 15 s) locks each event `FOR UPDATE SKIP LOCKED`, plans messages (`planner.ts`), inserts `notifications` rows (unique `dedupeKey` = appointment + kind, so relaying twice is harmless), cancels queued reminders of cancelled/replaced appointments, then enqueues one BullMQ job per message (`jobId` = notification id, delayed until `scheduledFor`).
-  3. The delivery worker claims QUEUED → SENDING (compare-and-set), re-checks relevance (a message for a cancelled or already-started appointment is SKIPPED), renders in the patient's locale, and sends by email when preferred and an address exists, otherwise SMS (WhatsApp patients get SMS until Phase 8).
+  3. The delivery worker claims QUEUED → SENDING (compare-and-set), re-checks relevance (a message for a cancelled or already-started appointment is SKIPPED), renders in the patient's locale, and emails it. A patient without an email is SKIPPED with `lastError = NO_EMAIL` (shown as "No email" in the staff log).
   4. Temporary failures retry with capped exponential backoff (30 s doubling to 30 min, 12 attempts ≈ 3 h); permanent rejections or the last attempt mark it FAILED (and the job stays in BullMQ's failed set: the dead-letter list). Staff can retry FAILED rows.
   5. A 60 s sweep re-enqueues every due QUEUED notification and releases SENDING rows older than 5 min, so Postgres stays the source of truth: a Redis flush or an enqueue that failed while Redis was down only delays messages. Delivery is at-least-once (a worker crash right after a send can repeat it).
 
 ## External Services
 
-- Groq (LLM), Resend (email, adapter built), Pindo (SMS, adapter built per docs.pindo.ai), WhatsApp Cloud API (Phase 8), Vapi (Phase 9), Sentry, tracing. All are pending account setup.
+- Groq (LLM), an SMTP provider for email (Nodemailer, built; provider not chosen), WhatsApp Cloud API (Phase 8), Vapi (Phase 9), Sentry, tracing. All are pending account setup.
 
 ## Invariants
 

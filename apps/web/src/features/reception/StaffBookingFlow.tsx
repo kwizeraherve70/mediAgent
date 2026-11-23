@@ -121,7 +121,7 @@ export function StaffBookingFlow({ timeZone, initialPatient }: StaffBookingFlowP
             <h2 className="font-display text-lg font-semibold">{t('bookedTitle')}</h2>
             <p>
               {t('bookedSummary', {
-                patient: booked.patientName ?? booked.patientPhone,
+                patient: booked.patientName ?? booked.patientEmail ?? booked.patientPhone ?? '',
                 doctor: booked.doctorName,
                 when: formatDateTime(booked.startsAt, locale, timeZone),
               })}
@@ -178,10 +178,15 @@ export function StaffBookingFlow({ timeZone, initialPatient }: StaffBookingFlowP
         />
         <CardBody>
           {patient ? (
-            <p className="text-sm">
-              <span className="font-medium">{patient.fullName ?? t('noName')}</span>{' '}
-              <span className="text-ink-muted tabular-nums">{patient.phone}</span>
-            </p>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm">
+                <span className="font-medium">{patient.fullName ?? t('noName')}</span>{' '}
+                <span className="text-ink-muted tabular-nums">
+                  {patient.email ?? patient.phone}
+                </span>
+              </p>
+              {!patient.email && <Alert tone="info">{t('noEmailWarning')}</Alert>}
+            </div>
           ) : (
             <PatientPicker onPick={setPatient} />
           )}

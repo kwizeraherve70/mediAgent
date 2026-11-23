@@ -13,8 +13,17 @@ const tone = {
   CANCELLED: 'neutral',
 } as const;
 
+export interface NotificationStatusBadgeProps {
+  status: NotificationStatus;
+  /** For SKIPPED: `NO_EMAIL` (the patient has no address) or `NOT_RELEVANT`. */
+  reason?: string | null;
+}
+
 /** Message delivery status as a translated label (never colour alone). */
-export function NotificationStatusBadge({ status }: { status: NotificationStatus }) {
-  const t = useTranslations('notifications.status');
-  return <Badge tone={tone[status]}>{t(status)}</Badge>;
+export function NotificationStatusBadge({ status, reason }: NotificationStatusBadgeProps) {
+  const t = useTranslations('notifications');
+  if (status === 'SKIPPED' && reason === 'NO_EMAIL') {
+    return <Badge tone="warning">{t('noEmail')}</Badge>;
+  }
+  return <Badge tone={tone[status]}>{t(`status.${status}`)}</Badge>;
 }

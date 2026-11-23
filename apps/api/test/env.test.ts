@@ -33,19 +33,23 @@ describe('loadEnv', () => {
     ).toThrow(/real secret/);
   });
 
-  it('defaults to log senders and in-process workers', () => {
+  it('defaults to the log mailer and in-process workers', () => {
     const env = loadEnv(valid);
-    expect(env.SMS_PROVIDER).toBe('log');
     expect(env.EMAIL_PROVIDER).toBe('log');
+    expect(env.SMTP_PORT).toBe(587);
+    expect(env.SMTP_SECURE).toBe(false);
     expect(env.RUN_WORKERS).toBe(true);
     expect(loadEnv({ ...valid, RUN_WORKERS: 'false' }).RUN_WORKERS).toBe(false);
   });
 
-  it('requires provider credentials once a real provider is chosen', () => {
-    expect(() => loadEnv({ ...valid, SMS_PROVIDER: 'pindo' })).toThrow(/PINDO_API_TOKEN/);
-    expect(() => loadEnv({ ...valid, EMAIL_PROVIDER: 'resend' })).toThrow(/RESEND_API_KEY/);
-    expect(loadEnv({ ...valid, SMS_PROVIDER: 'pindo', PINDO_API_TOKEN: 't' }).SMS_PROVIDER).toBe(
-      'pindo',
-    );
+  it('requires an SMTP host once SMTP is chosen', () => {
+    expect(() => loadEnv({ ...valid, EMAIL_PROVIDER: 'smtp' })).toThrow(/SMTP_HOST/);
+    const env = loadEnv({
+      ...valid,
+      EMAIL_PROVIDER: 'smtp',
+      SMTP_HOST: 'localhost',
+      SMTP_PORT: '1025',
+    });
+    expect(env.SMTP_PORT).toBe(1025);
   });
 });
