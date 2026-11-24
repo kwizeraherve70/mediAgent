@@ -19,6 +19,11 @@ import { createAuthRepo } from '@/modules/auth/repo';
 import { createAuthRouter } from '@/modules/auth/routes';
 import { createAvailabilityRouter } from '@/modules/availability/routes';
 import { createAvailabilityService } from '@/modules/availability/service';
+import {
+  createLocalConversationEvents,
+  type ConversationEvents,
+} from '@/modules/conversations/events';
+import { createConversationsRouter } from '@/modules/conversations/routes';
 import { createConversationsService } from '@/modules/conversations/service';
 import { createDepartmentsRepo } from '@/modules/departments/repo';
 import { createDepartmentsRouter } from '@/modules/departments/routes';
@@ -63,6 +68,13 @@ export interface ApiRouterDeps {
   signalOutbox: OutboxSignal;
   /** The booking assistant, or null when no Groq key is configured (chat answers 503). */
   agent: Agent | null;
+  /**
+   * Live conversation changes (patient chat, reception inbox). Pass the same bus the agent's
+   * services publish to; defaults to one inside this process.
+   */
+  conversationEvents?: ConversationEvents;
+  /** How long a live stream stays open before the client reconnects (tests shorten it). */
+  liveStreamMaxMs?: number;
 }
 
 /** Wires repositories, shared middleware, and every feature module under /api/v1. */
@@ -105,6 +117,13 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   const publicBooking = createPublicBookingService({
     repo: createPublicBookingRepo(deps.prisma),
   });
+  const conversationEvents = deps.conversationEvents ?? createLocalConversationEvents();
+  const conversations = createConversationsService({
+    prisma: deps.prisma,
+    clock: deps.clock,
+    events: conversationEvents,
+    audit,
+  });
 
   // Every tenant-scoped router sits behind authenticate + tenant.
   const tenantRouter = Router({ mergeParams: true });
@@ -116,6 +135,15 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   tenantRouter.use('/appointments', createAppointmentsRouter(appointments));
   tenantRouter.use('/patients', createPatientsRouter(patients));
   tenantRouter.use('/notifications', createNotificationsRouter(notifications));
+  tenantRouter.use(
+    '/conversations',
+    createConversationsRouter({
+      service: conversations,
+      events: conversationEvents,
+      logger: deps.logger,
+      streamMaxMs: deps.liveStreamMaxMs,
+    }),
+  );
   tenantRouter.use('/', createHospitalsRouter(hospitalsDeps));
 
   const router = Router();
@@ -147,7 +175,9 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     createWebChatRouter({
       agent: deps.agent,
       directory: publicBooking,
-      conversations: createConversationsService({ prisma: deps.prisma, clock: deps.clock }),
+      conversations,
+      events: conversationEvents,
+      streamMaxMs: deps.liveStreamMaxMs,
       signer: deps.signer,
       rateLimiter: deps.rateLimiter,
       logger: deps.logger,

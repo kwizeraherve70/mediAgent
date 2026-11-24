@@ -10,12 +10,22 @@ import { Button } from '@/components/ui/Button';
 
 interface ChatComposerProps {
   disabled: boolean;
+  /** Defaults suit the patient chat; the reception inbox passes its own. */
+  id?: string;
+  label?: string;
+  placeholder?: string;
   /** Resolves false when the message could not be sent (it then stays in the box). */
   onSend: (text: string) => Promise<boolean>;
 }
 
 /** The message box. Enter sends, Shift+Enter starts a new line. */
-export function ChatComposer({ disabled, onSend }: ChatComposerProps) {
+export function ChatComposer({
+  disabled,
+  onSend,
+  id = 'chat-message',
+  label,
+  placeholder,
+}: ChatComposerProps) {
   const t = useTranslations('chat');
   const [text, setText] = useState('');
 
@@ -39,15 +49,15 @@ export function ChatComposer({ disabled, onSend }: ChatComposerProps) {
       onSubmit={(e) => void submit(e)}
       className="sticky bottom-0 flex items-end gap-2 rounded-xl border border-line bg-surface p-2 shadow-sm"
     >
-      <label htmlFor="chat-message" className="sr-only">
-        {t('messageLabel')}
+      <label htmlFor={id} className="sr-only">
+        {label ?? t('messageLabel')}
       </label>
       <textarea
-        id="chat-message"
+        id={id}
         rows={1}
         value={text}
         maxLength={CHAT_MESSAGE_MAX_LENGTH}
-        placeholder={t('placeholder')}
+        placeholder={placeholder ?? t('placeholder')}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
         className="max-h-40 min-h-11 flex-1 resize-none rounded-lg bg-transparent px-3 py-2.5 text-base text-ink placeholder:text-ink-muted focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"

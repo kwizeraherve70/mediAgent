@@ -125,26 +125,31 @@ async function request<T>(path: string, options: RequestOptions, canRetry: boole
 }
 
 /**
- * POSTs and reads a server-sent-events reply, calling `onEvent` with each event's JSON.
- * Errors before the stream starts are thrown as `ApiError`, like `api()`.
+ * Opens a server-sent-events response (a POST reply stream, or a GET live stream) and calls
+ * `onEvent` with each event's JSON until the server ends it or `signal` aborts it (an abort
+ * resolves quietly). Errors before the stream starts are thrown as `ApiError`, like `api()`.
  */
 export async function apiStream(
   path: string,
-  options: { body: unknown; headers?: Record<string, string> },
+  options: {
+    method?: 'GET' | 'POST';
+    body?: unknown;
+    headers?: Record<string, string>;
+    signal?: AbortSignal;
+  },
   onEvent: (event: unknown) => void,
 ): Promise<void> {
+  const method = options.method ?? 'POST';
   const send = () => {
-    const headers: Record<string, string> = {
-      ...options.headers,
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-    };
+    const headers: Record<string, string> = { ...options.headers, Accept: 'text/event-stream' };
+    if (method === 'POST') headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     return fetch(`${API_URL}${path}`, {
-      method: 'POST',
+      method,
       headers,
       credentials: 'include',
-      body: JSON.stringify(options.body),
+      signal: options.signal,
+      ...(method === 'POST' && { body: JSON.stringify(options.body ?? {}) }),
     });
   };
 
@@ -153,6 +158,7 @@ export async function apiStream(
     res = await send();
     if (res.status === 401 && accessToken && (await refreshSession())) res = await send();
   } catch {
+    if (options.signal?.aborted) return;
     throw new ApiError(0, 'NETWORK', 'Network error');
   }
   if (!res.ok || !res.body) {
@@ -185,6 +191,7 @@ export async function apiStream(
       }
     }
   } catch {
+    if (options.signal?.aborted) return;
     throw new ApiError(0, 'NETWORK', 'Network error');
   }
 }

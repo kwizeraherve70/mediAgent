@@ -28,6 +28,8 @@ export interface ChatMessageDto {
   role: ChatRole;
   content: string;
   createdAt: string;
+  /** SYSTEM lines only: the event they record (`STAFF_JOINED`, `STAFF_LEFT`, `CLOSED`). */
+  event?: string;
 }
 
 export interface ChatConversationDto {
@@ -92,3 +94,13 @@ export type ChatStreamEvent =
   | { type: 'waiting'; conversation: ChatConversationDto }
   | { type: 'error'; code: string; message: string }
   | { type: 'done' };
+
+/**
+ * Server-sent events of `GET …/chat/conversations/:id/events`: what happens in the conversation
+ * outside the patient's own requests (a receptionist joins, writes, leaves, or closes it). The
+ * stream closes by itself after a while; the client reconnects and reads the history again.
+ */
+export type ChatLiveEvent =
+  | { type: 'ready' }
+  | { type: 'message'; message: ChatMessageDto }
+  | { type: 'conversation'; conversation: ChatConversationDto };

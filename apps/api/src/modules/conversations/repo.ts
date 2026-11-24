@@ -7,7 +7,31 @@ export interface NewMessage {
   content: string;
   toolCalls?: Prisma.InputJsonValue;
   authorUserId?: string;
+  /** Guardrail (ASSISTANT) or event (SYSTEM) code. */
+  event?: string;
 }
+
+/** What the inbox list shows of a conversation. */
+export const inboxConversationInclude = {
+  patient: { select: { id: true, fullName: true, email: true } },
+  assignedUser: { select: { id: true, fullName: true } },
+  messages: {
+    select: { role: true, content: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 1,
+  },
+} satisfies Prisma.ConversationInclude;
+export type InboxConversationRow = Prisma.ConversationGetPayload<{
+  include: typeof inboxConversationInclude;
+}>;
+
+export const inboxMessageInclude = {
+  authorUser: { select: { id: true, fullName: true } },
+} satisfies Prisma.MessageInclude;
+export type InboxMessageRow = Prisma.MessageGetPayload<{ include: typeof inboxMessageInclude }>;
+
+/** Most conversations an inbox view lists at once. */
+const INBOX_LIMIT = 100;
 
 /** Conversation queries. Every query filters by hospitalId (Invariant 4). */
 export function createConversationsRepo(db: Db) {
@@ -56,9 +80,47 @@ export function createConversationsRepo(db: Db) {
           content: message.content,
           toolCalls: message.toolCalls,
           authorUserId: message.authorUserId,
+          event: message.event,
           createdAt: at,
         },
       }),
+
+    /** Compare-and-set on the state; true when this call made the change. */
+    transition: async (
+      hospitalId: string,
+      id: string,
+      where: Prisma.ConversationWhereInput,
+      data: Prisma.ConversationUncheckedUpdateManyInput,
+    ) =>
+      (await db.conversation.updateMany({ where: { ...where, id, hospitalId }, data })).count === 1,
+
+    findInboxConversation: (hospitalId: string, id: string) =>
+      db.conversation.findFirst({ where: { id, hospitalId }, include: inboxConversationInclude }),
+
+    listInbox: (hospitalId: string, where: Prisma.ConversationWhereInput) =>
+      db.conversation.findMany({
+        where: { ...where, hospitalId },
+        include: inboxConversationInclude,
+        orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+        take: INBOX_LIMIT,
+      }),
+
+    findInboxMessage: (hospitalId: string, id: string) =>
+      db.message.findFirst({ where: { id, hospitalId }, include: inboxMessageInclude }),
+
+    findMessage: (hospitalId: string, id: string) =>
+      db.message.findFirst({ where: { id, hospitalId } }),
+
+    /** The latest `limit` messages with their authors, oldest first. */
+    listInboxMessages: async (hospitalId: string, conversationId: string, limit: number) =>
+      (
+        await db.message.findMany({
+          where: { hospitalId, conversationId },
+          include: inboxMessageInclude,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: limit,
+        })
+      ).reverse(),
 
     /** The latest `limit` messages, oldest first. */
     listRecentMessages: async (hospitalId: string, conversationId: string, limit: number) =>

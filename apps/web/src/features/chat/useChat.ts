@@ -7,6 +7,7 @@ import {
   VISITOR_TOKEN_HEADER,
   type ChatConversationDto,
   type ChatHistoryResponse,
+  type ChatLiveEvent,
   type ChatMessageDto,
   type ChatStreamEvent,
   type ChatUiDto,
@@ -49,6 +50,14 @@ export interface ChatState {
   error: unknown;
 }
 
+/** Adds messages not shown yet, in time order (the live stream and the reply can both carry one). */
+function merge(current: ChatMessageDto[], incoming: ChatMessageDto[]): ChatMessageDto[] {
+  const known = new Set(current.map((m) => m.id));
+  const fresh = incoming.filter((m) => !known.has(m.id));
+  if (fresh.length === 0) return current;
+  return [...current, ...fresh].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 const initial: ChatState = {
   status: 'starting',
   conversation: null,
@@ -66,6 +75,8 @@ export function useChat(slug: string) {
   const [state, setState] = useState<ChatState>(initial);
   const stored = useRef<Stored | null>(null);
   const base = `/public/hospitals/${slug}/chat/conversations`;
+  const conversationId = state.conversation?.id ?? null;
+  const open = state.conversation !== null && state.conversation.state !== 'CLOSED';
 
   const startNew = useCallback(async () => {
     setState({ ...initial });
@@ -124,7 +135,7 @@ export function useChat(slug: string) {
         setState((s) => {
           switch (event.type) {
             case 'accepted':
-              return { ...s, pending: null, messages: [...s.messages, event.message] };
+              return { ...s, pending: null, messages: merge(s.messages, [event.message]) };
             case 'progress':
               return { ...s, progress: event.tool };
             case 'reply':
@@ -132,7 +143,7 @@ export function useChat(slug: string) {
                 ...s,
                 progress: null,
                 conversation: event.conversation,
-                messages: [...s.messages, event.message],
+                messages: merge(s.messages, [event.message]),
                 ui: event.ui,
                 emergencyIds: event.emergency
                   ? [...s.emergencyIds, event.message.id]
@@ -165,6 +176,59 @@ export function useChat(slug: string) {
     },
     [base],
   );
+
+  // Live: a receptionist's lines and state changes arrive without the patient writing. The
+  // stream ends now and then; on every (re)connect the history is read again to fill any gap.
+  useEffect(() => {
+    const current = stored.current;
+    if (!open || !conversationId || current?.conversationId !== conversationId) return;
+    const controller = new AbortController();
+    const headers = { [VISITOR_TOKEN_HEADER]: current.visitorToken };
+    let failures = 0;
+
+    const catchUp = () =>
+      api<ChatHistoryResponse>(`${base}/${conversationId}/messages`, { auth: false, headers })
+        .then((history) =>
+          setState((s) => ({
+            ...s,
+            conversation: history.conversation,
+            messages: merge(s.messages, history.messages),
+          })),
+        )
+        .catch(() => undefined);
+
+    const onEvent = (raw: unknown) => {
+      const event = raw as ChatLiveEvent;
+      if (event.type === 'ready') {
+        failures = 0;
+        void catchUp();
+      } else if (event.type === 'message') {
+        setState((s) => ({ ...s, messages: merge(s.messages, [event.message]) }));
+      } else {
+        setState((s) => ({ ...s, conversation: event.conversation }));
+      }
+    };
+
+    void (async () => {
+      while (!controller.signal.aborted) {
+        try {
+          await apiStream(
+            `${base}/${conversationId}/events`,
+            { method: 'GET', headers, signal: controller.signal },
+            onEvent,
+          );
+        } catch (error) {
+          // A conversation that no longer exists (or was closed and pruned): stop listening.
+          if (error instanceof ApiError && error.status >= 400 && error.status < 500) return;
+          failures += 1;
+        }
+        if (controller.signal.aborted) return;
+        const pause = failures === 0 ? 500 : Math.min(30_000, 1000 * 2 ** failures);
+        await new Promise((resolve) => setTimeout(resolve, pause));
+      }
+    })();
+    return () => controller.abort();
+  }, [base, conversationId, open]);
 
   return { state, send, startNew };
 }

@@ -7,5 +7,6 @@ export * from './directory';
 export * from './error';
 export * from './health';
 export * from './hospital';
+export * from './inbox';
 export * from './notifications';
 export * from './patients';

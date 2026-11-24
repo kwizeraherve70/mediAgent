@@ -179,7 +179,8 @@
       "newBooking": "Nouvelle réservation",
       "patients": "Patients",
       "mySchedule": "Mon planning",
-      "notifications": "Messages"
+      "notifications": "Messages",
+      "inbox": "Messagerie"
     },
     "shell": {
       "openMenu": "Ouvrir le menu",
@@ -572,6 +573,10 @@
     "notifications": {
       "title": "Messages aux patients",
       "description": "Confirmations et rappels envoyés aux patients par e-mail. Renvoyez ici un message qui a échoué."
+    },
+    "inbox": {
+      "title": "Conversations",
+      "description": "Les échanges de l'assistant avec les patients, en direct. Intervenez quand un patient a besoin d'une personne, puis rendez la main."
     }
   },
   "doctorSchedule": {
@@ -665,6 +670,96 @@
     "unavailable": "L’assistant n’est pas disponible pour le moment. Vous pouvez toujours réserver en ligne.",
     "bookInstead": "Réserver en ligne",
     "tryAgain": "Réessayer",
-    "disclaimer": "L’assistant aide uniquement pour les rendez-vous. Il ne peut pas donner de conseils médicaux."
+    "disclaimer": "L’assistant aide uniquement pour les rendez-vous. Il ne peut pas donner de conseils médicaux.",
+    "events": {
+      "STAFF_JOINED": "Un réceptionniste a rejoint la conversation.",
+      "STAFF_LEFT": "L'assistant répond de nouveau.",
+      "CLOSED": "Cette conversation est fermée."
+    }
+  },
+  "inbox": {
+    "viewsLabel": "Afficher les conversations",
+    "views": {
+      "attention": "Besoin d’une personne",
+      "recent": "Toutes ouvertes",
+      "review": "À relire",
+      "closed": "Fermées"
+    },
+    "viewHints": {
+      "attention": "Patients qui attendent l'accueil, et conversations prises en charge. Les urgences d'abord.",
+      "recent": "Toutes les conversations ouvertes, les plus récentes d'abord. Suivez ce que fait l'assistant.",
+      "review": "Conversations où un contrôle de sécurité a remplacé une réponse ou où l'assistant a échoué. Lisez-les, puis marquez-les relues.",
+      "closed": "Conversations fermées."
+    },
+    "empty": {
+      "attention": "Personne n'attend l'accueil.",
+      "recent": "Aucune conversation ouverte.",
+      "review": "Rien à relire.",
+      "closed": "Aucune conversation fermée."
+    },
+    "live": {
+      "connecting": "Connexion…",
+      "live": "En direct",
+      "offline": "Reconnexion…"
+    },
+    "visitor": "Visiteur (non connecté)",
+    "unnamedPatient": "Patient (nom inconnu)",
+    "handledBy": "Avec {name}",
+    "states": {
+      "AI": "Assistant",
+      "HUMAN": "Avec l'accueil",
+      "CLOSED": "Fermée"
+    },
+    "reasons": {
+      "EMERGENCY": "Urgence",
+      "PATIENT_REQUEST": "Demande une personne",
+      "OUT_OF_SCOPE": "Hors du rôle de l'assistant",
+      "LOW_CONFIDENCE": "Assistant incertain"
+    },
+    "flags": {
+      "EMERGENCY": "Consignes d'urgence affichées",
+      "UNSAFE_REPLY_REPLACED": "Réponse médicale bloquée",
+      "BOOKING_CLAIM_REPLACED": "Fausse confirmation bloquée",
+      "TURN_FAILED": "L'assistant n'a pas répondu"
+    },
+    "channels": {
+      "WEB": "Chat web",
+      "WHATSAPP": "WhatsApp",
+      "VOICE": "Téléphone"
+    },
+    "roles": {
+      "PATIENT": "Patient",
+      "ASSISTANT": "Assistant",
+      "STAFF": "Accueil",
+      "SYSTEM": "Note"
+    },
+    "locales": {
+      "en": "Anglais",
+      "rw": "Kinyarwanda",
+      "fr": "Français"
+    },
+    "language": "Langue de la conversation : {language}",
+    "conversationLabel": "Conversation",
+    "pickConversation": "Choisissez une conversation pour la lire.",
+    "backToList": "Toutes les conversations",
+    "threadLabel": "Messages",
+    "noMessages": "Aucun message pour le moment.",
+    "takeOver": "Prendre la main",
+    "handBack": "Rendre la main à l'assistant",
+    "markReviewed": "Marquer comme relue",
+    "close": "Fermer la conversation",
+    "replyLabel": "Votre réponse au patient",
+    "replyPlaceholder": "Écrire au patient…",
+    "aiNote": "L'assistant répond. Prenez la main pour écrire vous-même au patient.",
+    "assignedNote": "Un autre réceptionniste gère cette conversation. Rendez d'abord la main s'il est absent.",
+    "closedNote": "Cette conversation est fermée. Le patient peut en commencer une nouvelle.",
+    "events": {
+      "STAFF_JOINED": "{name} a pris la main",
+      "STAFF_LEFT": "{name} a rendu la main à l'assistant",
+      "CLOSED": "{name} a fermé la conversation"
+    },
+    "toolCalls": "{count, plural, one {# outil utilisé} other {# outils utilisés}}",
+    "toolOk": "réussi",
+    "toolFailed": "échec {error}"
   }
 }

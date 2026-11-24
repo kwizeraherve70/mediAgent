@@ -40,7 +40,16 @@ export function ChatThread({
     <div className="flex flex-col gap-3">
       <ol aria-live="polite" aria-label={t('threadLabel')} className="flex flex-col gap-3">
         {messages.map((message) => {
+          if (message.role === 'SYSTEM') {
+            const known = message.event && t.has(`events.${message.event}` as never);
+            return (
+              <li key={message.id} className="text-center text-sm text-ink-muted">
+                {known ? t(`events.${message.event}` as never) : message.content}
+              </li>
+            );
+          }
           const mine = message.role === 'PATIENT';
+          const staff = message.role === 'STAFF';
           const emergency = emergencyIds.includes(message.id);
           return (
             <li key={message.id} className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
@@ -48,11 +57,21 @@ export function ChatThread({
                 className={cn(
                   'max-w-[85%] rounded-2xl px-4 py-2.5 text-base whitespace-pre-wrap',
                   mine && 'rounded-br-md bg-brand-700 text-white',
-                  !mine && !emergency && 'rounded-bl-md border border-line bg-surface text-ink',
+                  !mine &&
+                    !emergency &&
+                    !staff &&
+                    'rounded-bl-md border border-line bg-surface text-ink',
+                  staff && 'rounded-bl-md border border-info/30 bg-info/5 text-ink',
                   emergency && 'rounded-bl-md border-2 border-danger bg-danger/5 text-ink',
                 )}
               >
-                <span className="sr-only">{author(message.role)}: </span>
+                {staff ? (
+                  <span className="mb-1 block text-xs font-semibold text-info">
+                    {author(message.role)}
+                  </span>
+                ) : (
+                  <span className="sr-only">{author(message.role)}: </span>
+                )}
                 {emergency && (
                   <span className="mb-1 flex items-center gap-1.5 font-semibold text-danger">
                     <AlertTriangle aria-hidden="true" className="size-4" />

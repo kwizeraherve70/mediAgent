@@ -1,12 +1,17 @@
-import { Router, type Request, type RequestHandler, type Response } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
 
-import type { ConversationModel as Conversation, Prisma } from '@mediagent/db';
+import type {
+  ConversationModel as Conversation,
+  MessageModel as Message,
+  Prisma,
+} from '@mediagent/db';
 import {
   hospitalSlugSchema,
   sendChatMessageSchema,
   startChatSchema,
   VISITOR_TOKEN_HEADER,
   type ChatHistoryResponse,
+  type ChatLiveEvent,
   type ChatStreamEvent,
   type StartChatResponse,
 } from '@mediagent/shared';
@@ -16,7 +21,9 @@ import { AppError } from '@/lib/errors';
 import type { TokenSigner } from '@/lib/jwt';
 import type { Logger } from '@/lib/logger';
 import type { RateLimiter } from '@/lib/rate-limiter';
+import { openEventStream } from '@/lib/sse';
 import { rateLimit } from '@/middleware/rate-limit';
+import type { ConversationEvents } from '@/modules/conversations/events';
 import {
   toChatConversationDto,
   toChatMessageDto,
@@ -29,13 +36,38 @@ export interface WebChatDeps {
   agent: Agent | null;
   directory: PublicBookingService;
   conversations: ConversationsService;
+  /** Live changes, for the patient's events stream (a receptionist's replies). */
+  events: ConversationEvents;
+  /** How long a live stream stays open before the browser reconnects. */
+  streamMaxMs?: number;
   signer: TokenSigner;
   rateLimiter: RateLimiter;
   logger: Logger;
 }
 
-/** Keeps proxies from closing a quiet stream while the model thinks. */
-const HEARTBEAT_MS = 15_000;
+/** A live stream ends after this long; the browser reconnects and reads the history again. */
+const LIVE_STREAM_MAX_MS = 10 * 60_000;
+/** Hand-back note: at most this many lines, each shortened to this many characters. */
+const HANDOVER_LINES = 16;
+const HANDOVER_LINE_LENGTH = 400;
+
+/**
+ * What the assistant missed while a receptionist handled the chat: the lines since its last
+ * reply, if the chat was handed back since then. Null when there is nothing to tell.
+ */
+export function handoverTranscript(messages: Message[], currentMessageId: string): string | null {
+  const lastReply = messages.findLastIndex((m) => m.role === 'ASSISTANT');
+  const missed = messages.slice(lastReply + 1).filter((m) => m.id !== currentMessageId);
+  if (!missed.some((m) => m.role === 'SYSTEM' && m.event === 'STAFF_LEFT')) return null;
+  const lines = missed
+    .filter((m) => m.role === 'PATIENT' || m.role === 'STAFF')
+    .map((m) => {
+      const text = m.content.replace(/\s+/g, ' ').trim().slice(0, HANDOVER_LINE_LENGTH);
+      return `${m.role === 'PATIENT' ? 'Patient' : 'Reception'}: ${text}`;
+    })
+    .slice(-HANDOVER_LINES);
+  return lines.length > 0 ? lines.join('\n') : null;
+}
 
 const agentUnavailable = () =>
   new AppError(
@@ -50,11 +82,13 @@ const agentUnavailable = () =>
  *   POST /conversations                              start (visitor token returned once)
  *   GET  /conversations/:conversationId/messages      history
  *   POST /conversations/:conversationId/messages      send; answers with server-sent events
+ *   GET  /conversations/:conversationId/events        live: a receptionist's replies and state
  * Ownership is the visitor token (`x-visitor-token`); a patient access token, when sent, links
  * the conversation to that verified patient.
  */
 export function createWebChatRouter(deps: WebChatDeps): Router {
-  const { agent, directory, conversations, signer, logger } = deps;
+  const { agent, directory, conversations, events, signer, logger } = deps;
+  const streamMaxMs = deps.streamMaxMs ?? LIVE_STREAM_MAX_MS;
 
   const hospitalOf = (req: Request) =>
     directory.hospitalBySlug(hospitalSlugSchema.parse(req.params.slug));
@@ -126,7 +160,7 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
       throw new AppError('TURN_IN_PROGRESS', 409, 'Please wait for the reply to your last message');
     }
 
-    const stream = openEventStream(res);
+    const stream = openEventStream<ChatStreamEvent>(res);
     try {
       const patientMessage = await conversations.addMessage(hospital.id, conversation.id, {
         role: 'PATIENT',
@@ -143,6 +177,10 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
       // Identity for the agent: the verified patient only when this request proves it.
       const verifiedPatient =
         conversation.patientId && conversation.patientId === patientId ? patientId : null;
+      const handover = handoverTranscript(
+        await conversations.history(hospital.id, conversation.id),
+        patientMessage.id,
+      );
       const result = await agent.runTurn({
         conversation: {
           id: conversation.id,
@@ -156,6 +194,7 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
           ? await conversations.patientName(hospital.id, verifiedPatient)
           : null,
         text,
+        ...(handover && { handover }),
         onProgress: (tool) => stream.send({ type: 'progress', tool }),
       });
 
@@ -165,7 +204,11 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
         ...(result.toolLog.length > 0 && {
           toolCalls: result.toolLog as unknown as Prisma.InputJsonValue,
         }),
+        ...(result.guardrail && { event: result.guardrail }),
       });
+      if (result.guardrail) {
+        await conversations.flagForReview(hospital.id, conversation.id, result.guardrail);
+      }
       const latest = await conversations.get(hospital.id, conversation.id);
       stream.send({
         type: 'reply',
@@ -189,8 +232,39 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
       await release().catch((err: unknown) =>
         logger.error({ err, conversationId: conversation.id }, 'failed to release chat turn'),
       );
+      stream.send({ type: 'done' });
       stream.close();
     }
+  };
+
+  /** What happens in the conversation outside the patient's own requests, live. */
+  const live: RequestHandler = async (req, res) => {
+    const hospital = await hospitalOf(req);
+    const conversation = await ownedConversation(req, hospital.id);
+    let unsubscribe = () => undefined as void;
+    const stream = openEventStream<ChatLiveEvent>(res, { onClose: () => unsubscribe() });
+    let queue = Promise.resolve();
+    unsubscribe = events.subscribe(hospital.id, (change) => {
+      if (change.conversationId !== conversation.id) return;
+      queue = queue
+        .then(async () => {
+          if (stream.closed) return;
+          if (change.kind === 'message') {
+            const message = await conversations.message(hospital.id, change.messageId);
+            if (message) stream.send({ type: 'message', message: toChatMessageDto(message) });
+            return;
+          }
+          const latest = await conversations.get(hospital.id, conversation.id);
+          stream.send({ type: 'conversation', conversation: toChatConversationDto(latest) });
+          if (latest.state === 'CLOSED') stream.close();
+        })
+        .catch((error: unknown) =>
+          logger.warn({ err: error, conversationId: conversation.id }, 'chat stream failed'),
+        );
+    });
+    const timer = setTimeout(() => stream.close(), streamMaxMs);
+    res.on('close', () => clearTimeout(timer));
+    stream.send({ type: 'ready' });
   };
 
   const byConversation = (req: Request) => String(req.params.conversationId);
@@ -201,6 +275,11 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
     start,
   );
   router.get('/conversations/:conversationId/messages', history);
+  router.get(
+    '/conversations/:conversationId/events',
+    rateLimit(deps.rateLimiter, { name: 'chat-live', limit: 60, windowSeconds: 600 }),
+    live,
+  );
   router.post(
     '/conversations/:conversationId/messages',
     rateLimit(deps.rateLimiter, { name: 'chat-ip', limit: 40, windowSeconds: 600 }),
@@ -213,28 +292,4 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
     send,
   );
   return router;
-}
-
-/** Server-sent events over the response; every stream ends with a `done` event. */
-function openEventStream(res: Response) {
-  res.status(200);
-  res.set({
-    'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-cache, no-transform',
-    Connection: 'keep-alive',
-    'X-Accel-Buffering': 'no',
-  });
-  res.flushHeaders();
-  const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
-  const send = (event: ChatStreamEvent) => {
-    if (!res.writableEnded) res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
-  };
-  return {
-    send,
-    close() {
-      clearInterval(heartbeat);
-      send({ type: 'done' });
-      res.end();
-    },
-  };
 }

@@ -179,7 +179,8 @@
       "newBooking": "New booking",
       "patients": "Patients",
       "mySchedule": "My schedule",
-      "notifications": "Messages"
+      "notifications": "Messages",
+      "inbox": "Inbox"
     },
     "shell": {
       "openMenu": "Open menu",
@@ -572,6 +573,10 @@
     "notifications": {
       "title": "Patient messages",
       "description": "Confirmations and reminders emailed to patients. Send a failed message again from here."
+    },
+    "inbox": {
+      "title": "Conversations",
+      "description": "The assistant's chats with patients, live. Step in when a patient needs a person, then hand the chat back."
     }
   },
   "doctorSchedule": {
@@ -665,6 +670,96 @@
     "unavailable": "The assistant is not available right now. You can still book online.",
     "bookInstead": "Book online",
     "tryAgain": "Try again",
-    "disclaimer": "The assistant only helps with appointments. It cannot give medical advice."
+    "disclaimer": "The assistant only helps with appointments. It cannot give medical advice.",
+    "events": {
+      "STAFF_JOINED": "A receptionist joined the chat.",
+      "STAFF_LEFT": "The assistant is answering again.",
+      "CLOSED": "This chat was closed."
+    }
+  },
+  "inbox": {
+    "viewsLabel": "Show conversations",
+    "views": {
+      "attention": "Needs a person",
+      "recent": "All open",
+      "review": "To review",
+      "closed": "Closed"
+    },
+    "viewHints": {
+      "attention": "Patients waiting for reception, and chats someone is handling. Emergencies first.",
+      "recent": "Every open chat, latest first. Watch what the assistant is doing.",
+      "review": "Chats where a safety check changed a reply or a turn failed. Read them, then mark them reviewed.",
+      "closed": "Chats that were closed."
+    },
+    "empty": {
+      "attention": "No one is waiting for reception.",
+      "recent": "No open chats.",
+      "review": "Nothing to review.",
+      "closed": "No closed chats."
+    },
+    "live": {
+      "connecting": "Connecting…",
+      "live": "Live",
+      "offline": "Reconnecting…"
+    },
+    "visitor": "Visitor (not signed in)",
+    "unnamedPatient": "Patient (no name yet)",
+    "handledBy": "With {name}",
+    "states": {
+      "AI": "Assistant",
+      "HUMAN": "With reception",
+      "CLOSED": "Closed"
+    },
+    "reasons": {
+      "EMERGENCY": "Emergency",
+      "PATIENT_REQUEST": "Asked for a person",
+      "OUT_OF_SCOPE": "Outside what the assistant does",
+      "LOW_CONFIDENCE": "Assistant unsure"
+    },
+    "flags": {
+      "EMERGENCY": "Emergency guidance shown",
+      "UNSAFE_REPLY_REPLACED": "Medical reply blocked",
+      "BOOKING_CLAIM_REPLACED": "Wrong \"booked\" reply blocked",
+      "TURN_FAILED": "Assistant failed to answer"
+    },
+    "channels": {
+      "WEB": "Web chat",
+      "WHATSAPP": "WhatsApp",
+      "VOICE": "Phone"
+    },
+    "roles": {
+      "PATIENT": "Patient",
+      "ASSISTANT": "Assistant",
+      "STAFF": "Reception",
+      "SYSTEM": "Note"
+    },
+    "locales": {
+      "en": "English",
+      "rw": "Kinyarwanda",
+      "fr": "French"
+    },
+    "language": "Chat language: {language}",
+    "conversationLabel": "Conversation",
+    "pickConversation": "Choose a conversation to read it.",
+    "backToList": "All conversations",
+    "threadLabel": "Messages",
+    "noMessages": "No messages yet.",
+    "takeOver": "Take over",
+    "handBack": "Hand back to assistant",
+    "markReviewed": "Mark reviewed",
+    "close": "Close chat",
+    "replyLabel": "Your reply to the patient",
+    "replyPlaceholder": "Write to the patient…",
+    "aiNote": "The assistant is answering. Take over to write to the patient yourself.",
+    "assignedNote": "Another receptionist is handling this chat. Hand it back first if they are away.",
+    "closedNote": "This chat is closed. The patient can start a new one.",
+    "events": {
+      "STAFF_JOINED": "{name} took over",
+      "STAFF_LEFT": "{name} handed back to the assistant",
+      "CLOSED": "{name} closed the chat"
+    },
+    "toolCalls": "{count, plural, one {# tool used} other {# tools used}}",
+    "toolOk": "worked",
+    "toolFailed": "failed {error}"
   }
 }

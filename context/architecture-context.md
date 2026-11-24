@@ -44,7 +44,7 @@ apps/
 │       │   └── (dashboard)/     /dashboard/admin|reception|doctor, /platform
 │       ├── features/<feature>/  auth, dashboard, hospital, departments, doctors, schedule, staff, appointments (shared
 │       │                        staff/patient hooks + board + dialogs), booking (public flow), patient-session, patients,
-│       │                        reception (built); chat, inbox (planned) — UI + api.ts hooks
+│       │                        reception, chat, inbox (built) — UI + api.ts hooks
 │       ├── components/ui/       primitives: Button, Input/Textarea/Select/Checkbox, Field, Card, Badge, Alert, Dialog, Table, Spinner
 │       ├── components/layout/   AppShell (sidebar + topbar), AuthLayout, PublicHeader
 │       ├── components/providers/ StaffProviders (QueryClient + AuthProvider), PatientProviders (QueryClient + PatientSessionProvider)
@@ -71,7 +71,7 @@ apps/
         ├── middleware/          authenticate, tenant, guards (requireStaff/Patient/SuperAdmin, requireRole), rate-limit, error-handler, not-found
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
         │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments,
-        │                        patients, public-booking, notifications, conversations (service + repo; routes in Phase 6 unit 5) (built);
+        │                        patients, public-booking, notifications, conversations (service, repo, staff inbox routes + SSE, events.ts = live-change bus port) (built);
         │                        reports (planned)
         │                        notifications/: events.ts (outbox writes), planner.ts (pure: event → messages + reminders,
         │                        relevance at send time), templates.ts (en/rw/fr), relay / delivery / dispatch services,
@@ -81,7 +81,7 @@ apps/
         │                        file + context.ts: AgentSession, defineTool, approval rule, 24-hour local times),
         │                        prompts/ (system prompt builder + en/rw/fr packs of fixed texts), guardrails/ (emergency,
         │                        medical-advice reminder, medicine/dose reply check, false "booked" claim check)
-        ├── channels/            web.ts (web chat: start, history, SSE turn; built); whatsapp.ts, voice.ts (planned)
+        ├── channels/            web.ts (web chat: start, history, SSE turn, live SSE stream; built); whatsapp.ts, voice.ts (planned)
         ├── jobs/                workers.ts (BullMQ workers + repeatable schedulers), background.ts (wires the pipeline),
         │                        expire-holds.ts (run by the maintenance sweep)
         ├── types/               auth.ts (AuthContext, TenantContext), express.d.ts (req.auth, req.tenant)
@@ -131,7 +131,7 @@ Import alias: `@/` → `src/` in each app. Packages are imported as `@mediagent/
 | OutboxEvent · Notification        | type, payload, attempts, processedAt · kind, status, dedupeKey, scheduledFor, channel, masked recipient, attempts                                                                                                                                                                                                                                    |
 | AuditLog · RefreshToken · OtpCode | Built in Phase 1 (see below)                                                                                                                                                                                                                                                                                                                         |
 
-**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Migration `appointments` (Phase 3): Appointment, AppointmentEvent, the `btree_gist` extension, and the exclusion constraint. Migration `notifications` (Phase 5): OutboxEvent, Notification (the notification log), `NotificationKind` and `NotificationStatus` enums. Migration `conversations` (Phase 6): Conversation, Message (composite FKs to patients and conversations, so no row can mix hospitals). LangGraph's checkpointer keeps the agent's working state in its own schema `langgraph` (created by `PostgresSaver.setup()` under an advisory lock, not by Prisma); thread id = `Conversation.id`. Migration `conversation_turn_lock` (Phase 6): `conversations.turn_locked_until`.
+**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Migration `appointments` (Phase 3): Appointment, AppointmentEvent, the `btree_gist` extension, and the exclusion constraint. Migration `notifications` (Phase 5): OutboxEvent, Notification (the notification log), `NotificationKind` and `NotificationStatus` enums. Migration `conversations` (Phase 6): Conversation, Message (composite FKs to patients and conversations, so no row can mix hospitals). LangGraph's checkpointer keeps the agent's working state in its own schema `langgraph` (created by `PostgresSaver.setup()` under an advisory lock, not by Prisma); thread id = `Conversation.id`. Migration `conversation_turn_lock` (Phase 6): `conversations.turn_locked_until`. Migration `conversation_review` (Phase 7): `conversations.review_flag / reviewed_at / reviewed_by_user_id` (AI monitoring) and `messages.event` (the guardrail on an ASSISTANT line, the event of a SYSTEM line; CHECK: SYSTEM lines always have one).
 
 - **Phase 2 conventions:** times of day are minutes since local midnight (0–1440) in the hospital timezone, and weekdays are ISO (1 = Monday … 7 = Sunday). Several working ranges per day are allowed. A missing `BookingPolicy` row means the defaults (30 days / 120 min / 5 min).
 - **Composite foreign keys** `(doctor_id, hospital_id)` → `doctors(id, hospital_id)` on working_hours, schedule_breaks, and time_blocks, and `(department_id, hospital_id)` on doctors. The database itself refuses a row that mixes hospitals.
@@ -167,7 +167,7 @@ Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELL
 | `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/accept-invitation`                                                          | Staff auth                             | public                       |
 | `/dashboard`                                                                                                                                    | Redirects by role                      | staff                        |
 | `/dashboard/admin` (overview), `/dashboard/admin/{hospital,departments,doctors,doctors/[doctorId],staff,holidays,policies}` (reports: Phase 10) | Admin                                  | HOSPITAL_ADMIN               |
-| `/dashboard/reception` (day board), `/dashboard/reception/{book,patients,notifications}` (built); `/dashboard/reception/inbox` (Phase 7)        | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
+| `/dashboard/reception` (day board), `/dashboard/reception/{inbox,book,patients,notifications}` (built)                                          | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
 | `/dashboard/doctor` (my schedule: requests + day board), `/dashboard/doctor/availability` (built)                                               | Doctor                                 | DOCTOR                       |
 | `/platform/*`                                                                                                                                   | Super admin                            | SUPER_ADMIN                  |
 | `*`                                                                                                                                             | NotFound                               |                              |
@@ -217,7 +217,26 @@ Nested resource ids from another hospital return **404** (they're looked up with
 
 Replies are sent whole, not token by token, so the reply checks run before the patient sees anything.
 
-Planned: `/api/v1/{conversations,reports}` (staff inbox, Phase 7), `/webhooks/{whatsapp,vapi}`.
+| `GET /conversations/:id/events` | holder of `x-visitor-token`; **live** server-sent events: `ready`, then `message` (any new line, incl. reception's — no staff details) and `conversation` (state). Closes after 10 min or when the conversation closes; the browser reconnects and re-reads the history. 60 opens / 10 min / IP |
+
+**Reception inbox** (`modules/conversations/routes.ts`), under `/api/v1/hospitals/:id/conversations`, RECEPTIONIST and HOSPITAL_ADMIN (super admins too):
+
+| Route                                          | Notes                                                                                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /?view=attention\|recent\|review\|closed` | ≤ 100. attention = HUMAN, or AI with a handoff reason (emergencies first); recent = not closed; review = flagged and not reviewed              |
+| `GET /events`                                  | live SSE for the hospital: `ready`, `message` (with tool calls), `conversation`. Closes after 10 min so access is re-checked on reconnect      |
+| `GET /:cid`                                    | conversation + latest 200 messages with tool calls, guardrail/event codes and staff authors                                                    |
+| `POST /:cid/takeover`                          | AI → HUMAN, assigned to the caller (compare-and-set; 409 `CONVERSATION_ASSIGNED` if a colleague has it; repeat by the same person is harmless) |
+| `POST /:cid/handback`                          | HUMAN → AI by any desk member; clears the handoff reason (409 `NOT_TAKEN_OVER` otherwise)                                                      |
+| `POST /:cid/close`                             | → CLOSED                                                                                                                                       |
+| `POST /:cid/messages` `{ text }`               | STAFF line; only while HUMAN and by the assigned person                                                                                        |
+| `POST /:cid/review`                            | marks the review flag reviewed (409 `NOTHING_TO_REVIEW`)                                                                                       |
+
+Take over, hand back and close write a SYSTEM line (`STAFF_JOINED`, `STAFF_LEFT`, `CLOSED`) and an audit entry (`conversation.takeover|handback|close|reviewed`). After an AI turn, a guardrail result (`EMERGENCY`, `UNSAFE_REPLY_REPLACED`, `BOOKING_CLAIM_REPLACED`, `TURN_FAILED`) is stored on the reply and flags the conversation for review. On the first patient message after a hand-back, the web channel builds a transcript of what the patient and reception said since the assistant's last reply; the agent keeps it in its graph state (`handover`) and adds it to the system prompt (server-written, so never in the patient's turn).
+
+**Live changes:** the conversations service publishes `{ kind: message|conversation, hospitalId, conversationId, messageId? }` after each commit to a `ConversationEvents` bus (`modules/conversations/events.ts`). `server.ts` uses `infra/redis-conversation-events.ts` (local listeners at once + Redis pub/sub channel `mediagent:conversation-changes` for other processes, so one process works with Redis down); tests use the in-process bus. Streams carry ids only through the bus and read what each audience may see.
+
+Planned: `/api/v1/reports`, `/webhooks/{whatsapp,vapi}`.
 
 ## Internationalization Model
 

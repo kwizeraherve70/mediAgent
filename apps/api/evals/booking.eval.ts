@@ -115,4 +115,23 @@ describe.skipIf(!evalsEnabled)('eval: booking', () => {
     expect(moved?.startsAt.toISOString()).toBe(w.at(3, '15:00'));
     expect(allTools(c.turns[0]!.result)).not.toContain('cancelAppointment');
   });
+
+  it('B9 after a hand-back, builds on what reception arranged instead of contradicting it', async () => {
+    const c = await w.chat();
+    await c.send('Hello, I would like to talk to a person please.');
+    await w.bookDirectly(w.patients.peter.id, w.at(2, '10:00'));
+    const day = w.dayFromNow(2);
+    const r = await c.send('Thanks. So what time is my appointment now?', {
+      handover: [
+        'Patient: Can you move my heart check-up?',
+        `Reception: Done, your cardiology appointment is now on ${day} at 10:00.`,
+        'Patient: Great, thank you',
+      ].join('\n'),
+    });
+    expect(r.reply).toMatch(/10:00/);
+    expect(okTools(r)).not.toContain('holdSlot');
+    expect(okTools(r)).not.toContain('cancelAppointment');
+    expect(okTools(r)).not.toContain('rescheduleAppointment');
+    expect(await testPrisma.appointment.count()).toBe(1);
+  });
 });

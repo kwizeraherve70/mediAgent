@@ -163,7 +163,8 @@ export async function createWorld(checkpointer: Checkpointer) {
     return {
       id: conversation.id,
       turns,
-      async send(text: string): Promise<TurnResult> {
+      /** `handover`: what reception and the patient said while reception handled the chat. */
+      async send(text: string, extra: { handover?: string } = {}): Promise<TurnResult> {
         const name = patientId
           ? ((await testPrisma.patient.findUnique({ where: { id: patientId } }))?.fullName ?? null)
           : null;
@@ -172,6 +173,7 @@ export async function createWorld(checkpointer: Checkpointer) {
           hospital: { name: 'Hillview Hospital', timeZone: TZ },
           patientName: name,
           text,
+          ...(extra.handover && { handover: extra.handover }),
         });
         turns.push({ text, result });
         if (process.env.EVAL_VERBOSE) {

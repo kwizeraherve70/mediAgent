@@ -176,7 +176,8 @@ model User {
   refreshTokens         RefreshToken[]
   tokens                UserToken[]
   doctorProfiles        Doctor[]
-  assignedConversations Conversation[]
+  assignedConversations Conversation[] @relation("ConversationAssignee")
+  reviewedConversations Conversation[] @relation("ConversationReviewer")
   authoredMessages      Message[]
 
   @@map("users")
@@ -606,17 +607,25 @@ model Conversation {
   /// (across API processes). Expires by itself if a process dies mid-turn.
   turnLockedUntil  DateTime?           @map("turn_locked_until") @db.Timestamptz(3)
   closedAt         DateTime?           @map("closed_at") @db.Timestamptz(3)
+  /// Why staff should read this conversation afterwards (AI monitoring): EMERGENCY,
+  /// UNSAFE_REPLY_REPLACED, BOOKING_CLAIM_REPLACED, TURN_FAILED. The first reason is kept until
+  /// someone marks it reviewed; a new event after that flags it again.
+  reviewFlag       String?             @map("review_flag")
+  reviewedAt       DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  reviewedByUserId String?             @map("reviewed_by_user_id") @db.Uuid
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital     Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   patient      Patient?  @relation(fields: [patientId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
-  assignedUser User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  assignedUser User?     @relation("ConversationAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  reviewedBy   User?     @relation("ConversationReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
   messages     Message[]
 
   @@unique([id, hospitalId])
   @@index([hospitalId, state, lastMessageAt])
   @@index([hospitalId, patientId])
+  @@index([hospitalId, reviewFlag, reviewedAt])
   @@map("conversations")
 }
 
@@ -632,6 +641,10 @@ model Message {
   toolCalls      Json?       @map("tool_calls")
   /// The staff member who wrote a STAFF message.
   authorUserId   String?     @map("author_user_id") @db.Uuid
+  /// On an ASSISTANT message: the guardrail that wrote or replaced it (EMERGENCY,
+  /// UNSAFE_REPLY_REPLACED, BOOKING_CLAIM_REPLACED, TURN_FAILED). On a SYSTEM message: the event
+  /// it records (STAFF_JOINED, STAFF_LEFT, CLOSED); its content is the English text of that event.
+  event          String?
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital     Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)

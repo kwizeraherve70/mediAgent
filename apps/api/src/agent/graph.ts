@@ -16,7 +16,7 @@ import {
 } from '@langchain/langgraph';
 
 import type { Locale } from '@mediagent/db';
-import type { ChatUiDto } from '@mediagent/shared';
+import type { ChatUiDto, ReviewFlag } from '@mediagent/shared';
 
 import { createModelRouter, type ChatModels } from '@/infra/llm';
 import type { Tracing } from '@/infra/tracing';
@@ -31,7 +31,13 @@ import {
   detectLanguage,
   MEDICAL_ADVICE_REMINDER,
 } from './guardrails';
-import { buildSystemPrompt, LANGUAGE_NAME, localePacks, type LocalePack } from './prompts';
+import {
+  buildSystemPrompt,
+  handoverSection,
+  LANGUAGE_NAME,
+  localePacks,
+  type LocalePack,
+} from './prompts';
 import { matchDepartments } from './routing';
 import { createAgentTools, type AgentServices, type AgentSession } from './tools';
 import { localTime, type HoldRecord, type PendingChange, type ToolLogEntry } from './tools/context';
@@ -49,6 +55,8 @@ const AgentState = Annotation.Root({
   holds: Annotation<HoldRecord[]>({ reducer: (_, next) => next, default: () => [] }),
   pendingChanges: Annotation<PendingChange[]>({ reducer: (_, next) => next, default: () => [] }),
   modelCalls: Annotation<number>({ reducer: (_, next) => next, default: () => 0 }),
+  /** The latest hand-back transcript from reception; kept for the rest of the conversation. */
+  handover: Annotation<string | null>({ reducer: (_, next) => next, default: () => null }),
 });
 type State = typeof AgentState.State;
 
@@ -66,6 +74,11 @@ export interface TurnInput {
   hospital: { name: string; timeZone: string };
   patientName: string | null;
   text: string;
+  /**
+   * Set on the first message after a receptionist handed the chat back: what was said while
+   * they handled it, as `Patient: …` / `Reception: …` lines.
+   */
+  handover?: string;
   /** Called when a tool starts, for "checking times…" progress in the chat. */
   onProgress?: (toolName: string) => void;
 }
@@ -85,6 +98,8 @@ export interface TurnResult {
   failed: boolean;
   /** The models that answered this turn's calls, in order (Groq, or Claude as the fallback). */
   servedBy: string[];
+  /** The guardrail that wrote or replaced the reply, or TURN_FAILED; flags it for review. */
+  guardrail: ReviewFlag | null;
 }
 
 /** Tools whose success changes a booking: a failed turn after one says "done" rather than "sorry". */
@@ -196,8 +211,9 @@ export function createAgent(deps: {
         logger.warn({ conversationId: session.conversationId }, 'agent hit the model-call limit');
         return { messages: [new AIMessage(pack.texts.fallback)], modelCalls: state.modelCalls + 1 };
       }
+      const prompt = state.handover ? `${system}\n\n${handoverSection(state.handover)}` : system;
       const { message, model } = await router.invoke(tools, [
-        new SystemMessage(system),
+        new SystemMessage(prompt),
         ...forModel(recentHistory(state.messages)),
       ]);
       servedBy.push(model);
@@ -291,6 +307,7 @@ export function createAgent(deps: {
         replacedUnsafeReply: false,
         failed: false,
         servedBy,
+        guardrail: null,
         ...extra,
       });
 
@@ -328,6 +345,8 @@ export function createAgent(deps: {
       const run = compile(session, system, ui, input, pack, servedBy);
 
       // Guardrail 1: emergency language never reaches the model.
+      const handover = input.handover ? { handover: input.handover } : {};
+
       if (emergency) {
         await services.conversations.flagForHandoff(
           conversation.hospitalId,
@@ -336,17 +355,20 @@ export function createAgent(deps: {
         );
         await run.updateState(
           config,
-          { messages: [new HumanMessage(input.text), new AIMessage(pack.texts.emergency)] },
+          {
+            messages: [new HumanMessage(input.text), new AIMessage(pack.texts.emergency)],
+            ...handover,
+          },
           'agent',
         );
         ui.handoff = true;
-        return result(pack.texts.emergency, { emergency: true });
+        return result(pack.texts.emergency, { emergency: true, guardrail: 'EMERGENCY' });
       }
 
       let final: State;
       try {
         final = await run.invoke(
-          { messages: [new HumanMessage(input.text)], modelCalls: 0 },
+          { messages: [new HumanMessage(input.text)], modelCalls: 0, ...handover },
           {
             ...config,
             signal: AbortSignal.timeout(turnTimeoutMs),
@@ -364,7 +386,7 @@ export function createAgent(deps: {
         await run
           .updateState(config, { messages: [new AIMessage(text)] }, 'agent')
           .catch(() => undefined);
-        return result(text, { failed: true });
+        return result(text, { failed: true, guardrail: 'TURN_FAILED' });
       }
 
       const last = final.messages.at(-1);
@@ -376,7 +398,10 @@ export function createAgent(deps: {
           { messages: [new AIMessage({ id: last?.id, content: pack.texts.medicalRefusal })] },
           'agent',
         );
-        return result(pack.texts.medicalRefusal, { replacedUnsafeReply: true });
+        return result(pack.texts.medicalRefusal, {
+          replacedUnsafeReply: true,
+          guardrail: 'UNSAFE_REPLY_REPLACED',
+        });
       }
       // Guardrail 4: never tell the patient they are booked while the time is only held.
       const confirmedNow = session.toolLog.some((e) => e.name === 'confirmBooking' && e.ok);
@@ -387,9 +412,15 @@ export function createAgent(deps: {
           { messages: [new AIMessage({ id: last?.id, content: pack.texts.holdNotBooked })] },
           'agent',
         );
-        return result(pack.texts.holdNotBooked, { replacedUnsafeReply: true });
+        return result(pack.texts.holdNotBooked, {
+          replacedUnsafeReply: true,
+          guardrail: 'BOOKING_CLAIM_REPLACED',
+        });
       }
-      return result(reply || pack.texts.fallback, { failed: !reply });
+      return result(reply || pack.texts.fallback, {
+        failed: !reply,
+        guardrail: reply ? null : 'TURN_FAILED',
+      });
     },
   };
 }

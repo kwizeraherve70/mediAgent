@@ -5,6 +5,7 @@ import {
   CalendarOff,
   CalendarPlus,
   Contact,
+  Inbox,
   LayoutDashboard,
   Layers,
   MessageSquare,
@@ -30,6 +31,7 @@ export interface NavItem {
     | 'newBooking'
     | 'patients'
     | 'notifications'
+    | 'inbox'
     | 'mySchedule'
     | 'myAvailability';
   icon: LucideIcon;
@@ -37,6 +39,7 @@ export interface NavItem {
 
 const desk: NavItem[] = [
   { href: '/dashboard/reception', labelKey: 'appointments', icon: CalendarDays },
+  { href: '/dashboard/reception/inbox', labelKey: 'inbox', icon: Inbox },
   { href: '/dashboard/reception/book', labelKey: 'newBooking', icon: CalendarPlus },
   { href: '/dashboard/reception/patients', labelKey: 'patients', icon: Contact },
   { href: '/dashboard/reception/notifications', labelKey: 'notifications', icon: MessageSquare },

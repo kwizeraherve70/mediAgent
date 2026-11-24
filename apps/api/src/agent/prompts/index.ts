@@ -60,3 +60,14 @@ ${patient}
 Reply in the language of the patient's latest message (English, Kinyarwanda or French). If unclear, use ${LANGUAGE_NAME[ctx.locale]}. ${pack.languageNote}
 Keep replies short (1–4 sentences), warm and plain text. No tables, no markdown headings. Never mention tool names, ids or error codes to the patient.`;
 }
+
+/**
+ * What a receptionist and the patient said while reception handled the chat (the assistant did
+ * not see it). Written by the server from stored messages, never by the patient, so it goes into
+ * the system prompt rather than the patient's turn.
+ */
+export function handoverSection(transcript: string): string {
+  return `A receptionist handled part of this chat and has handed it back to you. What was said while they handled it:
+${transcript}
+Do not repeat or contradict what the receptionist arranged. If they changed an appointment, check it with lookupMyAppointments before talking about it.`;
+}

@@ -179,7 +179,8 @@
       "newBooking": "Gufata gahunda nshya",
       "patients": "Abarwayi",
       "mySchedule": "Gahunda zanjye",
-      "notifications": "Ubutumwa"
+      "notifications": "Ubutumwa",
+      "inbox": "Ubutumwa"
     },
     "shell": {
       "openMenu": "Fungura menu",
@@ -572,6 +573,10 @@
     "notifications": {
       "title": "Ubutumwa bw'abarwayi",
       "description": "Ubutumwa bwemeza gahunda n'ibibutsa byoherejwe ku barwayi kuri imeli. Ohereza hano ubutumwa butagiye."
+    },
+    "inbox": {
+      "title": "Ibiganiro",
+      "description": "Ibiganiro by'umufasha n'abarwayi, ako kanya. Injira mu kiganiro igihe umurwayi akeneye umuntu, hanyuma ugisubize umufasha."
     }
   },
   "doctorSchedule": {
@@ -665,6 +670,96 @@
     "unavailable": "Umufasha ntaboneka ubu. Mushobora gufata gahunda kuri interineti.",
     "bookInstead": "Fata gahunda kuri interineti",
     "tryAgain": "Ongera ugerageze",
-    "disclaimer": "Umufasha afasha gusa ku bijyanye na gahunda. Ntashobora gutanga inama z’ubuvuzi."
+    "disclaimer": "Umufasha afasha gusa ku bijyanye na gahunda. Ntashobora gutanga inama z’ubuvuzi.",
+    "events": {
+      "STAFF_JOINED": "Umwakira-bashyitsi yinjiye mu kiganiro.",
+      "STAFF_LEFT": "Umufasha arongera gusubiza.",
+      "CLOSED": "Iki kiganiro cyafunzwe."
+    }
+  },
+  "inbox": {
+    "viewsLabel": "Erekana ibiganiro",
+    "views": {
+      "attention": "Bakeneye umuntu",
+      "recent": "Ibifunguye byose",
+      "review": "Byo gusuzuma",
+      "closed": "Byafunzwe"
+    },
+    "viewHints": {
+      "attention": "Abarwayi bategereje kwakirwa, n'ibiganiro birimo gukurikiranwa. Ibyihutirwa mbere.",
+      "recent": "Ibiganiro byose bifunguye, ibya vuba mbere. Kurikirana ibyo umufasha akora.",
+      "review": "Ibiganiro aho igenzura ry'umutekano ryasimbuje igisubizo cyangwa umufasha ntiyasubiza. Bisome, hanyuma ubyemeze ko byasuzumwe.",
+      "closed": "Ibiganiro byafunzwe."
+    },
+    "empty": {
+      "attention": "Nta muntu utegereje kwakirwa.",
+      "recent": "Nta kiganiro gifunguye.",
+      "review": "Nta cyo gusuzuma.",
+      "closed": "Nta kiganiro cyafunzwe."
+    },
+    "live": {
+      "connecting": "Kwihuza…",
+      "live": "Ako kanya",
+      "offline": "Kongera kwihuza…"
+    },
+    "visitor": "Umushyitsi (ntiyinjiye)",
+    "unnamedPatient": "Umurwayi (nta zina)",
+    "handledBy": "Ari kumwe na {name}",
+    "states": {
+      "AI": "Umufasha",
+      "HUMAN": "Ku bakira-bashyitsi",
+      "CLOSED": "Byafunzwe"
+    },
+    "reasons": {
+      "EMERGENCY": "Byihutirwa",
+      "PATIENT_REQUEST": "Yasabye umuntu",
+      "OUT_OF_SCOPE": "Ntibiri mu byo umufasha akora",
+      "LOW_CONFIDENCE": "Umufasha ntazi neza"
+    },
+    "flags": {
+      "EMERGENCY": "Amabwiriza y'ibyihutirwa yerekanywe",
+      "UNSAFE_REPLY_REPLACED": "Igisubizo cy'ubuvuzi cyahagaritswe",
+      "BOOKING_CLAIM_REPLACED": "Igisubizo kibeshya ko byemejwe cyahagaritswe",
+      "TURN_FAILED": "Umufasha ntiyashoboye gusubiza"
+    },
+    "channels": {
+      "WEB": "Ikiganiro kuri murandasi",
+      "WHATSAPP": "WhatsApp",
+      "VOICE": "Telefoni"
+    },
+    "roles": {
+      "PATIENT": "Umurwayi",
+      "ASSISTANT": "Umufasha",
+      "STAFF": "Kwakira abashyitsi",
+      "SYSTEM": "Icyitonderwa"
+    },
+    "locales": {
+      "en": "Icyongereza",
+      "rw": "Ikinyarwanda",
+      "fr": "Igifaransa"
+    },
+    "language": "Ururimi rw'ikiganiro: {language}",
+    "conversationLabel": "Ikiganiro",
+    "pickConversation": "Hitamo ikiganiro kugira ngo ugisome.",
+    "backToList": "Ibiganiro byose",
+    "threadLabel": "Ubutumwa",
+    "noMessages": "Nta butumwa buraza.",
+    "takeOver": "Fata ikiganiro",
+    "handBack": "Subiza umufasha",
+    "markReviewed": "Emeza ko byasuzumwe",
+    "close": "Funga ikiganiro",
+    "replyLabel": "Igisubizo cyawe ku murwayi",
+    "replyPlaceholder": "Andikira umurwayi…",
+    "aiNote": "Umufasha arimo gusubiza. Fata ikiganiro kugira ngo wiyandikire umurwayi.",
+    "assignedNote": "Undi mwakira-bashyitsi ari gukurikirana iki kiganiro. Niba adahari, banza ugisubize umufasha.",
+    "closedNote": "Iki kiganiro cyafunzwe. Umurwayi ashobora gutangira ikindi.",
+    "events": {
+      "STAFF_JOINED": "{name} yafashe ikiganiro",
+      "STAFF_LEFT": "{name} yagisubije umufasha",
+      "CLOSED": "{name} yafunze ikiganiro"
+    },
+    "toolCalls": "{count, plural, one {igikoresho #} other {ibikoresho #}}",
+    "toolOk": "byakunze",
+    "toolFailed": "byanze {error}"
   }
 }

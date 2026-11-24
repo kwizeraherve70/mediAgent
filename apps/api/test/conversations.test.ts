@@ -78,7 +78,10 @@ describe('conversations', () => {
       service.addMessage(t.hospitalA.id, conversation.id, { role: 'PATIENT', content: '   ' }),
     ).rejects.toMatchObject({ code: 'MESSAGE_EMPTY' });
 
-    await service.close(t.hospitalA.id, conversation.id);
+    await service.closeByStaff(
+      { hospitalId: t.hospitalA.id, userId: t.users.receptionA.id },
+      conversation.id,
+    );
     await expect(
       service.addMessage(t.hospitalA.id, conversation.id, { role: 'PATIENT', content: 'hello' }),
     ).rejects.toMatchObject({ code: 'CONVERSATION_CLOSED' });

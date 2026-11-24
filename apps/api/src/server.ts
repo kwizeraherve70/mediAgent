@@ -8,6 +8,7 @@ import { createChatModels, modelName } from '@/infra/llm';
 import { createMailer } from '@/infra/mailer';
 import { createQueues } from '@/infra/queues';
 import { createRedis, pingRedis } from '@/infra/redis';
+import { createRedisConversationEvents } from '@/infra/redis-conversation-events';
 import { createRedisRateLimiter } from '@/infra/redis-rate-limiter';
 import { createTracing } from '@/infra/tracing';
 import { startBackgroundJobs } from '@/jobs/background';
@@ -25,6 +26,8 @@ async function main(): Promise<void> {
   const mailer = createMailer(env, logger);
   const connection = { redisUrl: env.REDIS_URL, prefix: 'mediagent' };
   const queues = createQueues(connection, logger);
+  // Live chat and inbox updates, shared by every API process over Redis pub/sub.
+  const conversationEvents = createRedisConversationEvents(redis, logger);
 
   // The booking assistant runs with a Groq and/or Anthropic key (Groq first, Claude as the
   // fallback); without either, manual booking still works.
@@ -41,6 +44,7 @@ async function main(): Promise<void> {
         clock: systemClock,
         logger,
         signalOutbox: queues.signalOutbox,
+        events: conversationEvents,
       }),
       checkpointer: checkpointer.saver,
       logger,
@@ -64,6 +68,7 @@ async function main(): Promise<void> {
     notificationQueue: queues.notifications,
     signalOutbox: queues.signalOutbox,
     agent,
+    conversationEvents,
     config: {
       webUrl: env.WEB_URL,
       secureCookies: isProduction,
@@ -115,6 +120,7 @@ async function main(): Promise<void> {
         .then(() =>
           Promise.allSettled([
             queues.close(),
+            conversationEvents.close(),
             prisma.$disconnect(),
             redis.quit(),
             checkpointer?.close(),
