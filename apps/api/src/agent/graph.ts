@@ -1,4 +1,3 @@
-import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import {
   AIMessage,
   HumanMessage,
@@ -19,7 +18,7 @@ import {
 import type { Locale } from '@mediagent/db';
 import type { ChatUiDto } from '@mediagent/shared';
 
-import { withRateLimitRetry } from '@/infra/llm';
+import { createModelRouter, type ChatModels } from '@/infra/llm';
 import type { Tracing } from '@/infra/tracing';
 import type { Clock } from '@/lib/clock';
 import type { Logger } from '@/lib/logger';
@@ -84,6 +83,8 @@ export interface TurnResult {
   replacedUnsafeReply: boolean;
   /** The model failed (timeout, provider error); a fallback text was shown. */
   failed: boolean;
+  /** The models that answered this turn's calls, in order (Groq, or Claude as the fallback). */
+  servedBy: string[];
 }
 
 /** Tools whose success changes a booking: a failed turn after one says "done" rather than "sorry". */
@@ -123,6 +124,20 @@ export function plainText(reply: string): string {
     .trim();
 }
 
+/**
+ * History as either model can read it: assistant turns become plain text plus tool calls.
+ * Provider-specific content goes — notably Claude's thinking blocks, which are bound to the exact
+ * earlier request; this agent rebuilds its system prompt every turn, so replaying them would be
+ * rejected. Removing all of them is the documented safe form.
+ */
+export function forModel(messages: BaseMessage[]): BaseMessage[] {
+  return messages.map((m) =>
+    AIMessage.isInstance(m)
+      ? new AIMessage({ id: m.id, content: textOf(m), tool_calls: m.tool_calls ?? [] })
+      : m,
+  );
+}
+
 /** The latest messages, starting at a patient message so no tool result loses its call. */
 export function recentHistory(messages: BaseMessage[], max = HISTORY_MESSAGES): BaseMessage[] {
   if (messages.length <= max) return messages;
@@ -145,7 +160,8 @@ function captureUi(ui: TurnUi, name: string, result: Record<string, unknown>) {
  * LangGraph thread per conversation; the checkpointer keeps history, holds and proposals.
  */
 export function createAgent(deps: {
-  model: BaseChatModel;
+  /** The primary model and, optionally, the one that answers when it is rate-limited or failing. */
+  models: ChatModels;
   services: AgentServices;
   checkpointer: BaseCheckpointSaver;
   logger: Logger;
@@ -156,9 +172,13 @@ export function createAgent(deps: {
   rateLimitWaitMs?: number;
   turnTimeoutMs?: number;
 }) {
-  const { model, services, checkpointer, logger, clock, tracing } = deps;
+  const { models, services, checkpointer, logger, clock, tracing } = deps;
   const turnTimeoutMs = deps.turnTimeoutMs ?? TURN_TIMEOUT_MS;
-  if (!model.bindTools) throw new Error('The chat model must support tool calling');
+  if (!models.primary.bindTools || (models.fallback && !models.fallback.bindTools)) {
+    throw new Error('The chat models must support tool calling');
+  }
+  // One router per agent, so a primary paused by its daily limit stays paused across turns.
+  const router = createModelRouter({ models, logger, rateLimitWaitMs: deps.rateLimitWaitMs });
 
   function compile(
     session: AgentSession,
@@ -166,22 +186,22 @@ export function createAgent(deps: {
     ui: TurnUi,
     input: TurnInput,
     pack: LocalePack,
+    servedBy: string[],
   ) {
     const tools = createAgentTools(services, session);
     const byName = new Map(tools.map((t) => [t.name, t]));
-    const modelWithTools = model.bindTools!(tools);
 
     const agentNode = async (state: State) => {
       if (state.modelCalls >= MAX_MODEL_CALLS - 1) {
         logger.warn({ conversationId: session.conversationId }, 'agent hit the model-call limit');
         return { messages: [new AIMessage(pack.texts.fallback)], modelCalls: state.modelCalls + 1 };
       }
-      const reply = await withRateLimitRetry(
-        () => modelWithTools.invoke([new SystemMessage(system), ...recentHistory(state.messages)]),
-        undefined,
-        deps.rateLimitWaitMs,
-      );
-      return { messages: [reply], modelCalls: state.modelCalls + 1 };
+      const { message, model } = await router.invoke(tools, [
+        new SystemMessage(system),
+        ...forModel(recentHistory(state.messages)),
+      ]);
+      servedBy.push(model);
+      return { messages: [message], modelCalls: state.modelCalls + 1 };
     };
 
     const toolsNode = async (state: State) => {
@@ -258,6 +278,7 @@ export function createAgent(deps: {
         ui: {},
       };
       const ui: TurnUi = {};
+      const servedBy: string[] = [];
       const config = {
         configurable: { thread_id: conversation.id },
         recursionLimit: MAX_MODEL_CALLS * 2 + 4,
@@ -269,6 +290,7 @@ export function createAgent(deps: {
         emergency: false,
         replacedUnsafeReply: false,
         failed: false,
+        servedBy,
         ...extra,
       });
 
@@ -303,7 +325,7 @@ export function createAgent(deps: {
       if (language) {
         system = `${system}\n\nThe patient's latest message is in ${LANGUAGE_NAME[language]}: reply in ${LANGUAGE_NAME[language]}.`;
       }
-      const run = compile(session, system, ui, input, pack);
+      const run = compile(session, system, ui, input, pack, servedBy);
 
       // Guardrail 1: emergency language never reaches the model.
       if (emergency) {

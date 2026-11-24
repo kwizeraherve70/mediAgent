@@ -1,4 +1,9 @@
-import { HumanMessage, type SystemMessage } from '@langchain/core/messages';
+import {
+  AIMessage,
+  HumanMessage,
+  type SystemMessage,
+  type BaseMessage,
+} from '@langchain/core/messages';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -43,7 +48,7 @@ describe('agent graph', () => {
   /** A fresh agent each time, like a new API process: everything must come from the checkpoint. */
   const agentWith = (model: ScriptedChatModel) =>
     createAgent({
-      model,
+      models: { primary: model, fallback: null },
       services,
       checkpointer: checkpointer.saver,
       logger,
@@ -260,6 +265,48 @@ describe('agent graph', () => {
     expect(r.ui.hold).toMatchObject({ status: 'HELD' }); // the card still shows the hold
   });
 
+  it('lets Claude finish the turn when Groq hits its daily limit, and Groq read the history after', async () => {
+    const groq = new ScriptedChatModel([
+      callTool('findDepartments'),
+      Object.assign(new Error('Rate limit reached ... (TPD) ... Please try again in 0.05s'), {
+        status: 429,
+      }),
+    ]);
+    // Claude replies with a thinking block, as Opus 5.5 does.
+    const claude = new ScriptedChatModel([
+      new AIMessage({
+        content: [
+          { type: 'thinking', thinking: 'private reasoning', signature: 'sig' },
+          { type: 'text', text: 'We have no departments yet.' },
+        ],
+      }),
+    ]);
+    // Make Groq's short wait fail too, so the router switches instead of waiting.
+    groq.push(Object.assign(new Error('Please try again in 0.05s'), { status: 429 }));
+    groq.push(Object.assign(new Error('Please try again in 0.05s'), { status: 429 }));
+    groq.push(Object.assign(new Error('Please try again in 0.05s'), { status: 429 }));
+    const agent = createAgent({
+      models: { primary: groq, fallback: claude },
+      services,
+      checkpointer: checkpointer.saver,
+      logger,
+      clock: f.ctx.clock.now,
+    });
+    const r = await agent.runTurn(turn('Which departments?'));
+    expect(r.reply).toBe('We have no departments yet.');
+    expect(r.servedBy).toEqual(['scripted', 'scripted']); // Groq's tool call, then Claude
+    expect(claude.calls).toHaveLength(1);
+
+    // Next turn: the history Groq gets has Claude's reply as plain text, without the thinking.
+    const next = new ScriptedChatModel([say('Anything else?')]);
+    await agentWith(next).runTurn(turn('ok'));
+    const replay = next.calls[0]!.find(
+      (m) => AIMessage.isInstance(m) && textOf(m) === 'We have no departments yet.',
+    );
+    expect(replay?.content).toBe('We have no departments yet.');
+    expect(JSON.stringify(next.calls[0])).not.toMatch(/private reasoning|"signature"/);
+  });
+
   it('turns unknown tools and bad arguments into errors the model can read', async () => {
     const model = new ScriptedChatModel([
       callTool('deleteDatabase'),
@@ -308,6 +355,8 @@ describe('agent graph', () => {
     expect(prompt).toMatch(/If unclear, use French/);
   });
 });
+
+const textOf = (m: BaseMessage) => (typeof m.content === 'string' ? m.content : '');
 
 describe('plainText', () => {
   it('drops markdown emphasis and headings, keeps the words', () => {

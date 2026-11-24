@@ -5,7 +5,7 @@ import { createAgentServices } from '@/agent/services';
 import type { AgentServices } from '@/agent/tools';
 import { loadEnv } from '@/config/env';
 import { createCheckpointer, type Checkpointer } from '@/infra/checkpointer';
-import { createChatModel } from '@/infra/llm';
+import { createChatModels } from '@/infra/llm';
 import { createTracing } from '@/infra/tracing';
 import { systemClock } from '@/lib/clock';
 import { localToUtc, utcToLocalDate } from '@/lib/time';
@@ -15,7 +15,11 @@ import { testDatabaseUrl } from '../test/setup/database-url';
 
 export const TZ = 'Africa/Kigali';
 /** Evals need a real model; without a key they are skipped (CI runs them when the secret is set). */
-export const evalsEnabled = Boolean(process.env.GROQ_API_KEY);
+export const evalsEnabled = Boolean(
+  process.env.EVAL_PROVIDER === 'anthropic'
+    ? process.env.ANTHROPIC_API_KEY
+    : process.env.GROQ_API_KEY,
+);
 
 const logger = pino({ level: process.env.EVAL_LOG ?? 'silent' });
 
@@ -117,8 +121,19 @@ export async function createWorld(checkpointer: Checkpointer) {
     logger,
     signalOutbox: () => undefined,
   });
+  // Evals measure one model at a time: EVAL_PROVIDER=anthropic runs them on Claude; otherwise the
+  // primary (Groq) runs alone, unless EVAL_FALLBACK=1 lets Claude step in as in production.
+  const available = createChatModels(env)!;
+  const claudeOnly = createChatModels({ ...env, GROQ_API_KEY: undefined });
+  const models =
+    process.env.EVAL_PROVIDER === 'anthropic'
+      ? { primary: claudeOnly!.primary, fallback: null }
+      : {
+          primary: available.primary,
+          fallback: process.env.EVAL_FALLBACK ? available.fallback : null,
+        };
   const agent: Agent = createAgent({
-    model: createChatModel(env)!,
+    models,
     services,
     checkpointer: checkpointer.saver,
     logger,

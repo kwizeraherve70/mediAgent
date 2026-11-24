@@ -4,7 +4,7 @@ import { createApp } from '@/app';
 import { loadEnv } from '@/config/env';
 import { createCheckpointer, type Checkpointer } from '@/infra/checkpointer';
 import { createDatabase, pingDatabase } from '@/infra/database';
-import { createChatModel } from '@/infra/llm';
+import { createChatModels, modelName } from '@/infra/llm';
 import { createMailer } from '@/infra/mailer';
 import { createQueues } from '@/infra/queues';
 import { createRedis, pingRedis } from '@/infra/redis';
@@ -26,15 +26,16 @@ async function main(): Promise<void> {
   const connection = { redisUrl: env.REDIS_URL, prefix: 'mediagent' };
   const queues = createQueues(connection, logger);
 
-  // The booking assistant runs only with a Groq key; without one, manual booking still works.
-  const model = createChatModel(env);
-  const tracing = model ? createTracing(env) : null;
+  // The booking assistant runs with a Groq and/or Anthropic key (Groq first, Claude as the
+  // fallback); without either, manual booking still works.
+  const models = createChatModels(env);
+  const tracing = models ? createTracing(env) : null;
   let checkpointer: Checkpointer | null = null;
   let agent: Agent | null = null;
-  if (model) {
+  if (models) {
     checkpointer = await createCheckpointer(env.DATABASE_URL);
     agent = createAgent({
-      model,
+      models,
       services: createAgentServices({
         prisma,
         clock: systemClock,
@@ -99,7 +100,8 @@ async function main(): Promise<void> {
       {
         workers: env.RUN_WORKERS,
         email: env.EMAIL_PROVIDER,
-        assistant: agent ? env.GROQ_MODEL : 'off',
+        assistant: models ? modelName(models.primary) : 'off',
+        fallback: models?.fallback ? modelName(models.fallback) : 'none',
         tracing: tracing ? 'langfuse' : 'off',
       },
       `API listening on http://localhost:${env.API_PORT}/api/v1`,

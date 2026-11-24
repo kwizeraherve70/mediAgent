@@ -54,7 +54,7 @@ describe('web chat API', () => {
     clock = createTestClock();
     model = new ScriptedChatModel();
     const agent = createAgent({
-      model,
+      models: { primary: model, fallback: null },
       services: createAgentServices({
         prisma: testPrisma,
         clock: clock.now,

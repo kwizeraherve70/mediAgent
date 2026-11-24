@@ -48,6 +48,13 @@ const envSchema = z
      * gpt-oss-20b is the faster fallback.
      */
     GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
+    /**
+     * Anthropic key: Claude answers when Groq is rate-limited or failing (or alone, without a Groq
+     * key). Without either key the assistant is off.
+     */
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    /** Default: Claude Haiku 5.5, the fastest and cheapest Claude model. */
+    ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
     /** Langfuse agent tracing; on only when both keys are set. */
     LANGFUSE_PUBLIC_KEY: z.string().min(1).optional(),
     LANGFUSE_SECRET_KEY: z.string().min(1).optional(),
