@@ -10,8 +10,10 @@ type InboxT = ReturnType<typeof useTranslations<'inbox'>>;
 
 /** The patient's name, their email when no name is known, or "Visitor (not signed in)". */
 export function conversationTitle(c: InboxConversationDto, t: InboxT): string {
-  if (!c.patient) return t('visitor');
-  return c.patient.name ?? c.patient.email ?? t('unnamedPatient');
+  if (!c.patient) {
+    return c.contactPhone ?? (c.channel === 'WHATSAPP' ? t('whatsappUser') : t('visitor'));
+  }
+  return c.patient.name ?? c.patient.email ?? c.contactPhone ?? t('unnamedPatient');
 }
 
 /** State, handoff reason, review flag and channel, as badges. */

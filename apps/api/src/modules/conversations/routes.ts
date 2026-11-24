@@ -17,6 +17,7 @@ import type { ConversationsService } from './service';
  *   POST /:conversationId/close                  → CLOSED
  *   POST /:conversationId/messages { text }      reply (HUMAN, caller assigned)
  *   POST /:conversationId/review                 mark the flagged work reviewed
+ *   POST /:conversationId/patient { patientId }  link the chat to the patient reception confirmed
  */
 export function createConversationsRouter(deps: {
   service: ConversationsService;
@@ -37,5 +38,6 @@ export function createConversationsRouter(deps: {
   router.post('/:conversationId/close', c.close);
   router.post('/:conversationId/messages', c.send);
   router.post('/:conversationId/review', c.review);
+  router.post('/:conversationId/patient', c.linkPatient);
   return router;
 }

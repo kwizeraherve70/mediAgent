@@ -2,6 +2,7 @@ import type { PrismaClient } from '@mediagent/db';
 
 import type { Mailer } from '@/infra/messaging';
 import type { QueueConnection, Queues } from '@/infra/queues';
+import type { WhatsAppSender } from '@/infra/whatsapp';
 import type { Clock } from '@/lib/clock';
 import type { Logger } from '@/lib/logger';
 import { createNotificationDelivery } from '@/modules/notifications/delivery.service';
@@ -15,6 +16,8 @@ export interface BackgroundDeps {
   queues: Queues;
   prisma: PrismaClient;
   mailer: Mailer;
+  /** WhatsApp template notifications (log sender in development). */
+  whatsapp?: WhatsAppSender | null;
   clock: Clock;
   logger: Logger;
   webUrl: string;
@@ -34,6 +37,7 @@ export function startBackgroundJobs(deps: BackgroundDeps): Promise<() => Promise
     delivery: createNotificationDelivery({
       prisma,
       mailer: deps.mailer,
+      whatsapp: deps.whatsapp ?? null,
       clock,
       logger,
       webUrl: deps.webUrl,

@@ -122,17 +122,20 @@ enum MessageRole {
 
 /// A hospital, clinic, or independent practice — the tenant.
 model Hospital {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  slug          String   @unique
-  name          String
-  address       String?
-  phone         String?
-  email         String?
-  timezone      String   @default("Africa/Kigali")
-  defaultLocale Locale   @default(en) @map("default_locale")
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  slug                  String   @unique
+  name                  String
+  address               String?
+  phone                 String?
+  email                 String?
+  timezone              String   @default("Africa/Kigali")
+  defaultLocale         Locale   @default(en) @map("default_locale")
+  /// The hospital's own WhatsApp Business number (Meta's phone number id); incoming WhatsApp
+  /// messages are routed to the hospital by it. Null = no WhatsApp channel.
+  whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id")
+  isActive              Boolean  @default(true) @map("is_active")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   memberships    Membership[]
   patients       Patient[]
@@ -232,8 +235,14 @@ model Patient {
   phoneE164         String?        @map("phone_e164")
   fullName          String?        @map("full_name")
   dateOfBirth       DateTime?      @map("date_of_birth") @db.Date
-  /// Kept for future channels (WhatsApp, Phase 8). Notifications are email-only for now.
+  /// WHATSAPP for patients who came through WhatsApp: their notifications go there (templates).
   preferredChannel  ContactChannel @default(EMAIL) @map("preferred_channel")
+  /// First time the patient wrote to the hospital on WhatsApp from `phoneE164` (their opt-in for
+  /// WhatsApp notifications). Null = never on WhatsApp.
+  whatsappOptInAt   DateTime?      @map("whatsapp_opt_in_at") @db.Timestamptz(3)
+  /// WhatsApp's business-scoped user id (BSUID) of a patient who wrote with a username and no
+  /// visible number; set when reception links the chat. WhatsApp messages can go to it.
+  whatsappUserId    String?        @map("whatsapp_user_id")
   locale            Locale         @default(en)
   hospitalPatientId String?        @map("hospital_patient_id")
   emailVerifiedAt   DateTime?      @map("email_verified_at") @db.Timestamptz(3)
@@ -250,6 +259,7 @@ model Patient {
   @@unique([hospitalId, hospitalPatientId])
   @@unique([id, hospitalId])
   @@index([hospitalId, phoneE164])
+  @@index([hospitalId, whatsappUserId])
   @@map("patients")
 }
 
@@ -582,39 +592,47 @@ model Notification {
   @@index([status, scheduledFor])
   @@index([hospitalId, createdAt])
   @@index([appointmentId])
+  @@index([providerMessageId])
   @@map("notifications")
 }
 
 /// A chat with the booking assistant on one channel. The LangGraph checkpoint for it (schema
 /// `langgraph`) uses this id as its thread id; this table is what staff and the patient see.
 model Conversation {
-  id               String              @id @default(uuid(7)) @db.Uuid
-  hospitalId       String              @map("hospital_id") @db.Uuid
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  hospitalId           String              @map("hospital_id") @db.Uuid
   /// Null until the visitor verifies their email in the chat (they can browse slots before that).
-  patientId        String?             @map("patient_id") @db.Uuid
-  channel          ConversationChannel
-  state            ConversationState   @default(AI)
-  locale           Locale              @default(en)
+  patientId            String?             @map("patient_id") @db.Uuid
+  channel              ConversationChannel
+  state                ConversationState   @default(AI)
+  locale               Locale              @default(en)
+  /// WhatsApp/voice: the patient's number (E.164). A WhatsApp conversation is keyed by it.
+  contactPhone         String?             @map("contact_phone")
+  /// WhatsApp's business-scoped user id (BSUID). Users with a username may arrive without a
+  /// number; the conversation is then keyed by this.
+  contactUserId        String?             @map("contact_user_id")
+  /// Last message from the patient. WhatsApp only allows free-form replies within 24 hours of it.
+  lastPatientMessageAt DateTime?           @map("last_patient_message_at") @db.Timestamptz(3)
   /// SHA-256 of the secret the visitor's browser holds for a web chat; proves ownership before
   /// the patient has signed in. Never stored in plain text.
-  visitorTokenHash String?             @unique @map("visitor_token_hash")
+  visitorTokenHash     String?             @unique @map("visitor_token_hash")
   /// Staff member handling the conversation after a takeover (Phase 7).
-  assignedUserId   String?             @map("assigned_user_id") @db.Uuid
+  assignedUserId       String?             @map("assigned_user_id") @db.Uuid
   /// Why the assistant handed over: EMERGENCY, PATIENT_REQUEST, OUT_OF_SCOPE, LOW_CONFIDENCE…
-  handoffReason    String?             @map("handoff_reason")
-  lastMessageAt    DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  handoffReason        String?             @map("handoff_reason")
+  lastMessageAt        DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(3)
   /// Set while the assistant is answering, so one conversation handles one message at a time
   /// (across API processes). Expires by itself if a process dies mid-turn.
-  turnLockedUntil  DateTime?           @map("turn_locked_until") @db.Timestamptz(3)
-  closedAt         DateTime?           @map("closed_at") @db.Timestamptz(3)
+  turnLockedUntil      DateTime?           @map("turn_locked_until") @db.Timestamptz(3)
+  closedAt             DateTime?           @map("closed_at") @db.Timestamptz(3)
   /// Why staff should read this conversation afterwards (AI monitoring): EMERGENCY,
   /// UNSAFE_REPLY_REPLACED, BOOKING_CLAIM_REPLACED, TURN_FAILED. The first reason is kept until
   /// someone marks it reviewed; a new event after that flags it again.
-  reviewFlag       String?             @map("review_flag")
-  reviewedAt       DateTime?           @map("reviewed_at") @db.Timestamptz(3)
-  reviewedByUserId String?             @map("reviewed_by_user_id") @db.Uuid
-  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  reviewFlag           String?             @map("review_flag")
+  reviewedAt           DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  reviewedByUserId     String?             @map("reviewed_by_user_id") @db.Uuid
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   hospital     Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   patient      Patient?  @relation(fields: [patientId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
@@ -645,6 +663,11 @@ model Message {
   /// UNSAFE_REPLY_REPLACED, BOOKING_CLAIM_REPLACED, TURN_FAILED). On a SYSTEM message: the event
   /// it records (STAFF_JOINED, STAFF_LEFT, CLOSED); its content is the English text of that event.
   event          String?
+  /// The channel's message id (WhatsApp `wamid`), incoming or sent. Unique: a webhook delivered
+  /// twice is stored once.
+  externalId     String?     @unique @map("external_id")
+  /// Why a line could not be delivered on the patient's channel (WhatsApp send error).
+  deliveryError  String?     @map("delivery_error")
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hospital     Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
@@ -653,4 +676,14 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@map("messages")
+}
+
+/// A WhatsApp "failed" status for a message id not stored yet (it can arrive a moment before the
+/// send's response is recorded). Applied when the id is stored; old rows are swept.
+model WhatsAppFailedStatus {
+  externalId String   @id @map("external_id")
+  error      String
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@map("whatsapp_failed_statuses")
 }

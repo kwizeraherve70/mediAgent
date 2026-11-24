@@ -1,6 +1,7 @@
 import { createAgent, type Agent } from '@/agent/graph';
 import { createAgentServices } from '@/agent/services';
 import { createApp } from '@/app';
+import type { WhatsAppChannel } from '@/channels/whatsapp';
 import { loadEnv } from '@/config/env';
 import { createCheckpointer, type Checkpointer } from '@/infra/checkpointer';
 import { createDatabase, pingDatabase } from '@/infra/database';
@@ -11,6 +12,7 @@ import { createRedis, pingRedis } from '@/infra/redis';
 import { createRedisConversationEvents } from '@/infra/redis-conversation-events';
 import { createRedisRateLimiter } from '@/infra/redis-rate-limiter';
 import { createTracing } from '@/infra/tracing';
+import { createWhatsAppSender } from '@/infra/whatsapp';
 import { startBackgroundJobs } from '@/jobs/background';
 import { systemClock } from '@/lib/clock';
 import { createTokenSigner } from '@/lib/jwt';
@@ -28,6 +30,8 @@ async function main(): Promise<void> {
   const queues = createQueues(connection, logger);
   // Live chat and inbox updates, shared by every API process over Redis pub/sub.
   const conversationEvents = createRedisConversationEvents(redis, logger);
+  const whatsappSender = createWhatsAppSender(env, logger);
+  let whatsapp: WhatsAppChannel | null = null;
 
   // The booking assistant runs with a Groq and/or Anthropic key (Groq first, Claude as the
   // fallback); without either, manual booking still works.
@@ -69,6 +73,14 @@ async function main(): Promise<void> {
     signalOutbox: queues.signalOutbox,
     agent,
     conversationEvents,
+    whatsapp: {
+      sender: whatsappSender,
+      appSecret: env.WHATSAPP_APP_SECRET,
+      verifyToken: env.WHATSAPP_VERIFY_TOKEN,
+      register: (channel) => {
+        whatsapp = channel;
+      },
+    },
     config: {
       webUrl: env.WEB_URL,
       secureCookies: isProduction,
@@ -89,6 +101,7 @@ async function main(): Promise<void> {
       queues,
       prisma,
       mailer,
+      whatsapp: whatsappSender,
       clock: systemClock,
       logger,
       webUrl: env.WEB_URL,
@@ -100,6 +113,14 @@ async function main(): Promise<void> {
       .catch((error: unknown) => logger.error({ err: error }, 'workers failed to start'));
   }
 
+  // Answers WhatsApp messages left unanswered when a process stopped mid-turn.
+  const whatsappSweep = setInterval(() => {
+    whatsapp
+      ?.sweep()
+      .catch((error: unknown) => logger.error({ err: error }, 'whatsapp sweep failed'));
+  }, 60_000);
+  whatsappSweep.unref();
+
   const server = app.listen(env.API_PORT, () => {
     logger.info(
       {
@@ -108,6 +129,7 @@ async function main(): Promise<void> {
         assistant: models ? modelName(models.primary) : 'off',
         fallback: models?.fallback ? modelName(models.fallback) : 'none',
         tracing: tracing ? 'langfuse' : 'off',
+        whatsapp: `${env.WHATSAPP_PROVIDER}${env.WHATSAPP_APP_SECRET ? '' : ' (webhook off: no app secret)'}`,
       },
       `API listening on http://localhost:${env.API_PORT}/api/v1`,
     );
@@ -115,6 +137,7 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
+    clearInterval(whatsappSweep);
     server.close(() => {
       void stopWorkers()
         .then(() =>

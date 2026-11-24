@@ -13,4 +13,13 @@ export const en: LocalePack = {
     actionDoneFallback:
       'That is done — the details are below. Sorry, I could not finish my reply; write again if you need anything else.',
   },
+  messaging: {
+    textOnly: 'Sorry, I can only read text messages. Please write your request.',
+    unavailable:
+      'Thank you for your message. Our assistant is not available right now; a receptionist will reply here as soon as possible.',
+    freeTimes: 'Free times:',
+    staffJoined: 'A receptionist has joined this chat.',
+    staffLeft: 'The assistant is answering again. Write here if you need anything else.',
+    closed: 'This chat is closed. Write again any time to start a new one.',
+  },
 };

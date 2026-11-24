@@ -145,12 +145,19 @@ export function requirePatientApproval(
   );
 }
 
+/** What the model is told when it needs a patient it does not know, per channel. */
+const WHO_IS_IT: Record<AgentSession['bookingChannel'], string> = {
+  WEB_CHAT:
+    'The patient must confirm their email address first. Ask them to use the sign-in box in the chat.',
+  // On WhatsApp the number is the identity; this only happens for a shared number or a username.
+  WHATSAPP:
+    'We cannot tell yet which patient is writing from this WhatsApp account. A receptionist has already been told and will confirm who they are in this chat. Tell the patient that; do not ask for an email address or a code.',
+  VOICE: 'The patient must confirm their email address first. Ask them to confirm it.',
+};
+
 export const patientContext = (session: AgentSession): TenantContext => {
   if (!session.patientId) {
-    throw new ToolRefusal(
-      'VERIFICATION_REQUIRED',
-      'The patient must confirm their email address first. Ask them to use the sign-in box in the chat.',
-    );
+    throw new ToolRefusal('VERIFICATION_REQUIRED', WHO_IS_IT[session.bookingChannel]);
   }
   return { hospitalId: session.hospitalId, role: 'PATIENT', actorId: session.patientId };
 };

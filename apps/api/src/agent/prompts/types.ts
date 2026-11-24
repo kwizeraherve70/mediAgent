@@ -14,6 +14,19 @@ export interface LocalePack {
     /** When the model fails after a tool already changed something (the cards show what). */
     actionDoneFallback: string;
   };
+  /** Fixed texts of channels without a web page (WhatsApp). */
+  messaging: {
+    /** A photo, voice note, sticker… arrived: the assistant reads text only. */
+    textOnly: string;
+    /** The assistant is switched off; reception has been told. */
+    unavailable: string;
+    /** Introduces the free times listed under a reply. */
+    freeTimes: string;
+    /** System lines sent to the patient. */
+    staffJoined: string;
+    staffLeft: string;
+    closed: string;
+  };
 }
 
 /**

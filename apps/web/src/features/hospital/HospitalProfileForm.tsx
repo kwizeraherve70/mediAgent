@@ -23,6 +23,13 @@ const formSchema = z.object({
   phone: z.string().trim().max(40),
   email: z.union([z.literal(''), z.email()]),
   defaultLocale: z.enum(LOCALES),
+  whatsappPhoneNumberId: z.union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .regex(/^\d{5,30}$/),
+  ]),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -42,6 +49,7 @@ export function HospitalProfileForm({ hospital }: { hospital: HospitalDto }) {
       phone: hospital.phone ?? '',
       email: hospital.email ?? '',
       defaultLocale: hospital.defaultLocale,
+      whatsappPhoneNumberId: hospital.whatsappPhoneNumberId ?? '',
     },
   });
   const { errors } = form.formState;
@@ -84,6 +92,17 @@ export function HospitalProfileForm({ hospital }: { hospital: HospitalDto }) {
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field
+            id="whatsappPhoneNumberId"
+            label={t('whatsappNumberId')}
+            hint={t('whatsappNumberIdHint')}
+            error={fieldError(errors.whatsappPhoneNumberId, {
+              invalid_format: t('whatsappNumberIdInvalid'),
+              invalid_union: t('whatsappNumberIdInvalid'),
+            })}
+          >
+            <Input inputMode="numeric" {...form.register('whatsappPhoneNumberId')} />
           </Field>
           <dl className="grid gap-1 text-sm">
             <dt className="font-medium">{t('bookingLink')}</dt>

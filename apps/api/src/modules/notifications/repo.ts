@@ -96,13 +96,31 @@ export function createNotificationsRepo(db: Db) {
       return count === 1;
     },
 
+    /** A sent WhatsApp template that Meta later reported as failed. Returns rows changed. */
+    failByProviderMessageId: async (providerMessageId: string, error: string) =>
+      (
+        await db.notification.updateMany({
+          where: { providerMessageId, channel: 'WHATSAPP', status: 'SENT' },
+          data: { status: 'FAILED', lastError: error.slice(0, 500) },
+        })
+      ).count,
+
     findForDelivery: (id: string) =>
       db.notification.findUnique({
         where: { id },
         include: {
-          hospital: { select: { name: true, slug: true, timezone: true } },
+          hospital: {
+            select: { name: true, slug: true, timezone: true, whatsappPhoneNumberId: true },
+          },
           patient: {
-            select: { email: true, locale: true },
+            select: {
+              email: true,
+              locale: true,
+              phoneE164: true,
+              preferredChannel: true,
+              whatsappOptInAt: true,
+              whatsappUserId: true,
+            },
           },
           appointment: {
             select: {

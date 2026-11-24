@@ -37,6 +37,17 @@ export const updateHospitalSchema = z.object({
   phone: optionalText(40),
   email: z.union([emailSchema, z.literal('').transform(() => null), z.null()]).optional(),
   defaultLocale: localeSchema.optional(),
+  /** From Meta's WhatsApp Manager (digits). Empty clears it and switches WhatsApp off. */
+  whatsappPhoneNumberId: z
+    .union([
+      z
+        .string()
+        .trim()
+        .regex(/^\d{5,30}$/, 'A WhatsApp phone number id is digits only'),
+      z.literal('').transform(() => null),
+      z.null(),
+    ])
+    .optional(),
 });
 export type UpdateHospitalInput = z.infer<typeof updateHospitalSchema>;
 

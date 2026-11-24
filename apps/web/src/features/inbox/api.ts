@@ -53,6 +53,23 @@ export function useInboxAction(id: string) {
   });
 }
 
+/** Links the conversation to the patient reception confirmed (shared number, WhatsApp username). */
+export function useLinkPatient(id: string) {
+  const { base, hospitalId } = useHospitalApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patientId: string) =>
+      api<InboxConversationDetailDto>(`${base}/conversations/${id}/patient`, {
+        method: 'POST',
+        body: { patientId },
+      }),
+    onSuccess: (detail) => {
+      qc.setQueryData([...inboxKey(hospitalId), 'detail', id], detail);
+      void qc.invalidateQueries({ queryKey: [...inboxKey(hospitalId), 'list'] });
+    },
+  });
+}
+
 export function useSendStaffMessage(id: string) {
   const { base, hospitalId } = useHospitalApi();
   const qc = useQueryClient();
@@ -74,10 +91,17 @@ function appendMessage(
 ) {
   qc.setQueryData<InboxConversationDetailDto>(
     [...inboxKey(hospitalId), 'detail', conversationId],
-    (detail) =>
-      detail && !detail.messages.some((m) => m.id === message.id)
-        ? { ...detail, messages: [...detail.messages, message] }
-        : detail,
+    (detail) => {
+      if (!detail) return detail;
+      // A line comes again when its delivery result is known (WhatsApp): replace it.
+      const known = detail.messages.some((m) => m.id === message.id);
+      return {
+        ...detail,
+        messages: known
+          ? detail.messages.map((m) => (m.id === message.id ? message : m))
+          : [...detail.messages, message],
+      };
+    },
   );
 }
 

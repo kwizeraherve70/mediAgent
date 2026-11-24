@@ -235,7 +235,10 @@
       "open": "Opens",
       "close": "Closes",
       "isOpen": "Open on {day}",
-      "closed": "Closed"
+      "closed": "Closed",
+      "whatsappNumberId": "WhatsApp phone number ID",
+      "whatsappNumberIdHint": "From Meta’s WhatsApp Manager (digits only). Leave empty to switch WhatsApp off.",
+      "whatsappNumberIdInvalid": "Digits only, as shown in WhatsApp Manager."
     },
     "departments": {
       "title": "Departments",
@@ -714,7 +717,9 @@
       "EMERGENCY": "Emergency",
       "PATIENT_REQUEST": "Asked for a person",
       "OUT_OF_SCOPE": "Outside what the assistant does",
-      "LOW_CONFIDENCE": "Assistant unsure"
+      "LOW_CONFIDENCE": "Assistant unsure",
+      "IDENTITY_UNCLEAR": "Shared number: confirm who it is",
+      "ASSISTANT_UNAVAILABLE": "Assistant off"
     },
     "flags": {
       "EMERGENCY": "Emergency guidance shown",
@@ -760,6 +765,13 @@
     },
     "toolCalls": "{count, plural, one {# tool used} other {# tools used}}",
     "toolOk": "worked",
-    "toolFailed": "failed {error}"
+    "toolFailed": "failed {error}",
+    "windowClosed": "More than 24 hours have passed since the patient’s last WhatsApp message, so WhatsApp only allows approved templates. Ask the patient to write again, or call them.",
+    "windowOpenUntil": "WhatsApp replies are possible until {when}.",
+    "notDelivered": "Not delivered: {error}",
+    "linkPatient": "Link to patient",
+    "linkPatientHint": "Confirm who is writing first (for example their name and date of birth), then choose or register them. The assistant then acts for that patient.",
+    "linkPatientTitle": "Who is this patient?",
+    "whatsappUser": "WhatsApp user (no number shown)"
   }
 }

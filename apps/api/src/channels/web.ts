@@ -1,10 +1,6 @@
 import { Router, type Request, type RequestHandler } from 'express';
 
-import type {
-  ConversationModel as Conversation,
-  MessageModel as Message,
-  Prisma,
-} from '@mediagent/db';
+import type { ConversationModel as Conversation, Prisma } from '@mediagent/db';
 import {
   hospitalSlugSchema,
   sendChatMessageSchema,
@@ -31,6 +27,8 @@ import {
 } from '@/modules/conversations/service';
 import type { PublicBookingService } from '@/modules/public-booking/service';
 
+import { handoverTranscript } from './handover';
+
 export interface WebChatDeps {
   /** Null when no Groq key is configured: the chat answers 503 AGENT_UNAVAILABLE. */
   agent: Agent | null;
@@ -47,28 +45,6 @@ export interface WebChatDeps {
 
 /** A live stream ends after this long; the browser reconnects and reads the history again. */
 const LIVE_STREAM_MAX_MS = 10 * 60_000;
-/** Hand-back note: at most this many lines, each shortened to this many characters. */
-const HANDOVER_LINES = 16;
-const HANDOVER_LINE_LENGTH = 400;
-
-/**
- * What the assistant missed while a receptionist handled the chat: the lines since its last
- * reply, if the chat was handed back since then. Null when there is nothing to tell.
- */
-export function handoverTranscript(messages: Message[], currentMessageId: string): string | null {
-  const lastReply = messages.findLastIndex((m) => m.role === 'ASSISTANT');
-  const missed = messages.slice(lastReply + 1).filter((m) => m.id !== currentMessageId);
-  if (!missed.some((m) => m.role === 'SYSTEM' && m.event === 'STAFF_LEFT')) return null;
-  const lines = missed
-    .filter((m) => m.role === 'PATIENT' || m.role === 'STAFF')
-    .map((m) => {
-      const text = m.content.replace(/\s+/g, ' ').trim().slice(0, HANDOVER_LINE_LENGTH);
-      return `${m.role === 'PATIENT' ? 'Patient' : 'Reception'}: ${text}`;
-    })
-    .slice(-HANDOVER_LINES);
-  return lines.length > 0 ? lines.join('\n') : null;
-}
-
 const agentUnavailable = () =>
   new AppError(
     'AGENT_UNAVAILABLE',
@@ -179,7 +155,7 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
         conversation.patientId && conversation.patientId === patientId ? patientId : null;
       const handover = handoverTranscript(
         await conversations.history(hospital.id, conversation.id),
-        patientMessage.id,
+        [patientMessage.id],
       );
       const result = await agent.runTurn({
         conversation: {

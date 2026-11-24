@@ -73,7 +73,7 @@ SaaS Super Admin · Hospital Admin · Receptionist · Doctor · Patient. Every u
 ### Cross-cutting
 
 - **Multilingual:** `en` (default), `rw`, `fr` across the UI, notifications, and AI replies.
-- **Notifications:** booked, rescheduled, cancelled, doctor unavailable, reminders at 24 hours and 1 hour. Sent by email through a queue (SMS was dropped on 2026-11-23; WhatsApp in Phase 8).
+- **Notifications:** booked, rescheduled, cancelled, doctor unavailable, reminders at 24 hours and 1 hour. Sent by email through a queue, or as approved WhatsApp templates to patients who use WhatsApp (SMS was dropped on 2026-11-23).
 - **Safety:** no medical advice. Emergency language triggers emergency guidance (`[Emergency number — 912 to confirm with pilot clinic]`) and a handoff to a human.
 - **Audit:** every booking change and every AI tool call is logged.
 

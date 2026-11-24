@@ -14,4 +14,14 @@ export const rw: LocalePack = {
     actionDoneFallback:
       'Byakozwe — ibisobanuro biri hasi. Mutwihanganire, sinashoboye kurangiza igisubizo; mwongere mwandike niba hari ikindi mukeneye.',
   },
+  messaging: {
+    textOnly: 'Mbabarira, nshobora gusoma ubutumwa bwanditse gusa. Andika icyo ukeneye.',
+    unavailable:
+      'Murakoze ku butumwa bwanyu. Umufasha ntaboneka ubu; umwakira-bashyitsi azabasubiza hano vuba bishoboka.',
+    freeTimes: 'Amasaha ari ku murongo:',
+    staffJoined: 'Umwakira-bashyitsi yinjiye muri iki kiganiro.',
+    staffLeft: 'Umufasha arongera kubasubiza. Andika hano niba hari ikindi ukeneye.',
+    closed:
+      'Iki kiganiro cyafunzwe. Mushobora kongera kwandika igihe icyo ari cyo cyose mugatangira ikindi.',
+  },
 };

@@ -110,7 +110,16 @@ export function NotificationsLog({ timeZone }: NotificationsLogProps) {
                     {when(n.appointmentStartsAt)}
                   </Td>
                   <Td className="hidden md:table-cell">
-                    {n.recipient ? <span className="break-all">{n.recipient}</span> : '—'}
+                    {n.recipient ? (
+                      <span className="break-all">
+                        {n.recipient}
+                        {n.channel === 'WHATSAPP' && (
+                          <span className="ml-1 text-xs text-ink-muted">· WhatsApp</span>
+                        )}
+                      </span>
+                    ) : (
+                      '—'
+                    )}
                   </Td>
                   <Td>
                     <div className="flex flex-col items-start gap-1">

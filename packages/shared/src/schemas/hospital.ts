@@ -11,6 +11,8 @@ export const hospitalSchema = z.object({
   email: z.string().nullable(),
   timezone: z.string(),
   defaultLocale: localeSchema,
+  /** Meta's phone number id of the hospital's WhatsApp number; null = no WhatsApp channel. */
+  whatsappPhoneNumberId: z.string().nullable(),
 });
 export type HospitalDto = z.infer<typeof hospitalSchema>;
 

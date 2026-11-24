@@ -10,6 +10,10 @@ export const HANDOFF_REASONS = [
   'PATIENT_REQUEST',
   'OUT_OF_SCOPE',
   'LOW_CONFIDENCE',
+  /** WhatsApp: several patient records share the sender's number. */
+  'IDENTITY_UNCLEAR',
+  /** WhatsApp: a message arrived while the assistant is switched off. */
+  'ASSISTANT_UNAVAILABLE',
 ] as const;
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];
 
@@ -41,6 +45,9 @@ export const listInboxQuerySchema = z.object({
 });
 export type ListInboxQuery = z.infer<typeof listInboxQuerySchema>;
 
+export const linkConversationPatientSchema = z.object({ patientId: z.uuid() });
+export type LinkConversationPatientInput = z.infer<typeof linkConversationPatientSchema>;
+
 export const staffChatMessageSchema = z.object({
   text: z.string().trim().min(1).max(CHAT_MESSAGE_MAX_LENGTH),
 });
@@ -61,6 +68,13 @@ export interface InboxConversationDto {
   /** Null while the visitor has not verified their email. The name is null until given. */
   patient: { id: string; name: string | null; email: string | null } | null;
   handoffReason: HandoffReason | null;
+  /** WhatsApp: the patient's number (E.164). */
+  contactPhone: string | null;
+  /**
+   * WhatsApp: free-form replies are allowed until this time (24 h after the patient's last
+   * message); after it only templates. Null for other channels.
+   */
+  replyWindowClosesAt: string | null;
   assignedTo: InboxPersonDto | null;
   reviewFlag: ReviewFlag | null;
   reviewedAt: string | null;
@@ -88,6 +102,8 @@ export interface InboxMessageDto {
   toolCalls: InboxToolCallDto[];
   /** ASSISTANT: the guardrail that wrote or replaced it. SYSTEM: the event it records. */
   event: ReviewFlag | ConversationEvent | null;
+  /** Why the line did not reach the patient's channel (WhatsApp send error). */
+  deliveryError: string | null;
 }
 
 export interface InboxConversationDetailDto {

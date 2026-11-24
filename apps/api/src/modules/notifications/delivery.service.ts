@@ -1,13 +1,16 @@
 import type { PrismaClient } from '@mediagent/db';
 
-import { DeliveryError, type Mailer } from '@/infra/messaging';
+import { DeliveryError, type Mailer, type SendReceipt } from '@/infra/messaging';
+import type { WhatsAppSender } from '@/infra/whatsapp';
 import type { Clock } from '@/lib/clock';
 import type { Logger } from '@/lib/logger';
-import { maskEmail } from '@/lib/mask';
+import { maskEmail, maskPhone } from '@/lib/mask';
+import { createWhatsAppStatusesRepo } from '@/modules/whatsapp-statuses/repo';
 
 import { isStillRelevant } from './planner';
 import { createNotificationsRepo } from './repo';
 import { formatWhen, renderNotification } from './templates';
+import { whatsappTemplate } from './whatsapp-templates';
 
 /** Stable reasons stored in `lastError` for SKIPPED rows (the staff log translates them). */
 export const SKIP_REASONS = { NOT_RELEVANT: 'NOT_RELEVANT', NO_EMAIL: 'NO_EMAIL' } as const;
@@ -26,9 +29,12 @@ export function createNotificationDelivery(deps: {
   clock: Clock;
   logger: Logger;
   webUrl: string;
+  /** WhatsApp templates for patients who use WhatsApp; email only without it. */
+  whatsapp?: WhatsAppSender | null;
 }) {
   const { mailer, clock, logger, webUrl } = deps;
   const repo = createNotificationsRepo(deps.prisma);
+  const statuses = createWhatsAppStatusesRepo(deps.prisma);
 
   return {
     async deliver(id: string, options: { finalAttempt: boolean }): Promise<DeliveryOutcome> {
@@ -43,42 +49,74 @@ export function createNotificationDelivery(deps: {
       }
 
       const { patient, hospital, appointment } = n;
-      // Notifications are email-only. A patient registered without an email gets none; the staff
-      // log shows "No email" so reception can tell them in person.
-      if (!patient.email) {
+      // WhatsApp (approved template) for patients who wrote to the hospital there and prefer it,
+      // else email, else WhatsApp if that is the only way. With neither, the staff log shows
+      // "No email" so reception can tell the patient in person.
+      // Their number, else the WhatsApp user id reception linked (a username without a number).
+      const whatsappTo =
+        deps.whatsapp && hospital.whatsappPhoneNumberId && patient.whatsappOptInAt
+          ? (patient.phoneE164 ?? patient.whatsappUserId)
+          : null;
+      const channel =
+        whatsappTo && (patient.preferredChannel === 'WHATSAPP' || !patient.email)
+          ? ('WHATSAPP' as const)
+          : patient.email
+            ? ('EMAIL' as const)
+            : null;
+      if (!channel) {
         await repo.finish(id, 'SKIPPED', { lastError: SKIP_REASONS.NO_EMAIL });
         return 'SKIPPED';
       }
-      const email = patient.email;
       const locale = patient.locale;
-      const channel = 'EMAIL' as const;
+      const when = formatWhen(appointment.startsAt, locale, hospital.timezone);
+      const byHospital =
+        n.kind === 'BOOKING_CANCELLED' &&
+        (await repo.lastCancellationActor(n.appointmentId)) !== 'PATIENT';
+      const awaitingApproval = appointment.status === 'PENDING';
       const message = renderNotification(n.kind, locale, {
         hospital: hospital.name,
         doctor: appointment.doctor.user.fullName,
-        when: formatWhen(appointment.startsAt, locale, hospital.timezone),
+        when,
         link: `${webUrl}/${locale}/h/${hospital.slug}/appointments`,
-        byHospital:
-          n.kind === 'BOOKING_CANCELLED' &&
-          (await repo.lastCancellationActor(n.appointmentId)) !== 'PATIENT',
-        awaitingApproval: appointment.status === 'PENDING',
+        byHospital,
+        awaitingApproval,
       });
-      const recipient = maskEmail(email);
+      const recipient = channel === 'WHATSAPP' ? maskPhone(whatsappTo!) : maskEmail(patient.email!);
 
       try {
-        const receipt = await mailer.send({
-          to: email,
-          subject: message.subject,
-          text: message.text,
-        });
-        await repo.finish(id, 'SENT', {
+        let receipt: SendReceipt;
+        if (channel === 'WHATSAPP') {
+          receipt = await deps.whatsapp!.sendTemplate({
+            from: hospital.whatsappPhoneNumberId!,
+            to: whatsappTo!,
+            ...whatsappTemplate(
+              n.kind,
+              locale,
+              { hospital: hospital.name, doctor: appointment.doctor.user.fullName, when },
+              { byHospital, awaitingApproval },
+            ),
+          });
+        } else {
+          receipt = await mailer.send({
+            to: patient.email!,
+            subject: message.subject,
+            text: message.text,
+          });
+        }
+        // Meta may have reported a failure for this message before its id was known.
+        const failed =
+          channel === 'WHATSAPP' && receipt.providerMessageId
+            ? await statuses.pop(receipt.providerMessageId)
+            : null;
+        await repo.finish(id, failed ? 'FAILED' : 'SENT', {
           channel,
           recipient,
           locale,
           sentAt: clock(),
           providerMessageId: receipt.providerMessageId,
-          lastError: null,
+          lastError: failed,
         });
-        return 'SENT';
+        return failed ? 'FAILED' : 'SENT';
       } catch (error) {
         const permanent = error instanceof DeliveryError && error.permanent;
         const lastError = (error instanceof Error ? error.message : String(error)).slice(0, 500);

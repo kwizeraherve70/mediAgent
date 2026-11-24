@@ -15,7 +15,7 @@ import type {
 
 import { createAgent } from '@/agent/graph';
 import { createAgentServices } from '@/agent/services';
-import { handoverTranscript } from '@/channels/web';
+import { handoverTranscript } from '@/channels/handover';
 import { createCheckpointer, type Checkpointer } from '@/infra/checkpointer';
 import { createLocalConversationEvents } from '@/modules/conversations/events';
 
@@ -410,13 +410,13 @@ describe('handoverTranscript', () => {
 
   it('is empty unless reception handed the chat back since the last reply', () => {
     expect(
-      handoverTranscript([line('1', 'PATIENT', 'hi'), line('2', 'ASSISTANT', 'hello')], 'x'),
+      handoverTranscript([line('1', 'PATIENT', 'hi'), line('2', 'ASSISTANT', 'hello')], ['x']),
     ).toBeNull();
     // Taken over but not handed back yet: the assistant is not answering anyway.
     expect(
       handoverTranscript(
         [line('1', 'ASSISTANT', 'hello'), line('2', 'SYSTEM', 'joined', 'STAFF_JOINED')],
-        'x',
+        ['x'],
       ),
     ).toBeNull();
   });
@@ -431,7 +431,7 @@ describe('handoverTranscript', () => {
         line('5', 'SYSTEM', 'left', 'STAFF_LEFT'),
         line('6', 'PATIENT', 'new question'),
       ],
-      '6',
+      ['6'],
     );
     expect(transcript).toBe('Reception: Moved to 10:00.\nPatient: Thanks');
   });

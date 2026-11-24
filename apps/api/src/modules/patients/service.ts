@@ -55,6 +55,29 @@ export function createPatientsService(deps: { repo: PatientsRepo; audit: AuditLo
 
   return {
     /**
+     * Who wrote on WhatsApp: the number is the identity (Meta has verified it). A new number gets
+     * a patient record (name asked before booking); several records sharing the number are
+     * ambiguous and go to reception.
+     */
+    async resolveWhatsAppSender(
+      hospitalId: string,
+      sender: { phone: string | null; userId: string | null },
+      options: { locale: Patient['locale']; at: Date },
+    ) {
+      const result = await repo.resolveWhatsAppSender(hospitalId, sender, options);
+      if (result.created && result.patientId) {
+        await audit.record({
+          action: 'patient.created_from_whatsapp',
+          actorType: 'SYSTEM',
+          hospitalId,
+          entityType: 'patient',
+          entityId: result.patientId,
+        });
+      }
+      return result;
+    },
+
+    /**
      * A signed-in patient sets their own name (the booking assistant does this when they give it).
      * `ctx` must be a patient context; it can only change that patient's record.
      */

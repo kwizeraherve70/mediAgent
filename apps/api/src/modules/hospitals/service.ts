@@ -58,6 +58,7 @@ export function createHospitalsService(deps: {
       email: hospital.email,
       timezone: hospital.timezone,
       defaultLocale: hospital.defaultLocale,
+      whatsappPhoneNumberId: hospital.whatsappPhoneNumberId,
     } satisfies HospitalDto;
   }
 

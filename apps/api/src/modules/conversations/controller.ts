@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { z } from 'zod';
 
 import {
+  linkConversationPatientSchema,
   listInboxQuerySchema,
   staffChatMessageSchema,
   type InboxStreamEvent,
@@ -58,6 +59,12 @@ export function createConversationsController(deps: {
 
     close: (async (req, res) => {
       await service.closeByStaff(actorOf(req), conversationId(req));
+      res.json(await detail(req));
+    }) satisfies RequestHandler,
+
+    linkPatient: (async (req, res) => {
+      const { patientId } = linkConversationPatientSchema.parse(req.body);
+      await service.linkPatient(actorOf(req), conversationId(req), patientId);
       res.json(await detail(req));
     }) satisfies RequestHandler,
 

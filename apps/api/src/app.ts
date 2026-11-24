@@ -22,6 +22,9 @@ export function createApp(deps: AppDeps): Express {
   app.use(pinoHttp({ logger: deps.logger }));
   app.use(helmet());
   app.use(cors({ origin: deps.corsOrigins, credentials: true }));
+  // The WhatsApp webhook is verified against its raw bytes (X-Hub-Signature-256), so it is read
+  // raw before the JSON parser; Meta sends batches of up to 3 MB.
+  app.use('/api/v1/webhooks/whatsapp', express.raw({ type: '*/*', limit: '3mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 

@@ -9,6 +9,9 @@ import type {
 
 import type { InboxConversationRow, InboxMessageRow } from './repo';
 
+/** WhatsApp's customer service window: free-form messages up to 24 h after the patient's last. */
+export const WHATSAPP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 /** Longest preview of the latest line in the inbox list. */
 const PREVIEW_LENGTH = 140;
 
@@ -28,6 +31,11 @@ export function toInboxConversationDto(c: InboxConversationRow): InboxConversati
       ? { id: c.patient.id, name: c.patient.fullName, email: c.patient.email }
       : null,
     handoffReason: c.handoffReason as HandoffReason | null,
+    contactPhone: c.contactPhone,
+    replyWindowClosesAt:
+      c.channel === 'WHATSAPP' && c.lastPatientMessageAt
+        ? new Date(c.lastPatientMessageAt.getTime() + WHATSAPP_WINDOW_MS).toISOString()
+        : null,
     assignedTo: c.assignedUser ? { id: c.assignedUser.id, name: c.assignedUser.fullName } : null,
     reviewFlag: c.reviewFlag as ReviewFlag | null,
     reviewedAt: c.reviewedAt?.toISOString() ?? null,
@@ -63,5 +71,6 @@ export function toInboxMessageDto(m: InboxMessageRow): InboxMessageDto {
     author: m.authorUser ? { id: m.authorUser.id, name: m.authorUser.fullName } : null,
     toolCalls: toolCallsOf(m.toolCalls),
     event: m.event as ReviewFlag | ConversationEvent | null,
+    deliveryError: m.deliveryError,
   };
 }

@@ -27,8 +27,18 @@ export interface PromptContext {
 
 const SIGN_IN_HOW: Record<PromptContext['channel'], string> = {
   WEB: 'ask them to confirm their email with the sign-in box shown in this chat',
-  WHATSAPP: 'ask them to confirm their email address so we can send them a code',
+  // On WhatsApp the number is the identity; this only happens when several patients share it.
+  WHATSAPP:
+    'tell them a receptionist will confirm who they are and reply in this chat (reception has already been told; do not call requestHuman again)',
   VOICE: 'ask them to confirm their email address so we can send them a code',
+};
+
+/** Channels without cards or buttons: everything the patient chooses from is in the text. */
+const CHANNEL_NOTE: Record<PromptContext['channel'], string> = {
+  WEB: '',
+  WHATSAPP:
+    '\nThis is WhatsApp: there are no cards or buttons. When you offer free times, write them in the message (at most 5, one per line, with the doctor).',
+  VOICE: '',
 };
 
 /**
@@ -58,7 +68,7 @@ Rules:
 
 ${patient}
 Reply in the language of the patient's latest message (English, Kinyarwanda or French). If unclear, use ${LANGUAGE_NAME[ctx.locale]}. ${pack.languageNote}
-Keep replies short (1–4 sentences), warm and plain text. No tables, no markdown headings. Never mention tool names, ids or error codes to the patient.`;
+Keep replies short (1–4 sentences), warm and plain text. No tables, no markdown headings. Never mention tool names, ids or error codes to the patient.${CHANNEL_NOTE[ctx.channel]}`;
 }
 
 /**

@@ -4,7 +4,14 @@ import type { PrismaClient } from '@mediagent/db';
 
 import type { Agent } from '@/agent/graph';
 import { createWebChatRouter } from '@/channels/web';
+import {
+  createWhatsAppChannel,
+  createWhatsAppOutbound,
+  type WhatsAppChannel,
+  type WhatsAppLookups,
+} from '@/channels/whatsapp';
 import type { Mailer } from '@/infra/messaging';
+import type { WhatsAppSender } from '@/infra/whatsapp';
 import type { Clock } from '@/lib/clock';
 import type { TokenSigner } from '@/lib/jwt';
 import type { Logger } from '@/lib/logger';
@@ -46,6 +53,7 @@ import { createPublicBookingRouter } from '@/modules/public-booking/routes';
 import { createPublicBookingService } from '@/modules/public-booking/service';
 import { createStaffRouter } from '@/modules/staff/routes';
 import { createStaffService } from '@/modules/staff/service';
+import { createWhatsAppStatusesRepo } from '@/modules/whatsapp-statuses/repo';
 
 export interface ApiConfig {
   webUrl: string;
@@ -75,6 +83,16 @@ export interface ApiRouterDeps {
   conversationEvents?: ConversationEvents;
   /** How long a live stream stays open before the client reconnects (tests shorten it). */
   liveStreamMaxMs?: number;
+  /**
+   * The WhatsApp channel. Without it the webhook answers 404 and staff lines are not sent to
+   * WhatsApp. `register` receives the channel so the composition root can run its sweep.
+   */
+  whatsapp?: {
+    sender: WhatsAppSender;
+    appSecret?: string | undefined;
+    verifyToken?: string | undefined;
+    register?: (channel: WhatsAppChannel) => void;
+  };
 }
 
 /** Wires repositories, shared middleware, and every feature module under /api/v1. */
@@ -113,16 +131,43 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     clock: deps.clock,
     logger: deps.logger,
   });
-  const patients = createPatientsService({ repo: createPatientsRepo(deps.prisma), audit });
+  const patientsRepo = createPatientsRepo(deps.prisma);
+  const patients = createPatientsService({ repo: patientsRepo, audit });
   const publicBooking = createPublicBookingService({
     repo: createPublicBookingRepo(deps.prisma),
   });
   const conversationEvents = deps.conversationEvents ?? createLocalConversationEvents();
+  const notificationsRepo = createNotificationsRepo(deps.prisma);
+  const whatsappStatuses = createWhatsAppStatusesRepo(deps.prisma);
+  const whatsappLookups: WhatsAppLookups = {
+    hospitalByNumber: (id) => hospitalsRepo.findByWhatsAppNumber(id),
+    hospitalById: (id) => hospitalsRepo.findById(id),
+    resolveSender: (hospitalId, phone, options) =>
+      patients.resolveWhatsAppSender(hospitalId, phone, options),
+    patientName: async (hospitalId, patientId) =>
+      (await patientsRepo.findById(hospitalId, patientId))?.fullName ?? null,
+    notificationFailed: async (externalId, error) =>
+      (await notificationsRepo.failByProviderMessageId(externalId, error)) > 0,
+    saveFailedStatus: async (externalId, error) => {
+      await whatsappStatuses.saveFailed(externalId, error, deps.clock());
+    },
+    pruneFailedStatuses: async (olderThan) => {
+      await whatsappStatuses.prune(olderThan);
+    },
+  };
   const conversations = createConversationsService({
     prisma: deps.prisma,
     clock: deps.clock,
     events: conversationEvents,
     audit,
+    logger: deps.logger,
+    ...(deps.whatsapp && {
+      outbound: createWhatsAppOutbound({
+        sender: deps.whatsapp.sender,
+        lookups: whatsappLookups,
+        clock: deps.clock,
+      }),
+    }),
   });
 
   // Every tenant-scoped router sits behind authenticate + tenant.
@@ -183,6 +228,20 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       logger: deps.logger,
     }),
   );
+  if (deps.whatsapp) {
+    const whatsapp = createWhatsAppChannel({
+      agent: deps.agent,
+      conversations,
+      lookups: whatsappLookups,
+      sender: deps.whatsapp.sender,
+      logger: deps.logger,
+      clock: deps.clock,
+      appSecret: deps.whatsapp.appSecret,
+      verifyToken: deps.whatsapp.verifyToken,
+    });
+    router.use('/webhooks/whatsapp', whatsapp.router);
+    deps.whatsapp.register?.(whatsapp);
+  }
   router.use('/hospitals/:hospitalId', tenantRouter);
   return router;
 }

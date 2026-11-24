@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+/** An optional secret where an empty line in .env (`KEY=`) means "not set". */
+const optionalSecret = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -60,6 +66,22 @@ const envSchema = z
     LANGFUSE_SECRET_KEY: z.string().min(1).optional(),
     LANGFUSE_BASE_URL: z.url().default('https://cloud.langfuse.com'),
     /**
+     * WhatsApp Cloud API. `log` writes outgoing WhatsApp messages to the API log (development);
+     * `cloud` sends them through Meta. Each hospital's own number id is stored on the hospital.
+     */
+    WHATSAPP_PROVIDER: z.enum(['log', 'cloud']).default('log'),
+    /** System-user access token of the MediAgent Meta app (all hospitals' numbers). */
+    WHATSAPP_ACCESS_TOKEN: optionalSecret,
+    /** App secret: verifies the X-Hub-Signature-256 of incoming webhooks. Without it the webhook is off. */
+    WHATSAPP_APP_SECRET: optionalSecret,
+    /** Any string; Meta sends it back once when the webhook URL is registered. */
+    WHATSAPP_VERIFY_TOKEN: optionalSecret,
+    /** Graph API version (v27.0 was the latest on 2026-11-24). */
+    WHATSAPP_GRAPH_VERSION: z
+      .string()
+      .regex(/^v\d+\.\d+$/)
+      .default('v27.0'),
+    /**
      * Run the BullMQ workers (notifications, reminders, outbox relay, hold sweeper) inside the API
      * process. Set to false when they run separately with `pnpm --filter @mediagent/api worker`.
      */
@@ -78,6 +100,10 @@ const envSchema = z
   .refine((env) => env.EMAIL_PROVIDER !== 'smtp' || env.SMTP_HOST, {
     path: ['SMTP_HOST'],
     message: 'SMTP_HOST is required when EMAIL_PROVIDER=smtp',
+  })
+  .refine((env) => env.WHATSAPP_PROVIDER !== 'cloud' || env.WHATSAPP_ACCESS_TOKEN, {
+    path: ['WHATSAPP_ACCESS_TOKEN'],
+    message: 'WHATSAPP_ACCESS_TOKEN is required when WHATSAPP_PROVIDER=cloud',
   });
 
 export type Env = z.infer<typeof envSchema>;

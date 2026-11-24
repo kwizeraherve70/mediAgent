@@ -152,8 +152,15 @@ export async function createWorld(checkpointer: Checkpointer) {
   };
 
   /** One conversation; `send` runs a turn exactly as the web chat would. */
-  async function chat(options: { patientId?: string | null; locale?: 'en' | 'rw' | 'fr' } = {}) {
+  async function chat(
+    options: {
+      patientId?: string | null;
+      locale?: 'en' | 'rw' | 'fr';
+      channel?: 'WEB' | 'WHATSAPP';
+    } = {},
+  ) {
     const locale = options.locale ?? 'en';
+    const channel = options.channel ?? 'WEB';
     const patientId = options.patientId === undefined ? patients.peter.id : options.patientId;
     const { conversation } = await services.conversations.startWeb(hospitalId, {
       locale,
@@ -169,7 +176,7 @@ export async function createWorld(checkpointer: Checkpointer) {
           ? ((await testPrisma.patient.findUnique({ where: { id: patientId } }))?.fullName ?? null)
           : null;
         const result = await agent.runTurn({
-          conversation: { id: conversation.id, hospitalId, locale, channel: 'WEB', patientId },
+          conversation: { id: conversation.id, hospitalId, locale, channel, patientId },
           hospital: { name: 'Hillview Hospital', timeZone: TZ },
           patientName: name,
           text,

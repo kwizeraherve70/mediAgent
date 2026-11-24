@@ -18,11 +18,15 @@ import {
 
 import type { Clock } from '@/lib/clock';
 import { randomToken, sha256 } from '@/lib/crypto';
+import { isUniqueViolation } from '@/lib/db-errors';
 import { AppError } from '@/lib/errors';
+import type { Logger } from '@/lib/logger';
 import type { AuditLogger } from '@/modules/audit/service';
+import { createWhatsAppStatusesRepo } from '@/modules/whatsapp-statuses/repo';
 
 import { noConversationEvents, type ConversationEvents } from './events';
-import { toInboxConversationDto, toInboxMessageDto } from './inbox-dto';
+import { toInboxConversationDto, toInboxMessageDto, WHATSAPP_WINDOW_MS } from './inbox-dto';
+import type { OutboundDelivery } from './outbound';
 import { createConversationsRepo, type NewMessage } from './repo';
 
 export { HANDOFF_REASONS, type HandoffReason };
@@ -92,10 +96,14 @@ export function createConversationsService(deps: {
   clock: Clock;
   events?: ConversationEvents;
   audit?: AuditLogger;
+  /** Sends staff and system lines on non-web channels (WhatsApp). */
+  outbound?: OutboundDelivery;
+  logger?: Logger;
 }) {
   const { prisma, clock } = deps;
   const events = deps.events ?? noConversationEvents;
   const repo = createConversationsRepo(prisma);
+  const statuses = createWhatsAppStatusesRepo(prisma);
 
   async function get(hospitalId: string, id: string): Promise<Conversation> {
     const conversation = await repo.findById(hospitalId, id);
@@ -123,6 +131,37 @@ export function createConversationsService(deps: {
       entityId: conversationId,
       metadata,
     });
+
+  /** WhatsApp allows free-form messages only within 24 hours of the patient's last message. */
+  const windowOpen = (c: Conversation) =>
+    c.channel !== 'WHATSAPP' ||
+    (c.lastPatientMessageAt !== null &&
+      clock().getTime() - c.lastPatientMessageAt.getTime() < WHATSAPP_WINDOW_MS);
+
+  /**
+   * Sends a staff or system line on the patient's channel and records the outcome on the line
+   * (the channel's message id, or the error) so the inbox shows it.
+   */
+  async function deliverLine(hospitalId: string, message: Message) {
+    if (!deps.outbound) return message;
+    const conversation = await get(hospitalId, message.conversationId);
+    if (conversation.channel === 'WEB') return message;
+    let update: Prisma.MessageUncheckedUpdateManyInput;
+    try {
+      const externalId = await deps.outbound.deliver(conversation, message);
+      if (!externalId) return message;
+      const failed = await statuses.pop(externalId);
+      update = { externalId, ...(failed && { deliveryError: failed }) };
+    } catch (error) {
+      deps.logger?.warn({ err: error, messageId: message.id }, 'could not deliver a line');
+      update = {
+        deliveryError: (error instanceof Error ? error.message : String(error)).slice(0, 500),
+      };
+    }
+    await repo.updateMessage(hospitalId, message.id, update);
+    added(message); // listeners re-read the line with its delivery result
+    return { ...message, ...update } as Message;
+  }
 
   /** Explains why a staff state change did not apply. */
   async function refuse(actor: StaffActor, id: string, expected: 'AI' | 'HUMAN'): Promise<never> {
@@ -183,7 +222,7 @@ export function createConversationsService(deps: {
     added(message);
     changed(actor.hospitalId, id);
     await audited(actor, change.action, id);
-    return message;
+    return deliverLine(actor.hospitalId, message);
   }
 
   return {
@@ -395,6 +434,7 @@ export function createConversationsService(deps: {
       added(message);
       changed(actor.hospitalId, id);
       await audited(actor, 'conversation.close', id);
+      await deliverLine(actor.hospitalId, message);
       return get(actor.hospitalId, id);
     },
 
@@ -420,6 +460,13 @@ export function createConversationsService(deps: {
             'Another receptionist is handling this conversation',
           );
         }
+        if (!windowOpen(conversation)) {
+          throw new AppError(
+            'WHATSAPP_WINDOW_CLOSED',
+            409,
+            'WhatsApp allows replies only within 24 hours of the patient’s last message',
+          );
+        }
         return insertMessage(tx, actor.hospitalId, id, {
           role: 'STAFF',
           content,
@@ -427,7 +474,173 @@ export function createConversationsService(deps: {
         });
       });
       added(created);
-      return created;
+      return deliverLine(actor.hospitalId, created);
+    },
+
+    // ---------- WhatsApp ----------
+
+    /** Whether a free-form message may be sent now (always true off WhatsApp). */
+    windowOpen,
+
+    /**
+     * Stores a message that arrived on WhatsApp in the number's open conversation (a new one if
+     * none). Returns null for a message already stored (Meta delivers webhooks more than once).
+     */
+    async receiveWhatsApp(
+      hospitalId: string,
+      input: {
+        /** At least one: the number (E.164), or the BSUID of a user known only by username. */
+        contactPhone: string | null;
+        contactUserId: string | null;
+        patientId: string | null;
+        /** The language the message is in, when detected; else the conversation keeps its own. */
+        locale: Locale | null;
+        defaultLocale: Locale;
+        externalId: string;
+        content: string;
+      },
+    ): Promise<{ conversation: Conversation; message: Message } | null> {
+      const content = input.content.trim() || '[empty message]';
+      const attempt = () =>
+        prisma.$transaction(async (tx) => {
+          const txRepo = createConversationsRepo(tx);
+          if (await txRepo.findMessageByExternalId(input.externalId)) return null;
+          const at = clock();
+          let conversation = await txRepo.findOpenWhatsApp(hospitalId, {
+            phone: input.contactPhone,
+            userId: input.contactUserId,
+          });
+          conversation ??= await txRepo.create({
+            hospitalId,
+            channel: 'WHATSAPP',
+            contactPhone: input.contactPhone,
+            contactUserId: input.contactUserId,
+            patientId: input.patientId,
+            locale: input.locale ?? input.defaultLocale,
+            lastMessageAt: at,
+            createdAt: at,
+          });
+          const message = await txRepo.addMessage(
+            hospitalId,
+            conversation.id,
+            { role: 'PATIENT', content, externalId: input.externalId },
+            at,
+          );
+          const update = {
+            lastMessageAt: at,
+            lastPatientMessageAt: at,
+            // A user seen before only by BSUID may now show their number, or the reverse.
+            ...(!conversation.contactPhone &&
+              input.contactPhone && { contactPhone: input.contactPhone }),
+            ...(!conversation.contactUserId &&
+              input.contactUserId && { contactUserId: input.contactUserId }),
+            ...(input.locale && { locale: input.locale }),
+            ...(!conversation.patientId && input.patientId && { patientId: input.patientId }),
+          };
+          await txRepo.update(hospitalId, conversation.id, update);
+          return { conversation: { ...conversation, ...update }, message };
+        });
+      let result: Awaited<ReturnType<typeof attempt>>;
+      try {
+        result = await attempt();
+      } catch (error) {
+        // Two deliveries at once: the same wamid, or two first messages opening a conversation.
+        if (!isUniqueViolation(error)) throw error;
+        if (await repo.findMessageByExternalId(input.externalId)) return null;
+        result = await attempt();
+      }
+      if (result) {
+        added(result.message);
+        changed(hospitalId, result.conversation.id);
+      }
+      return result;
+    },
+
+    /** The patient's lines since the assistant or a receptionist last answered, oldest first. */
+    async unansweredLines(hospitalId: string, id: string) {
+      const since = await repo.lastAnswerAt(hospitalId, id);
+      return (await repo.listMessagesSince(hospitalId, id, since)).filter(
+        (m) => m.role === 'PATIENT',
+      );
+    },
+
+    /** WhatsApp conversations still waiting for the assistant (for the recovery sweep). */
+    unansweredWhatsApp: (quietForMs: number, limit = 20) => {
+      const now = clock();
+      return repo.listUnansweredWhatsApp(new Date(now.getTime() - quietForMs), now, limit);
+    },
+
+    /** Records the outcome of sending an assistant reply on the channel. */
+    async recordDelivery(
+      hospitalId: string,
+      messageId: string,
+      outcome: { externalId: string } | { error: string },
+    ) {
+      let data: Prisma.MessageUncheckedUpdateManyInput;
+      if ('externalId' in outcome) {
+        // A failure Meta reported before this id was stored is applied now.
+        const failed = await statuses.pop(outcome.externalId);
+        data = { externalId: outcome.externalId, ...(failed && { deliveryError: failed }) };
+      } else {
+        data = { deliveryError: outcome.error.slice(0, 500) };
+      }
+      await repo.updateMessage(hospitalId, messageId, data);
+      const message = await repo.findMessage(hospitalId, messageId);
+      if (message) added(message);
+    },
+
+    /**
+     * A WhatsApp status webhook said a sent line failed after Meta accepted it. Returns false
+     * when no line has this id (yet).
+     */
+    async deliveryFailed(externalId: string, error: string): Promise<boolean> {
+      const message = await repo.findMessageByExternalId(externalId);
+      if (!message) return false;
+      await repo.updateMessage(message.hospitalId, message.id, {
+        deliveryError: error.slice(0, 500),
+      });
+      added(message);
+      return true;
+    },
+
+    /** WhatsApp replaced a user's BSUID (they changed number or username). */
+    remapWhatsAppUser: (previous: string, next: string) => repo.remapWhatsAppUser(previous, next),
+
+    /**
+     * Reception confirms who the patient is (a shared number, a WhatsApp username, a visitor) and
+     * links the conversation to their record; the assistant then acts for that patient. On
+     * WhatsApp the patient's record learns the chat (opt-in; their BSUID when there is no number).
+     */
+    async linkPatient(actor: StaffActor, id: string, patientId: string) {
+      const conversation = await get(actor.hospitalId, id);
+      if (conversation.state === 'CLOSED') throw closedError();
+      if (!(await repo.patientExists(actor.hospitalId, patientId))) {
+        throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
+      }
+      await prisma.$transaction(async (tx) => {
+        await createConversationsRepo(tx).update(actor.hospitalId, id, {
+          patientId,
+          ...(conversation.handoffReason === 'IDENTITY_UNCLEAR' && { handoffReason: null }),
+        });
+        if (conversation.channel === 'WHATSAPP') {
+          const patient = await tx.patient.findFirstOrThrow({
+            where: { id: patientId, hospitalId: actor.hospitalId },
+            select: { whatsappOptInAt: true },
+          });
+          await tx.patient.updateMany({
+            where: { id: patientId, hospitalId: actor.hospitalId },
+            data: {
+              preferredChannel: 'WHATSAPP',
+              ...(!patient.whatsappOptInAt && { whatsappOptInAt: clock() }),
+              ...(!conversation.contactPhone &&
+                conversation.contactUserId && { whatsappUserId: conversation.contactUserId }),
+            },
+          });
+        }
+      });
+      changed(actor.hospitalId, id);
+      await audited(actor, 'conversation.patient_linked', id, { patientId });
+      return get(actor.hospitalId, id);
     },
 
     /** Marks the assistant's flagged work as reviewed. */

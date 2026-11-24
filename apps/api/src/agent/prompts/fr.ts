@@ -14,4 +14,13 @@ export const fr: LocalePack = {
     actionDoneFallback:
       'C’est fait — les détails sont ci-dessous. Désolé, je n’ai pas pu terminer ma réponse ; écrivez-moi si vous avez besoin d’autre chose.',
   },
+  messaging: {
+    textOnly: 'Désolé, je ne peux lire que les messages écrits. Merci d’écrire votre demande.',
+    unavailable:
+      'Merci pour votre message. Notre assistant n’est pas disponible pour le moment ; un réceptionniste vous répondra ici dès que possible.',
+    freeTimes: 'Horaires disponibles :',
+    staffJoined: 'Un réceptionniste a rejoint la conversation.',
+    staffLeft: 'L’assistant vous répond de nouveau. Écrivez ici si vous avez besoin d’autre chose.',
+    closed: 'Cette conversation est fermée. Écrivez à tout moment pour en commencer une nouvelle.',
+  },
 };

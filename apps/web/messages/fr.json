@@ -235,7 +235,10 @@
       "open": "Ouverture",
       "close": "Fermeture",
       "isOpen": "Ouvert le {day}",
-      "closed": "Fermé"
+      "closed": "Fermé",
+      "whatsappNumberId": "Identifiant du numéro WhatsApp",
+      "whatsappNumberIdHint": "Dans le WhatsApp Manager de Meta (chiffres uniquement). Laissez vide pour désactiver WhatsApp.",
+      "whatsappNumberIdInvalid": "Chiffres uniquement, comme dans le WhatsApp Manager."
     },
     "departments": {
       "title": "Services",
@@ -714,7 +717,9 @@
       "EMERGENCY": "Urgence",
       "PATIENT_REQUEST": "Demande une personne",
       "OUT_OF_SCOPE": "Hors du rôle de l'assistant",
-      "LOW_CONFIDENCE": "Assistant incertain"
+      "LOW_CONFIDENCE": "Assistant incertain",
+      "IDENTITY_UNCLEAR": "Numéro partagé : confirmer l’identité",
+      "ASSISTANT_UNAVAILABLE": "Assistant désactivé"
     },
     "flags": {
       "EMERGENCY": "Consignes d'urgence affichées",
@@ -760,6 +765,13 @@
     },
     "toolCalls": "{count, plural, one {# outil utilisé} other {# outils utilisés}}",
     "toolOk": "réussi",
-    "toolFailed": "échec {error}"
+    "toolFailed": "échec {error}",
+    "windowClosed": "Plus de 24 heures se sont écoulées depuis le dernier message WhatsApp du patient : WhatsApp n’autorise plus que les modèles approuvés. Demandez au patient d’écrire de nouveau, ou appelez-le.",
+    "windowOpenUntil": "Réponses WhatsApp possibles jusqu’au {when}.",
+    "notDelivered": "Non remis : {error}",
+    "linkPatient": "Associer à un patient",
+    "linkPatientHint": "Confirmez d’abord qui écrit (par exemple son nom et sa date de naissance), puis choisissez-le ou enregistrez-le. L’assistant agit ensuite pour ce patient.",
+    "linkPatientTitle": "Qui est ce patient ?",
+    "whatsappUser": "Utilisateur WhatsApp (numéro masqué)"
   }
 }

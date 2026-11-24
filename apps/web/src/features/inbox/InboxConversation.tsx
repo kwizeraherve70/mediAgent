@@ -1,22 +1,34 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, Check, Headset, Lock, RotateCcw, Wrench } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Headset,
+  Lock,
+  RotateCcw,
+  UserCheck,
+  Wrench,
+} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { InboxConversationDto, InboxMessageDto } from '@mediagent/shared';
 
 import { ErrorState, LoadingState } from '@/components/common/States';
 import { useErrorMessage } from '@/components/common/useErrorMessage';
+import { useNow } from '@/components/common/useNow';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
+import { Dialog } from '@/components/ui/Dialog';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ChatComposer } from '@/features/chat/ChatComposer';
+import { PatientPicker } from '@/features/patients/PatientPicker';
 import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
 
-import { useInboxAction, useInboxConversation, useSendStaffMessage } from './api';
+import { useInboxAction, useInboxConversation, useLinkPatient, useSendStaffMessage } from './api';
 import { ConversationBadges, conversationTitle } from './ConversationBadges';
 
 interface InboxConversationProps {
@@ -34,7 +46,11 @@ export function InboxConversation({ id, timeZone, onBack }: InboxConversationPro
   const detail = useInboxConversation(id);
   const action = useInboxAction(id);
   const reply = useSendStaffMessage(id);
+  const link = useLinkPatient(id);
+  const [linking, setLinking] = useState(false);
   const me = auth.status === 'authenticated' ? auth.profile.id : null;
+  const now = useNow();
+  const locale = useLocale();
 
   const back = (
     <Button variant="ghost" size="sm" onClick={onBack} className="self-start lg:hidden">
@@ -56,6 +72,9 @@ export function InboxConversation({ id, timeZone, onBack }: InboxConversationPro
   const { conversation: c, messages } = detail.data;
   const mine = c.state === 'HUMAN' && c.assignedTo?.id === me;
   const busy = action.isPending;
+  // WhatsApp: free-form replies only within 24 h of the patient's last message.
+  const windowClosesAt = c.replyWindowClosesAt ? new Date(c.replyWindowClosesAt) : null;
+  const windowClosed = windowClosesAt !== null && windowClosesAt.getTime() <= now;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -69,23 +88,54 @@ export function InboxConversation({ id, timeZone, onBack }: InboxConversationPro
               </h2>
               <p className="text-sm text-ink-muted">
                 {c.patient?.email && c.patient.name ? `${c.patient.email} · ` : ''}
+                {c.contactPhone && conversationTitle(c, t) !== c.contactPhone
+                  ? `${c.contactPhone} · `
+                  : ''}
                 {t('language', { language: t(`locales.${c.locale}`) })}
               </p>
             </div>
             <ConversationBadges conversation={c} />
           </div>
           <Actions conversation={c} mine={mine} busy={busy} onAction={action.mutate} />
+          {c.state !== 'CLOSED' && (!c.patient || c.handoffReason === 'IDENTITY_UNCLEAR') && (
+            <div className="flex flex-col items-start gap-1">
+              <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>
+                <UserCheck aria-hidden="true" className="size-4" />
+                {t('linkPatient')}
+              </Button>
+              <p className="text-xs text-ink-muted">{t('linkPatientHint')}</p>
+            </div>
+          )}
           {action.isError && <Alert tone="danger">{errorMessage(action.error)}</Alert>}
+          {link.isError && <Alert tone="danger">{errorMessage(link.error)}</Alert>}
         </CardBody>
       </Card>
+
+      <Dialog open={linking} onClose={() => setLinking(false)} title={t('linkPatientTitle')}>
+        <PatientPicker
+          onPick={(patient) => {
+            setLinking(false);
+            link.mutate(patient.id);
+          }}
+        />
+      </Dialog>
 
       <Thread messages={messages} timeZone={timeZone} />
 
       {c.state === 'CLOSED' ? (
         <Alert tone="info">{t('closedNote')}</Alert>
+      ) : mine && windowClosed ? (
+        <Alert tone="info">{t('windowClosed')}</Alert>
       ) : mine ? (
         <div className="flex flex-col gap-2">
           {reply.isError && <Alert tone="danger">{errorMessage(reply.error)}</Alert>}
+          {windowClosesAt && (
+            <p className="text-sm text-ink-muted">
+              {t('windowOpenUntil', {
+                when: formatDateTime(c.replyWindowClosesAt!, locale, timeZone),
+              })}
+            </p>
+          )}
           <ChatComposer
             id="staff-reply"
             label={t('replyLabel')}
@@ -208,6 +258,11 @@ function Thread({ messages, timeZone }: { messages: InboxMessageDto[]; timeZone:
               )}
               {m.content}
             </div>
+            {m.deliveryError && (
+              <span role="note" className="mt-1 max-w-[90%] text-xs text-danger sm:max-w-[80%]">
+                {t('notDelivered', { error: m.deliveryError })}
+              </span>
+            )}
             {m.toolCalls.length > 0 && <ToolCalls calls={m.toolCalls} />}
           </li>
         );

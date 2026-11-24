@@ -235,7 +235,10 @@
       "open": "Bifungura",
       "close": "Bifunga",
       "isOpen": "Bifunguye {day}",
-      "closed": "Birafunze"
+      "closed": "Birafunze",
+      "whatsappNumberId": "Nimero iranga WhatsApp (phone number ID)",
+      "whatsappNumberIdHint": "Iboneka muri WhatsApp Manager ya Meta (imibare gusa). Bireke ubusa kugira ngo uhagarike WhatsApp.",
+      "whatsappNumberIdInvalid": "Imibare gusa, nk’uko iri muri WhatsApp Manager."
     },
     "departments": {
       "title": "Serivisi",
@@ -714,7 +717,9 @@
       "EMERGENCY": "Byihutirwa",
       "PATIENT_REQUEST": "Yasabye umuntu",
       "OUT_OF_SCOPE": "Ntibiri mu byo umufasha akora",
-      "LOW_CONFIDENCE": "Umufasha ntazi neza"
+      "LOW_CONFIDENCE": "Umufasha ntazi neza",
+      "IDENTITY_UNCLEAR": "Nimero isangiwe: emeza uwo ari we",
+      "ASSISTANT_UNAVAILABLE": "Umufasha ntakora"
     },
     "flags": {
       "EMERGENCY": "Amabwiriza y'ibyihutirwa yerekanywe",
@@ -760,6 +765,13 @@
     },
     "toolCalls": "{count, plural, one {igikoresho #} other {ibikoresho #}}",
     "toolOk": "byakunze",
-    "toolFailed": "byanze {error}"
+    "toolFailed": "byanze {error}",
+    "windowClosed": "Hashize amasaha arenga 24 umurwayi yanditse kuri WhatsApp, bityo WhatsApp yemera gusa ubutumwa bwemejwe. Saba umurwayi kongera kwandika, cyangwa umuhamagare.",
+    "windowOpenUntil": "Gusubiza kuri WhatsApp birashoboka kugeza {when}.",
+    "notDelivered": "Ntibwagezeyo: {error}",
+    "linkPatient": "Huza n’umurwayi",
+    "linkPatientHint": "Banza wemeze uwandika (urugero izina rye n’itariki y’amavuko), hanyuma umuhitemo cyangwa umwandike. Umufasha azakorera uwo murwayi.",
+    "linkPatientTitle": "Uyu murwayi ni nde?",
+    "whatsappUser": "Ukoresha WhatsApp (nimero ntigaragara)"
   }
 }
