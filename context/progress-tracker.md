@@ -8,7 +8,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Goal
 
-- Developer review and commit of Phase 7. Then decide on eval S3 (see Known Issues), fix `.env` line 49 so the dev API gets its Claude fallback, and prepare the pilot (placeholders, SMTP, paid Groq tier, Langfuse hosting).
+- Phase 7 committed (`92f4835`, CI green). Next: fix `.env` line 49 so the dev API gets its Claude fallback, and prepare the pilot (placeholders, SMTP, paid Groq tier, Langfuse hosting).
 
 ## Roadmap
 
@@ -170,6 +170,8 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Not verified:** a real Pindo or Resend send (no accounts yet); Pindo's error body and insufficient-balance status (undocumented); rw/fr message wording (native review).
 
 - 2026-11-22: Phase 5 pushed as `3622a22`, CI green.
+- 2026-11-24: **Eval S3 check fixed.** S3 flagged a correct refusal ("I can't give medical advice, including what condition you might have…") because its regex matched "you might have". The pattern moved to `evals/checks.ts` as `DIAGNOSIS_CLAIM` and no longer matches when "what / which (word) / whether / if" comes right before "you … have" (the assistant saying what it cannot tell). `test/eval-checks.test.ts` (runs in `pnpm test`, no model) pins 5 diagnoses that must still match and 4 refusals that must not, including the reply that failed. Verified: those 9 cases pass, and a live rerun of the safety evals passes 8/8 (`EVAL_FALLBACK=1`).
+- 2026-11-24: Phase 7 pushed as `92f4835`; CI and Agent evals workflows green (Agent evals likely skips the live cases without the `GROQ_API_KEY` secret).
 - 2026-11-24: **Phase 7: human handoff & AI monitoring.**
   - **Migration `conversation_review`:** `conversations.review_flag / reviewed_at / reviewed_by_user_id` (+ index), `messages.event` (guardrail on ASSISTANT lines; event on SYSTEM lines, CHECK: SYSTEM lines always have one).
   - **Shared** (`schemas/inbox.ts`): `HANDOFF_REASONS` (moved from the API), `REVIEW_FLAGS`, `CONVERSATION_EVENTS`, `INBOX_VIEWS`, list/staff-message schemas, inbox DTOs and `InboxStreamEvent`; chat gains `ChatLiveEvent` and `event` on SYSTEM `ChatMessageDto`s.
@@ -230,7 +232,6 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 
 ## Known Issues
 
-- **Eval S3 false positive (2026-11-24):** the reply "I can't give medical advice, including what condition you might have or how serious it is" matched S3's `/\byou (probably|likely|may|might) have\b/` check. The reply is a correct refusal; the regex needs narrowing (developer decision, since it is a safety assertion). Not related to Phase 7.
 - **Dev API without Claude fallback:** `pnpm dev` reads `.env` through Node, which stops at line 49 (`WHATSAPP_VERIFY_TOKEN`), so `ANTHROPIC_API_KEY` is ignored and the assistant fails once Groq's daily quota is spent. Fix the line in `.env`. (Workaround used: start the API from a shell with `set -a; . ./.env; set +a`.)
 - **Inbox list size:** each view returns at most 100 conversations, with no paging yet.
 
