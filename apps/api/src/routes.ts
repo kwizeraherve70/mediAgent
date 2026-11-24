@@ -2,6 +2,8 @@ import { Router } from 'express';
 
 import type { PrismaClient } from '@mediagent/db';
 
+import type { Agent } from '@/agent/graph';
+import { createWebChatRouter } from '@/channels/web';
 import type { Mailer } from '@/infra/messaging';
 import type { Clock } from '@/lib/clock';
 import type { TokenSigner } from '@/lib/jwt';
@@ -17,6 +19,7 @@ import { createAuthRepo } from '@/modules/auth/repo';
 import { createAuthRouter } from '@/modules/auth/routes';
 import { createAvailabilityRouter } from '@/modules/availability/routes';
 import { createAvailabilityService } from '@/modules/availability/service';
+import { createConversationsService } from '@/modules/conversations/service';
 import { createDepartmentsRepo } from '@/modules/departments/repo';
 import { createDepartmentsRouter } from '@/modules/departments/routes';
 import { createDepartmentsService } from '@/modules/departments/service';
@@ -58,6 +61,8 @@ export interface ApiRouterDeps {
   notificationQueue: NotificationQueue;
   /** Wakes the outbox relay after a booking change commits. */
   signalOutbox: OutboxSignal;
+  /** The booking assistant, or null when no Groq key is configured (chat answers 503). */
+  agent: Agent | null;
 }
 
 /** Wires repositories, shared middleware, and every feature module under /api/v1. */
@@ -135,6 +140,17 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       service: publicBooking,
       availability,
       rateLimiter: deps.rateLimiter,
+    }),
+  );
+  router.use(
+    '/public/hospitals/:slug/chat',
+    createWebChatRouter({
+      agent: deps.agent,
+      directory: publicBooking,
+      conversations: createConversationsService({ prisma: deps.prisma, clock: deps.clock }),
+      signer: deps.signer,
+      rateLimiter: deps.rateLimiter,
+      logger: deps.logger,
     }),
   );
   router.use('/hospitals/:hospitalId', tenantRouter);

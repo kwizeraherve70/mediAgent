@@ -1,0 +1,69 @@
+name: Agent evals
+
+# Scripted conversations against the real model (Groq). Separate from CI because a run takes
+# many minutes on the free tier (8,000 tokens a minute). Needs the GROQ_API_KEY repository secret;
+# without it the job only prints a notice.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/src/agent/**'
+      - 'apps/api/src/infra/llm.ts'
+      - 'apps/api/evals/**'
+
+concurrency:
+  group: agent-evals
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mediagent
+          POSTGRES_PASSWORD: mediagent
+          POSTGRES_DB: mediagent
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mediagent -d mediagent"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      DATABASE_URL: postgresql://mediagent:mediagent@localhost:5432/mediagent
+      TEST_DATABASE_URL: postgresql://mediagent:mediagent@localhost:5432/mediagent_test
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-only-secret-not-used-anywhere-else-000
+    steps:
+      - name: Skip without a Groq key
+        if: env.GROQ_API_KEY == ''
+        run: echo "::notice::GROQ_API_KEY secret is not set; agent evals skipped."
+
+      - uses: actions/checkout@v7
+        if: env.GROQ_API_KEY != ''
+
+      - uses: pnpm/action-setup@v6
+        if: env.GROQ_API_KEY != ''
+
+      - uses: actions/setup-node@v7
+        if: env.GROQ_API_KEY != ''
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - if: env.GROQ_API_KEY != ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages
+        if: env.GROQ_API_KEY != ''
+        run: pnpm turbo run build --filter=@mediagent/api^...
+
+      - name: Evals
+        if: env.GROQ_API_KEY != ''
+        run: pnpm eval

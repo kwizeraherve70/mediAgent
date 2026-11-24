@@ -48,6 +48,10 @@
 - Tools receive `ctx` (hospitalId, patientId, conversationId) from the graph state, never from model arguments.
 - System prompts live in `agent/prompts/<locale>.ts`. Guardrails (emergency detection, scope check) live in `agent/guardrails/` and run before the model call.
 - Every change to a prompt or tool requires `pnpm eval` to pass. Add an eval case for every bug found.
+- Tool arguments use the small validators in `agent/tools/context.ts` (`idArg`, `whenArg` (exact instant or hospital-local `YYYY-MM-DD HH:MM`, resolved with `resolveWhen`), `dateArg`) instead of Zod's uuid/datetime formats: those add long regex patterns to every tool definition, and the model pays for them on each call.
+- Tools return `{ ok, ... }` JSON for the model; anything only the page needs (full appointment records for cards) goes in `session.ui`, never in the model's context. Results never include contact details.
+- Patient-facing fixed texts (emergency guidance, refusals, fallbacks) live in `agent/prompts/<locale>.ts` packs; the system prompt is built in English by `buildSystemPrompt` and tells the model to reply in the patient's language.
+- Tests use `ScriptedChatModel` (`test/scripted-model.ts`) and never call Groq; only `pnpm eval` (`apps/api/evals/`) uses the real model.
 
 ## Frontend (Next.js)
 

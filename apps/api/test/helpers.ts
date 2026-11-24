@@ -16,13 +16,17 @@ export const testPrisma = createPrismaClient(testDatabaseUrl());
 
 export const TEST_PASSWORD = 'CorrectHorse42!';
 
-/** Empties every table (except Prisma's migration history) between tests. */
+/**
+ * Empties every table between tests, including the agent's LangGraph checkpoints — except the
+ * migration history of Prisma and of the checkpointer.
+ */
 export async function resetDatabase(): Promise<void> {
-  const rows = await testPrisma.$queryRaw<{ tablename: string }[]>`
-    SELECT tablename FROM pg_tables
-    WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  const rows = await testPrisma.$queryRaw<{ schemaname: string; tablename: string }[]>`
+    SELECT schemaname, tablename FROM pg_tables
+    WHERE schemaname IN ('public', 'langgraph')
+      AND tablename NOT IN ('_prisma_migrations', 'checkpoint_migrations')`;
   if (rows.length === 0) return;
-  const tables = rows.map((r) => `"public"."${r.tablename}"`).join(', ');
+  const tables = rows.map((r) => `"${r.schemaname}"."${r.tablename}"`).join(', ');
   await testPrisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
 }
 
@@ -98,6 +102,7 @@ export function createTestApp(overrides: Partial<AppDeps> = {}) {
     mailer,
     config: { webUrl: 'http://localhost:3000', secureCookies: false, refreshTokenTtlDays: 30 },
     healthChecks: {},
+    agent: null,
     notificationQueue: queue,
     signalOutbox: () => {
       outboxSignals += 1;

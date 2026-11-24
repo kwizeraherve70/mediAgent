@@ -15,6 +15,7 @@ export function HospitalNav() {
   const pathname = usePathname();
   const base = `/h/${hospital.slug}`;
   const links = [
+    { href: `${base}/chat`, label: t('chat') },
     { href: `${base}/book`, label: t('book') },
     { href: `${base}/appointments`, label: t('myAppointments') },
   ];

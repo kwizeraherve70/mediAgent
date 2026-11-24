@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarPlus, ListChecks, MapPin, Phone } from 'lucide-react';
+import { CalendarPlus, ListChecks, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { usePatientSession } from '@/features/patient-session/PatientSessionProvider';
@@ -36,6 +36,13 @@ export function HospitalHome() {
       </div>
 
       <div className="flex flex-col gap-3">
+        <Link href={`/h/${hospital.slug}/chat`} className={actionClass}>
+          <MessageCircle aria-hidden="true" className="size-6 shrink-0 text-brand-700" />
+          <span>
+            <span className="block text-base font-semibold text-ink">{t('chat')}</span>
+            <span className="block text-sm text-ink-muted">{t('chatHint')}</span>
+          </span>
+        </Link>
         <Link href={`/h/${hospital.slug}/book`} className={actionClass}>
           <CalendarPlus aria-hidden="true" className="size-6 shrink-0 text-brand-700" />
           <span>

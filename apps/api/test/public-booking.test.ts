@@ -44,7 +44,7 @@ describe('public booking page API', () => {
     const res = await request(f.ctx.app).get(`${pub}/hospital-a/directory`);
     expect(res.status).toBe(200);
     expect(res.body.departments).toEqual([
-      { id: cardiology.id, name: 'Cardiology', description: null },
+      { id: cardiology.id, name: 'Cardiology', description: null, serviceKeywords: [] },
     ]);
     expect(res.body.doctors).toHaveLength(1);
     expect(res.body.doctors[0]).toMatchObject({

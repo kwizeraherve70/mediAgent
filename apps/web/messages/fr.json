@@ -96,7 +96,15 @@
     "HOSPITAL_PATIENT_ID_TAKEN": "Un autre patient a déjà ce n° patient.",
     "NOTIFICATION_NOT_FOUND": "Ce message n'existe plus.",
     "MESSAGE_NOT_SENT": "Nous n'avons pas pu envoyer le message. Réessayez dans un instant.",
-    "PATIENT_CONTACT_REQUIRED": "Gardez au moins un e-mail ou un numéro de téléphone pour ce patient."
+    "PATIENT_CONTACT_REQUIRED": "Gardez au moins un e-mail ou un numéro de téléphone pour ce patient.",
+    "AGENT_UNAVAILABLE": "L’assistant n’est pas disponible pour le moment. Vous pouvez toujours réserver en ligne.",
+    "TURN_IN_PROGRESS": "Veuillez attendre la réponse à votre dernier message.",
+    "CONVERSATION_NOT_FOUND": "Cette discussion est terminée. Veuillez en commencer une nouvelle.",
+    "CONVERSATION_CLOSED": "Cette discussion est fermée. Veuillez en commencer une nouvelle.",
+    "CONVERSATION_OWNED": "Cette discussion appartient à quelqu’un d’autre. Veuillez en commencer une nouvelle.",
+    "VISITOR_TOKEN_REQUIRED": "Cette discussion est terminée. Veuillez en commencer une nouvelle.",
+    "CHAT_FAILED": "Un problème est survenu. Veuillez réessayer.",
+    "MESSAGE_EMPTY": "Veuillez écrire un message."
   },
   "weekdays": {
     "1": "Lundi",
@@ -482,14 +490,17 @@
     "label": "Hôpital",
     "book": "Réserver",
     "myAppointments": "Mes rendez-vous",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "chat": "Discussion"
   },
   "hospitalHome": {
     "book": "Prendre rendez-vous",
     "bookHint": "Choisissez un service, un médecin et un horaire",
     "myAppointments": "Mes rendez-vous",
     "myAppointmentsHint": "Consultez, modifiez ou annulez vos réservations",
-    "emergency": "Ce service sert uniquement à prendre rendez-vous. En cas d'urgence, appelez le [Emergency number — 912 to confirm with pilot clinic]."
+    "emergency": "Ce service sert uniquement à prendre rendez-vous. En cas d'urgence, appelez le [Emergency number — 912 to confirm with pilot clinic].",
+    "chat": "Discuter avec notre assistant",
+    "chatHint": "Prenez ou modifiez un rendez-vous en français, kinyarwanda ou anglais"
   },
   "patients": {
     "search": "Rechercher des patients",
@@ -611,5 +622,49 @@
       "CANCELLED": "Annulé"
     },
     "noEmail": "Pas d'e-mail"
+  },
+  "chat": {
+    "title": "Discuter avec notre assistant",
+    "subtitle": "Demandez à {hospital} les services, les horaires libres ou vos rendez-vous.",
+    "welcome": "Bonjour ! Dites-moi ce dont vous avez besoin — par exemple « un dentiste demain matin » ou « déplacer mon rendez-vous ». Vous pouvez écrire en français, en kinyarwanda ou en anglais.",
+    "threadLabel": "Conversation",
+    "you": "Vous",
+    "assistant": "Assistant",
+    "staff": "Accueil",
+    "thinking": "Réflexion…",
+    "progress": {
+      "findDepartments": "Recherche des services…",
+      "findDoctors": "Recherche des médecins…",
+      "getAvailableSlots": "Recherche des horaires libres…",
+      "holdSlot": "Réservation du créneau…",
+      "confirmBooking": "Prise du rendez-vous…",
+      "lookupMyAppointments": "Recherche de vos rendez-vous…",
+      "rescheduleAppointment": "Déplacement du rendez-vous…",
+      "cancelAppointment": "Annulation…",
+      "savePatientName": "Enregistrement de votre nom…",
+      "requestHuman": "Appel de l’accueil…"
+    },
+    "messageLabel": "Votre message",
+    "placeholder": "Écrivez un message…",
+    "send": "Envoyer",
+    "slotsTitle": "Horaires libres",
+    "pickSlot": "Je voudrais {time} avec {doctor}.",
+    "pickSlotNoDoctor": "Je voudrais {time}.",
+    "confirmMessage": "Oui, réservez-le s’il vous plaît.",
+    "changeMessage": "Je voudrais un autre horaire.",
+    "signInTitle": "Confirmez votre e-mail pour continuer",
+    "signInHint": "L’assistant doit savoir qui vous êtes avant de réserver un créneau ou d’afficher vos rendez-vous.",
+    "signedInMessage": "J’ai confirmé mon e-mail.",
+    "talkToPerson": "Parler à une personne",
+    "talkToPersonMessage": "Je voudrais parler à une personne, s’il vous plaît.",
+    "handoffRequested": "Un membre de l’accueil a été prévenu. Il vous répondra ici dès que possible.",
+    "humanActive": "Un membre de l’accueil répond maintenant dans cette discussion.",
+    "emergencyLabel": "Urgence",
+    "newChat": "Nouvelle discussion",
+    "closed": "Cette discussion est terminée.",
+    "unavailable": "L’assistant n’est pas disponible pour le moment. Vous pouvez toujours réserver en ligne.",
+    "bookInstead": "Réserver en ligne",
+    "tryAgain": "Réessayer",
+    "disclaimer": "L’assistant aide uniquement pour les rendez-vous. Il ne peut pas donner de conseils médicaux."
   }
 }

@@ -96,7 +96,15 @@
     "HOSPITAL_PATIENT_ID_TAKEN": "Undi murwayi asanzwe afite iyi nimero y'umurwayi.",
     "NOTIFICATION_NOT_FOUND": "Ubu butumwa ntibukibaho.",
     "MESSAGE_NOT_SENT": "Ntitwashoboye kohereza ubutumwa. Ongera ugerageze mu kanya.",
-    "PATIENT_CONTACT_REQUIRED": "Siga nibura imeli cyangwa nimero ya telefoni y'uyu murwayi."
+    "PATIENT_CONTACT_REQUIRED": "Siga nibura imeli cyangwa nimero ya telefoni y'uyu murwayi.",
+    "AGENT_UNAVAILABLE": "Umufasha ntaboneka ubu. Mushobora gufata gahunda kuri interineti.",
+    "TURN_IN_PROGRESS": "Mutegereze igisubizo cy’ubutumwa bwanyu buheruka.",
+    "CONVERSATION_NOT_FOUND": "Iki kiganiro cyarangiye. Mutangire ikindi.",
+    "CONVERSATION_CLOSED": "Iki kiganiro cyafunzwe. Mutangire ikindi.",
+    "CONVERSATION_OWNED": "Iki kiganiro ni icy’undi muntu. Mutangire ikindi.",
+    "VISITOR_TOKEN_REQUIRED": "Iki kiganiro cyarangiye. Mutangire ikindi.",
+    "CHAT_FAILED": "Habaye ikibazo. Mwongere mugerageze.",
+    "MESSAGE_EMPTY": "Mwandike ubutumwa."
   },
   "weekdays": {
     "1": "Kuwa mbere",
@@ -482,14 +490,17 @@
     "label": "Ibitaro",
     "book": "Fata gahunda",
     "myAppointments": "Gahunda zanjye",
-    "signOut": "Sohoka"
+    "signOut": "Sohoka",
+    "chat": "Ikiganiro"
   },
   "hospitalHome": {
     "book": "Fata gahunda",
     "bookHint": "Hitamo serivisi, muganga n'isaha",
     "myAppointments": "Gahunda zanjye",
     "myAppointmentsHint": "Reba, uhindure cyangwa uhagarike gahunda zawe",
-    "emergency": "Iyi serivisi ni iyo gufata gahunda gusa. Mu gihe cy'ubutabazi bwihuse, hamagara [Emergency number — 912 to confirm with pilot clinic]."
+    "emergency": "Iyi serivisi ni iyo gufata gahunda gusa. Mu gihe cy'ubutabazi bwihuse, hamagara [Emergency number — 912 to confirm with pilot clinic].",
+    "chat": "Muganire n’umufasha wacu",
+    "chatHint": "Fata cyangwa uhindure gahunda mu Kinyarwanda, Icyongereza cyangwa Igifaransa"
   },
   "patients": {
     "search": "Shakisha abarwayi",
@@ -611,5 +622,49 @@
       "CANCELLED": "Byahagaritswe"
     },
     "noEmail": "Nta imeli"
+  },
+  "chat": {
+    "title": "Muganire n’umufasha wacu",
+    "subtitle": "Baza {hospital} ku mashami, amasaha ahari cyangwa gahunda zanyu.",
+    "welcome": "Muraho! Mumbwire icyo mukeneye — urugero “muganga w’amenyo ejo mu gitondo” cyangwa “guhindura gahunda yanjye”. Mushobora kwandika mu Kinyarwanda, Icyongereza cyangwa Igifaransa.",
+    "threadLabel": "Ikiganiro",
+    "you": "Mwe",
+    "assistant": "Umufasha",
+    "staff": "Abakira abarwayi",
+    "thinking": "Ndatekereza…",
+    "progress": {
+      "findDepartments": "Ndareba amashami…",
+      "findDoctors": "Ndareba abaganga…",
+      "getAvailableSlots": "Ndareba amasaha ahari…",
+      "holdSlot": "Ndabafatira igihe…",
+      "confirmBooking": "Ndandika gahunda…",
+      "lookupMyAppointments": "Ndareba gahunda zanyu…",
+      "rescheduleAppointment": "Ndahindura gahunda…",
+      "cancelAppointment": "Ndasiba gahunda…",
+      "savePatientName": "Ndabika izina ryanyu…",
+      "requestHuman": "Ndahamagara abakira abarwayi…"
+    },
+    "messageLabel": "Ubutumwa bwanyu",
+    "placeholder": "Andika ubutumwa…",
+    "send": "Ohereza",
+    "slotsTitle": "Amasaha ahari",
+    "pickSlot": "Ndashaka {time} kwa {doctor}.",
+    "pickSlotNoDoctor": "Ndashaka {time}.",
+    "confirmMessage": "Yego, mubyandike.",
+    "changeMessage": "Ndashaka ikindi gihe.",
+    "signInTitle": "Emeza imeri yanyu kugira ngo mukomeze",
+    "signInHint": "Umufasha agomba kumenya abo muri bo mbere yo kubafatira igihe cyangwa kubereka gahunda zanyu.",
+    "signedInMessage": "Nemeje imeri yanjye.",
+    "talkToPerson": "Vugana n’umuntu",
+    "talkToPersonMessage": "Ndashaka kuvugana n’umuntu, mbisabye.",
+    "handoffRequested": "Umukozi wakira abarwayi yamenyeshejwe. Arabasubiza hano vuba bishoboka.",
+    "humanActive": "Umukozi wakira abarwayi ni we ubu usubiza muri iki kiganiro.",
+    "emergencyLabel": "Ibyihutirwa",
+    "newChat": "Ikiganiro gishya",
+    "closed": "Iki kiganiro cyarangiye.",
+    "unavailable": "Umufasha ntaboneka ubu. Mushobora gufata gahunda kuri interineti.",
+    "bookInstead": "Fata gahunda kuri interineti",
+    "tryAgain": "Ongera ugerageze",
+    "disclaimer": "Umufasha afasha gusa ku bijyanye na gahunda. Ntashobora gutanga inama z’ubuvuzi."
   }
 }

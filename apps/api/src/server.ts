@@ -1,10 +1,15 @@
+import { createAgent, type Agent } from '@/agent/graph';
+import { createAgentServices } from '@/agent/services';
 import { createApp } from '@/app';
 import { loadEnv } from '@/config/env';
+import { createCheckpointer, type Checkpointer } from '@/infra/checkpointer';
 import { createDatabase, pingDatabase } from '@/infra/database';
+import { createChatModel } from '@/infra/llm';
 import { createMailer } from '@/infra/mailer';
 import { createQueues } from '@/infra/queues';
 import { createRedis, pingRedis } from '@/infra/redis';
 import { createRedisRateLimiter } from '@/infra/redis-rate-limiter';
+import { createTracing } from '@/infra/tracing';
 import { startBackgroundJobs } from '@/jobs/background';
 import { systemClock } from '@/lib/clock';
 import { createTokenSigner } from '@/lib/jwt';
@@ -21,6 +26,28 @@ async function main(): Promise<void> {
   const connection = { redisUrl: env.REDIS_URL, prefix: 'mediagent' };
   const queues = createQueues(connection, logger);
 
+  // The booking assistant runs only with a Groq key; without one, manual booking still works.
+  const model = createChatModel(env);
+  const tracing = model ? createTracing(env) : null;
+  let checkpointer: Checkpointer | null = null;
+  let agent: Agent | null = null;
+  if (model) {
+    checkpointer = await createCheckpointer(env.DATABASE_URL);
+    agent = createAgent({
+      model,
+      services: createAgentServices({
+        prisma,
+        clock: systemClock,
+        logger,
+        signalOutbox: queues.signalOutbox,
+      }),
+      checkpointer: checkpointer.saver,
+      logger,
+      clock: systemClock,
+      tracing,
+    });
+  }
+
   const app = createApp({
     logger,
     prisma,
@@ -35,6 +62,7 @@ async function main(): Promise<void> {
     mailer,
     notificationQueue: queues.notifications,
     signalOutbox: queues.signalOutbox,
+    agent,
     config: {
       webUrl: env.WEB_URL,
       secureCookies: isProduction,
@@ -68,7 +96,12 @@ async function main(): Promise<void> {
 
   const server = app.listen(env.API_PORT, () => {
     logger.info(
-      { workers: env.RUN_WORKERS, email: env.EMAIL_PROVIDER },
+      {
+        workers: env.RUN_WORKERS,
+        email: env.EMAIL_PROVIDER,
+        assistant: agent ? env.GROQ_MODEL : 'off',
+        tracing: tracing ? 'langfuse' : 'off',
+      },
       `API listening on http://localhost:${env.API_PORT}/api/v1`,
     );
   });
@@ -77,7 +110,15 @@ async function main(): Promise<void> {
     logger.info({ signal }, 'shutting down');
     server.close(() => {
       void stopWorkers()
-        .then(() => Promise.allSettled([queues.close(), prisma.$disconnect(), redis.quit()]))
+        .then(() =>
+          Promise.allSettled([
+            queues.close(),
+            prisma.$disconnect(),
+            redis.quit(),
+            checkpointer?.close(),
+            tracing?.shutdown(),
+          ]),
+        )
         .then(() => process.exit(0));
     });
     setTimeout(() => process.exit(1), 10_000).unref();

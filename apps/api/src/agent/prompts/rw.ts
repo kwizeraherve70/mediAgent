@@ -1,0 +1,17 @@
+import { EMERGENCY_NUMBER, type LocalePack } from './types';
+
+/** Draft: needs review by a native Kinyarwanda speaker. */
+export const rw: LocalePack = {
+  languageNote:
+    'Andika mu Kinyarwanda cyoroshye kandi cy’ikinyabupfura (vugisha umurwayi "mwe"). Write in simple, polite Kinyarwanda. Keep doctor and department names exactly as the tools give them.',
+  texts: {
+    emergency: `Ibi bishobora kuba ari ibyihutirwa. Hamagara ${EMERGENCY_NUMBER} ubu cyangwa mujye ahakirirwa indembe hafi yanyu. Namenyesheje abakozi bacu bakira abarwayi.`,
+    medicalRefusal:
+      'Ntabwo nshobora gutanga inama z’ubuvuzi, nk’imiti, ingano yayo cyangwa uko mwakwivura. Nshobora kubafasha gufata gahunda yo kubonana na muganga.',
+    fallback:
+      'Mutwihanganire, habaye ikibazo. Mwongere mugerageze mu kanya, cyangwa musabe kuvugana n’umukozi.',
+    holdNotBooked: 'Igihe mwahisemo kibafatiwe iminota mike ariko ntikiremezwa. Mbyemeze ubu?',
+    actionDoneFallback:
+      'Byakozwe — ibisobanuro biri hasi. Mutwihanganire, sinashoboye kurangiza igisubizo; mwongere mwandike niba hari ikindi mukeneye.',
+  },
+};

@@ -12,6 +12,8 @@ export interface DirectoryDepartmentDto {
   id: string;
   name: string;
   description: string | null;
+  /** Hospital-written words for what the department handles; the assistant routes with these. */
+  serviceKeywords: string[];
 }
 
 export interface HospitalDirectoryDto {

@@ -123,3 +123,68 @@ async function request<T>(path: string, options: RequestOptions, canRetry: boole
   }
   return data as T;
 }
+
+/**
+ * POSTs and reads a server-sent-events reply, calling `onEvent` with each event's JSON.
+ * Errors before the stream starts are thrown as `ApiError`, like `api()`.
+ */
+export async function apiStream(
+  path: string,
+  options: { body: unknown; headers?: Record<string, string> },
+  onEvent: (event: unknown) => void,
+): Promise<void> {
+  const send = () => {
+    const headers: Record<string, string> = {
+      ...options.headers,
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    return fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(options.body),
+    });
+  };
+
+  let res: Response;
+  try {
+    res = await send();
+    if (res.status === 401 && accessToken && (await refreshSession())) res = await send();
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Network error');
+  }
+  if (!res.ok || !res.body) {
+    const error = ((await res.json().catch(() => null)) as ApiErrorBody | null)?.error;
+    throw new ApiError(
+      res.status,
+      error?.code ?? 'UNKNOWN',
+      error?.message ?? res.statusText,
+      error?.details,
+    );
+  }
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      let end: number;
+      while ((end = buffer.indexOf('\n\n')) !== -1) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        const data = block
+          .split('\n')
+          .filter((line) => line.startsWith('data: '))
+          .map((line) => line.slice('data: '.length))
+          .join('\n');
+        if (data) onEvent(JSON.parse(data));
+      }
+    }
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Network error');
+  }
+}

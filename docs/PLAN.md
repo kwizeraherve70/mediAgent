@@ -2,18 +2,19 @@
 
 An AI-powered appointment booking and patient communication platform for hospitals, clinics, and independent doctors. Patients book, reschedule, and cancel through web chat, WhatsApp, or voice. The AI handles **administrative scheduling only** — it never diagnoses, prescribes, or decides treatment.
 
-## Status (2026-11-23)
+## Status (2026-11-24)
 
-| Phase                        | Status                            |
-| ---------------------------- | --------------------------------- |
-| 0 · Foundations              | 🟡 Done except the staging deploy |
-| 1 · Data, auth, tenancy      | ✅ Done                           |
-| 2 · Hospital & doctor config | ✅ Done                           |
-| 3 · Scheduling engine        | ✅ Done                           |
-| 4 · Booking without AI       | ✅ Done                           |
-| 5 · Notifications            | ✅ Done (email only)              |
-| 6 · AI agent (web chat)      | ⏭️ Next                           |
-| 7–12                         | Not started                       |
+| Phase                        | Status                                          |
+| ---------------------------- | ----------------------------------------------- |
+| 0 · Foundations              | 🟡 Done except the staging deploy               |
+| 1 · Data, auth, tenancy      | ✅ Done                                         |
+| 2 · Hospital & doctor config | ✅ Done                                         |
+| 3 · Scheduling engine        | ✅ Done                                         |
+| 4 · Booking without AI       | ✅ Done                                         |
+| 5 · Notifications            | ✅ Done (email only)                            |
+| 6 · AI agent (web chat)      | ✅ Built; full eval run on gpt-oss-120b pending |
+| 7 · Handoff & monitoring     | ⏭️ Next                                         |
+| 8–12                         | Not started                                     |
 
 Day-to-day detail lives in `context/progress-tracker.md`.
 

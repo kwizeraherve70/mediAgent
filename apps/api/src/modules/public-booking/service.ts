@@ -17,6 +17,13 @@ export function createPublicBookingService(deps: { repo: PublicBookingRepo }) {
       return id;
     },
 
+    /** Name and time zone for the chat assistant's prompt. */
+    async hospitalBySlug(slug: string) {
+      const hospital = await repo.findHospitalBySlug(slug);
+      if (!hospital) throw hospitalNotFound();
+      return hospital;
+    },
+
     async directory(hospitalId: string): Promise<HospitalDirectoryDto> {
       const [departments, doctors] = await Promise.all([
         repo.listDepartments(hospitalId),

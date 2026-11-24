@@ -2,26 +2,26 @@
 
 ## Stack
 
-| Layer         | Technology                                                                                                   | Role                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Monorepo      | pnpm 12 workspaces + Turborepo 2                                                                             | One repo for web, api, and shared packages                                             |
-| Language      | TypeScript ~6.0 (pinned: typescript-eslint doesn't support TS 7 yet)                                         | Strict everywhere                                                                      |
-| Frontend      | Next.js 16 (App Router) + React 19                                                                           | Patient pages, chat UI, staff dashboards                                               |
-| Styling       | Tailwind CSS v4 + shadcn/ui (Radix) primitives                                                               | Tokens in `apps/web/src/styles/globals.css`                                            |
-| i18n          | next-intl 4                                                                                                  | `en` / `rw` / `fr`, locale-prefixed routes (`/en/...`), locale proxy in `src/proxy.ts` |
-| Icons         | lucide-react                                                                                                 |                                                                                        |
-| API           | Node 22 + Express 5 (REST, `/api/v1`), pino logging, tsx (dev), tsup (build)                                 | Auth, business logic, booking, permissions                                             |
-| Validation    | Zod (`packages/shared`)                                                                                      | One schema set for web forms, API, and agent tools                                     |
-| Database      | PostgreSQL 17 (`[Neon or Supabase — pending]`) + Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`) | Source of truth; raw SQL for constraints                                               |
-| Queue / cache | Redis + BullMQ                                                                                               | Notifications, reminders, hold cleanup                                                 |
-| AI agent      | LangGraph.js + LangChain.js + Groq (`[model pending Kinyarwanda test]`)                                      | Tool-calling scheduling agent                                                          |
-| Agent tracing | `[LangSmith or Langfuse — pending]`                                                                          | Traces, eval runs                                                                      |
-| Voice         | Vapi (TTS provider inside Vapi, ElevenLabs optional)                                                         | Phone booking, Phase 9                                                                 |
-| Messaging     | Email only (Nodemailer over any SMTP; Mailpit locally) · WhatsApp Cloud API (Phase 8)                        |                                                                                        |
-| Testing       | Vitest 5 · Supertest · Playwright                                                                            |
-| Linting       | ESLint 9 flat config (pinned: Next's plugins don't support ESLint 10 yet) + Prettier                         | Shared in `packages/config/eslint/`                                                    | Unit, API/integration, E2E |
-| Errors        | Sentry                                                                                                       | web + api                                                                              |
-| Runtime       | Docker / Docker Compose                                                                                      | Local Postgres + Redis; deploy images                                                  |
+| Layer         | Technology                                                                                                                                                   | Role                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| Monorepo      | pnpm 12 workspaces + Turborepo 2                                                                                                                             | One repo for web, api, and shared packages                                             |
+| Language      | TypeScript ~6.0 (pinned: typescript-eslint doesn't support TS 7 yet)                                                                                         | Strict everywhere                                                                      |
+| Frontend      | Next.js 16 (App Router) + React 19                                                                                                                           | Patient pages, chat UI, staff dashboards                                               |
+| Styling       | Tailwind CSS v4 + shadcn/ui (Radix) primitives                                                                                                               | Tokens in `apps/web/src/styles/globals.css`                                            |
+| i18n          | next-intl 4                                                                                                                                                  | `en` / `rw` / `fr`, locale-prefixed routes (`/en/...`), locale proxy in `src/proxy.ts` |
+| Icons         | lucide-react                                                                                                                                                 |                                                                                        |
+| API           | Node 22 + Express 5 (REST, `/api/v1`), pino logging, tsx (dev), tsup (build)                                                                                 | Auth, business logic, booking, permissions                                             |
+| Validation    | Zod (`packages/shared`)                                                                                                                                      | One schema set for web forms, API, and agent tools                                     |
+| Database      | PostgreSQL 17 (`[Neon or Supabase — pending]`) + Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`)                                                 | Source of truth; raw SQL for constraints                                               |
+| Queue / cache | Redis + BullMQ                                                                                                                                               | Notifications, reminders, hold cleanup                                                 |
+| AI agent      | LangGraph.js + LangChain.js + Groq (`openai/gpt-oss-120b`; fallback `gpt-oss-20b`)                                                                           | Tool-calling scheduling agent                                                          |
+| Agent tracing | Langfuse (`@langfuse/langchain` + `@langfuse/otel` on an OpenTelemetry 2.x tracer); on when both keys are set; emails and phone numbers masked before export | Traces per turn, a session per conversation                                            |
+| Voice         | Vapi (TTS provider inside Vapi, ElevenLabs optional)                                                                                                         | Phone booking, Phase 9                                                                 |
+| Messaging     | Email only (Nodemailer over any SMTP; Mailpit locally) · WhatsApp Cloud API (Phase 8)                                                                        |                                                                                        |
+| Testing       | Vitest 5 · Supertest · Playwright                                                                                                                            |
+| Linting       | ESLint 9 flat config (pinned: Next's plugins don't support ESLint 10 yet) + Prettier                                                                         | Shared in `packages/config/eslint/`                                                    | Unit, API/integration, E2E |
+| Errors        | Sentry                                                                                                                                                       | web + api                                                                              |
+| Runtime       | Docker / Docker Compose                                                                                                                                      | Local Postgres + Redis; deploy images                                                  |
 
 This is a full-stack system: a Next.js frontend talks to a separate Express API over REST. **Next.js does not hold business logic or touch the database.** It renders UI and calls the API. All booking, auth, and agent logic lives in `apps/api`.
 
@@ -64,19 +64,24 @@ apps/
         ├── app.ts               createApp(deps): middleware + routers, no I/O
         ├── routes.ts            mounts every module router under /api/v1
         ├── config/env.ts        Zod-validated env
-        ├── infra/               external systems: database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (Mailer
+        ├── infra/               external systems (llm.ts also has the Groq rate-limit retry; tracing.ts = Langfuse): database.ts, redis.ts, redis-rate-limiter.ts, messaging.ts (Mailer
         │                        interface, DeliveryError, log mailer), smtp-mailer.ts (Nodemailer), mailer.ts (picks
-        │                        SMTP or log from env), queues.ts (BullMQ producers implementing the NotificationQueue port)
+        │                        SMTP or log from env), queues.ts (BullMQ producers implementing the NotificationQueue port),
+        │                        llm.ts (ChatGroq, or null when no key), checkpointer.ts (LangGraph PostgresSaver, schema `langgraph`)
         ├── middleware/          authenticate, tenant, guards (requireStaff/Patient/SuperAdmin, requireRole), rate-limit, error-handler, not-found
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
         │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments,
-        │                        patients, public-booking, notifications (built);
-        │                        conversations, reports (planned)
+        │                        patients, public-booking, notifications, conversations (service + repo; routes in Phase 6 unit 5) (built);
+        │                        reports (planned)
         │                        notifications/: events.ts (outbox writes), planner.ts (pure: event → messages + reminders,
         │                        relevance at send time), templates.ts (en/rw/fr), relay / delivery / dispatch services,
         │                        queue.ts (port), plus the staff log routes
-        ├── agent/               graph.ts, tools/, prompts/, guardrails/
-        ├── channels/            web.ts, whatsapp.ts, voice.ts (adapters → agent)
+        ├── agent/               graph.ts (LangGraph: guardrails → model ⇄ tools loop → reply checks; one thread per
+        │                        conversation), services.ts (the booking services the tools call), tools/ (one tool per
+        │                        file + context.ts: AgentSession, defineTool, approval rule, 24-hour local times),
+        │                        prompts/ (system prompt builder + en/rw/fr packs of fixed texts), guardrails/ (emergency,
+        │                        medical-advice reminder, medicine/dose reply check, false "booked" claim check)
+        ├── channels/            web.ts (web chat: start, history, SSE turn; built); whatsapp.ts, voice.ts (planned)
         ├── jobs/                workers.ts (BullMQ workers + repeatable schedulers), background.ts (wires the pipeline),
         │                        expire-holds.ts (run by the maintenance sweep)
         ├── types/               auth.ts (AuthContext, TenantContext), express.d.ts (req.auth, req.tenant)
@@ -109,24 +114,24 @@ Import alias: `@/` → `src/` in each app. Packages are imported as `@mediagent/
 
 ## Data Model
 
-| Entity                            | Key fields / notes                                                                                                |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Hospital                          | id, slug, name, address, contacts, timezone (`Africa/Kigali`), defaultLocale, plan                                |
-| User                              | id, email, phone, passwordHash (staff), locale                                                                    |
-| Membership                        | userId, hospitalId, role (`HOSPITAL_ADMIN`/`RECEPTIONIST`/`DOCTOR`); Super Admin is a flag on User                |
-| Department                        | hospitalId, name (i18n), description, serviceKeywords[]                                                           |
-| Doctor                            | hospitalId, userId, departmentId, title, slotMinutes, maxDailyBookings, minNoticeMinutes, requiresApproval        |
-| WorkingHours                      | doctorId, weekday, start, end (local time) · Break: doctorId, weekday, start, end                                 |
-| TimeBlock                         | doctorId, startsAt, endsAt, reason · Holiday: hospitalId, date                                                    |
-| BookingPolicy                     | hospitalId, horizonDays, cancelCutoffMinutes, holdMinutes                                                         |
-| Patient                           | hospitalId, fullName, phoneE164 (unique per hospital), email?, dob?, preferredChannel, locale, hospitalPatientId  |
-| Appointment                       | hospitalId, doctorId, patientId, startsAt, endsAt (timestamptz), status, channel, holdExpiresAt?, idempotencyKey  |
-| AppointmentEvent                  | appointmentId, fromStatus, toStatus, actorType, actorId, at                                                       |
-| Conversation / Message            | hospitalId, patientId?, channel, state (`AI`/`HUMAN`/`CLOSED`), assignedUserId? · role, content, toolCalls        |
-| OutboxEvent · Notification        | type, payload, attempts, processedAt · kind, status, dedupeKey, scheduledFor, channel, masked recipient, attempts |
-| AuditLog · RefreshToken · OtpCode | Built in Phase 1 (see below)                                                                                      |
+| Entity                            | Key fields / notes                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hospital                          | id, slug, name, address, contacts, timezone (`Africa/Kigali`), defaultLocale, plan                                                                                                                                                                                                                                                                   |
+| User                              | id, email, phone, passwordHash (staff), locale                                                                                                                                                                                                                                                                                                       |
+| Membership                        | userId, hospitalId, role (`HOSPITAL_ADMIN`/`RECEPTIONIST`/`DOCTOR`); Super Admin is a flag on User                                                                                                                                                                                                                                                   |
+| Department                        | hospitalId, name (i18n), description, serviceKeywords[]                                                                                                                                                                                                                                                                                              |
+| Doctor                            | hospitalId, userId, departmentId, title, slotMinutes, maxDailyBookings, minNoticeMinutes, requiresApproval                                                                                                                                                                                                                                           |
+| WorkingHours                      | doctorId, weekday, start, end (local time) · Break: doctorId, weekday, start, end                                                                                                                                                                                                                                                                    |
+| TimeBlock                         | doctorId, startsAt, endsAt, reason · Holiday: hospitalId, date                                                                                                                                                                                                                                                                                       |
+| BookingPolicy                     | hospitalId, horizonDays, cancelCutoffMinutes, holdMinutes                                                                                                                                                                                                                                                                                            |
+| Patient                           | hospitalId, fullName, email? (lowercase, unique per hospital), phoneE164? (shareable), dob?, locale, hospitalPatientId                                                                                                                                                                                                                               |
+| Appointment                       | hospitalId, doctorId, patientId, startsAt, endsAt (timestamptz), status, channel, holdExpiresAt?, idempotencyKey                                                                                                                                                                                                                                     |
+| AppointmentEvent                  | appointmentId, fromStatus, toStatus, actorType, actorId, at                                                                                                                                                                                                                                                                                          |
+| Conversation / Message            | hospitalId, patientId? (set once the visitor verifies), channel (`WEB`/`WHATSAPP`/`VOICE`), state (`AI`/`HUMAN`/`CLOSED`), locale, visitorTokenHash?, assignedUserId?, handoffReason?, lastMessageAt, turnLockedUntil? · hospitalId, conversationId, role (`PATIENT`/`ASSISTANT`/`STAFF`/`SYSTEM`), content (never blank), toolCalls?, authorUserId? |
+| OutboxEvent · Notification        | type, payload, attempts, processedAt · kind, status, dedupeKey, scheduledFor, channel, masked recipient, attempts                                                                                                                                                                                                                                    |
+| AuditLog · RefreshToken · OtpCode | Built in Phase 1 (see below)                                                                                                                                                                                                                                                                                                                         |
 
-**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Migration `appointments` (Phase 3): Appointment, AppointmentEvent, the `btree_gist` extension, and the exclusion constraint. Migration `notifications` (Phase 5): OutboxEvent, Notification (the notification log), `NotificationKind` and `NotificationStatus` enums.
+**Built so far:** migration `init_tenancy_auth` (Phase 1): Hospital, User, Membership, Patient, UserToken, OtpCode, RefreshToken, AuditLog. Migration `hospital_configuration` (Phase 2): Department, Doctor, WorkingHours, ScheduleBreak, TimeBlock, Holiday, OperatingHours, BookingPolicy, plus the `INVITATION` token type. Migration `appointments` (Phase 3): Appointment, AppointmentEvent, the `btree_gist` extension, and the exclusion constraint. Migration `notifications` (Phase 5): OutboxEvent, Notification (the notification log), `NotificationKind` and `NotificationStatus` enums. Migration `conversations` (Phase 6): Conversation, Message (composite FKs to patients and conversations, so no row can mix hospitals). LangGraph's checkpointer keeps the agent's working state in its own schema `langgraph` (created by `PostgresSaver.setup()` under an advisory lock, not by Prisma); thread id = `Conversation.id`. Migration `conversation_turn_lock` (Phase 6): `conversations.turn_locked_until`.
 
 - **Phase 2 conventions:** times of day are minutes since local midnight (0–1440) in the hospital timezone, and weekdays are ISO (1 = Monday … 7 = Sunday). Several working ranges per day are allowed. A missing `BookingPolicy` row means the defaults (30 days / 120 min / 5 min).
 - **Composite foreign keys** `(doctor_id, hospital_id)` → `doctors(id, hospital_id)` on working_hours, schedule_breaks, and time_blocks, and `(department_id, hospital_id)` on doctors. The database itself refuses a row that mixes hospitals.
@@ -202,7 +207,17 @@ Built API routes:
 
 Nested resource ids from another hospital return **404** (they're looked up with `where: { id, hospitalId }`). A foreign `:hospitalId` returns 403.
 
-Planned: `/api/v1/{conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhooks/{whatsapp,vapi}`.
+**Web chat** (public, no staff auth; `channels/web.ts`), under `/api/v1/public/hospitals/:slug/chat`:
+
+| Route                                                | Who / notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /conversations` `{ locale }`                   | anyone; 503 `AGENT_UNAVAILABLE` without a Groq key. Returns the conversation and a **visitor token** (shown once; only its SHA-256 is stored). A patient access token in `Authorization` links the conversation at once                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `GET /conversations/:id/messages`                    | holder of `x-visitor-token` for this hospital                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `POST /conversations/:id/messages` `{ text ≤ 1000 }` | holder of `x-visitor-token`; answers with **server-sent events** `accepted` → `progress` (tool name) → `reply` (message, conversation, ui: slots / hold / booked / needsVerification / handoff, emergency) → `done`, or `waiting` when a receptionist has taken over, or `error`. A patient token links an unlinked conversation; a different patient gets 403 `CONVERSATION_OWNED`; the agent treats the visitor as verified only when the token's patient is the conversation's patient. One turn at a time (`turnLockedUntil`, 409 `TURN_IN_PROGRESS`). Rate limits: 10 starts / 10 min / IP, 40 messages / 10 min / IP, 20 / 10 min / conversation |
+
+Replies are sent whole, not token by token, so the reply checks run before the patient sees anything.
+
+Planned: `/api/v1/{conversations,reports}` (staff inbox, Phase 7), `/webhooks/{whatsapp,vapi}`.
 
 ## Internationalization Model
 
@@ -233,7 +248,9 @@ Planned: `/api/v1/{conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhoo
 
 ## External Services
 
-- Groq (LLM), an SMTP provider for email (Nodemailer, built; provider not chosen), WhatsApp Cloud API (Phase 8), Vapi (Phase 9), Sentry, tracing. All are pending account setup.
+- **Groq** (LLM, built): `openai/gpt-oss-120b`. The free tier allows 8,000 tokens a minute and 1,000 requests a day per model; one chat turn uses 2–3 model calls of about 2–3k tokens each, so the free tier answers roughly one patient message a minute. A paid tier is needed before the pilot.
+- **Langfuse** (tracing, built): cloud by default (`LANGFUSE_BASE_URL`); traces contain chat text with emails and phone numbers masked.
+- An SMTP provider for email (Nodemailer, built), WhatsApp Cloud API (Phase 8), Vapi (Phase 9), Sentry: pending.
 
 ## Invariants
 
@@ -241,7 +258,7 @@ Planned: `/api/v1/{conversations,reports}`, `/api/v1/agent/chat` (SSE), `/webhoo
 2. **The LLM never touches the database.** It calls only the tools in `agent/tools/`, which call services. Tool identity comes from the session.
 3. **No booking without a valid, unexpired hold owned by the patient plus explicit confirmation.** This is enforced in `appointments.service`, not in a prompt.
 4. **Every tenant-owned query is scoped by `hospitalId`.** A cross-tenant test exists for every module.
-5. **The agent gives no diagnosis, prescription, or treatment advice.** Emergency language always produces emergency guidance and a handoff.
+5. **The agent gives no diagnosis, prescription, or treatment advice.** Emergency language always produces emergency guidance and a handoff, without calling the model. Replies naming a medicine or dose are replaced; a reply claiming a booking while the time is only held is replaced.
 6. **Notifications never run inside a booking transaction.** They go through the outbox, a worker, then the provider.
 7. **All timestamps are `timestamptz` in UTC** and are displayed in the hospital timezone.
 8. **No hardcoded user-facing text.** It lives in next-intl keys and per-locale templates.

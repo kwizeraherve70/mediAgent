@@ -62,7 +62,7 @@ Composites (`components/common/`):
 - **SlotPicker** (built, replaces the planned SlotCard list): a scrollable date strip with a per-day count, then time buttons grouped Morning / Afternoon / Evening, `aria-pressed` for the selection. In department ("first available") mode each time is labelled with the doctor. Used in patient booking, reception booking, and both reschedule dialogs.
 - **AppointmentCard** (built, `features/appointments/`): patient-facing summary with actions (change time, cancel).
 - **ConfirmBookingCard** (built): the summary before the final "Confirm" press, with the hold's countdown, the approval note when the doctor approves bookings, and "Change time" (releases the hold). Used by patient and reception booking; web chat reuses it in Phase 6.
-- **ChatThread / ChatComposer / HandoffBanner**: chat UI. The banner says when a human has taken over.
+- **ChatThread / ChatComposer / HandoffBanner / SlotChoices** (built, `features/chat/`): the thread (assistant left on `surface`, patient right on `brand-700`, emergency guidance as a `danger`-bordered bubble with an "Emergency" label, `aria-live="polite"`), a sticky composer (Enter sends, Shift+Enter new line, 1000 characters), the banner (reception asked / has taken over), and the free times from the last reply as tappable cards. `useChat` keeps the conversation in `sessionStorage` per hospital and reads the SSE reply stream.
 - **DataTable**: sortable and paginated, for reception and admin lists (planned; Phase 4 lists use `Table`).
 - **AppointmentsBoard** (built): a hospital-local day view (`DayNavigator`: previous / today / next / date input), doctor and status filters, per-status counts, and `AppointmentActions` per row (approve / decline, attended / no-show after the start, reschedule before the start, cancel).
 - **WeekScheduleEditor**: working hours, breaks, and blocks for doctors.
@@ -96,10 +96,11 @@ Composites (`components/common/`):
 ## Chat UI
 
 - Assistant messages sit on the left on `surface`, patient messages on the right on `brand-700` with white text.
-- Slots render as tappable `SlotCard`s, not plain text lists.
-- Booking always ends with `ConfirmBookingCard`, then a success state that shows a `StatusBadge`.
+- Slots render as tappable cards (`SlotChoices`), not plain text lists. Tapping one sends "I would like {time} with {doctor}." as the patient's message.
+- Booking always ends with `ConfirmBookingCard`, then a success state that shows a `StatusBadge` (`BookingSuccess`). In chat, "Confirm booking" and "Change time" send the patient's answer as a message, so the agent's code-enforced confirmation still applies.
+- When the assistant needs the patient to sign in, the `EmailSignIn` card appears under the thread; after sign-in the page sends "I have confirmed my email."
 - A persistent "Talk to a person" action is always visible.
-- Assistant replies stream in. A typing indicator respects `prefers-reduced-motion`.
+- Replies arrive whole (the server checks them before anyone sees them); while waiting, a typing indicator shows what the assistant is doing ("Checking free times…") and respects `prefers-reduced-motion`.
 
 ## Forms
 

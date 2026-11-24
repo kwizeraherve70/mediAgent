@@ -96,7 +96,15 @@
     "HOSPITAL_PATIENT_ID_TAKEN": "Another patient already has this patient ID.",
     "NOTIFICATION_NOT_FOUND": "This message no longer exists.",
     "MESSAGE_NOT_SENT": "We could not send the message. Please try again in a moment.",
-    "PATIENT_CONTACT_REQUIRED": "Keep at least an email or a phone number for this patient."
+    "PATIENT_CONTACT_REQUIRED": "Keep at least an email or a phone number for this patient.",
+    "AGENT_UNAVAILABLE": "The assistant is not available right now. You can still book online.",
+    "TURN_IN_PROGRESS": "Please wait for the reply to your last message.",
+    "CONVERSATION_NOT_FOUND": "This chat has ended. Please start a new one.",
+    "CONVERSATION_CLOSED": "This chat is closed. Please start a new one.",
+    "CONVERSATION_OWNED": "This chat belongs to someone else. Please start a new one.",
+    "VISITOR_TOKEN_REQUIRED": "This chat has ended. Please start a new one.",
+    "CHAT_FAILED": "Something went wrong. Please try again.",
+    "MESSAGE_EMPTY": "Please write a message."
   },
   "weekdays": {
     "1": "Monday",
@@ -482,14 +490,17 @@
     "label": "Hospital",
     "book": "Book",
     "myAppointments": "My appointments",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "chat": "Chat"
   },
   "hospitalHome": {
     "book": "Book an appointment",
     "bookHint": "Choose a service, a doctor and a time",
     "myAppointments": "My appointments",
     "myAppointmentsHint": "See, change or cancel your bookings",
-    "emergency": "This service is for booking appointments only. In an emergency, call [Emergency number — 912 to confirm with pilot clinic]."
+    "emergency": "This service is for booking appointments only. In an emergency, call [Emergency number — 912 to confirm with pilot clinic].",
+    "chat": "Chat with our assistant",
+    "chatHint": "Book or change appointments in English, Kinyarwanda or French"
   },
   "patients": {
     "search": "Search patients",
@@ -611,5 +622,49 @@
       "CANCELLED": "Cancelled"
     },
     "noEmail": "No email"
+  },
+  "chat": {
+    "title": "Chat with our assistant",
+    "subtitle": "Ask {hospital} about departments, free times or your appointments.",
+    "welcome": "Hello! Tell me what you need — for example “a dentist tomorrow morning” or “move my appointment”. You can write in English, Kinyarwanda or French.",
+    "threadLabel": "Conversation",
+    "you": "You",
+    "assistant": "Assistant",
+    "staff": "Reception",
+    "thinking": "Thinking…",
+    "progress": {
+      "findDepartments": "Looking at departments…",
+      "findDoctors": "Looking at doctors…",
+      "getAvailableSlots": "Checking free times…",
+      "holdSlot": "Reserving the time…",
+      "confirmBooking": "Booking…",
+      "lookupMyAppointments": "Looking up your appointments…",
+      "rescheduleAppointment": "Moving your appointment…",
+      "cancelAppointment": "Cancelling…",
+      "savePatientName": "Saving your name…",
+      "requestHuman": "Asking reception…"
+    },
+    "messageLabel": "Your message",
+    "placeholder": "Write a message…",
+    "send": "Send",
+    "slotsTitle": "Free times",
+    "pickSlot": "I would like {time} with {doctor}.",
+    "pickSlotNoDoctor": "I would like {time}.",
+    "confirmMessage": "Yes, please book it.",
+    "changeMessage": "I would like a different time.",
+    "signInTitle": "Confirm your email to continue",
+    "signInHint": "The assistant needs to know who you are before it reserves a time or shows your appointments.",
+    "signedInMessage": "I have confirmed my email.",
+    "talkToPerson": "Talk to a person",
+    "talkToPersonMessage": "I would like to talk to a person, please.",
+    "handoffRequested": "A receptionist has been asked to join this chat. They will reply here as soon as they can.",
+    "humanActive": "A receptionist is now answering in this chat.",
+    "emergencyLabel": "Emergency",
+    "newChat": "New chat",
+    "closed": "This chat is closed.",
+    "unavailable": "The assistant is not available right now. You can still book online.",
+    "bookInstead": "Book online",
+    "tryAgain": "Try again",
+    "disclaimer": "The assistant only helps with appointments. It cannot give medical advice."
   }
 }

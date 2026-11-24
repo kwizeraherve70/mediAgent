@@ -54,6 +54,28 @@ export function createPatientsService(deps: { repo: PatientsRepo; audit: AuditLo
     });
 
   return {
+    /**
+     * A signed-in patient sets their own name (the booking assistant does this when they give it).
+     * `ctx` must be a patient context; it can only change that patient's record.
+     */
+    async saveOwnName(ctx: TenantContext, fullName: string): Promise<string> {
+      const name = fullName.trim();
+      if (ctx.role !== 'PATIENT') throw new AppError('FORBIDDEN', 403, 'Patients only');
+      if (name.length < 2 || name.length > 120) {
+        throw new AppError('INVALID_NAME', 400, 'Give a name of 2 to 120 characters');
+      }
+      if (!(await repo.update(ctx.hospitalId, ctx.actorId, { fullName: name }))) throw notFound();
+      await audit.record({
+        action: 'patient.name_saved',
+        actorType: 'PATIENT',
+        actorId: ctx.actorId,
+        hospitalId: ctx.hospitalId,
+        entityType: 'patient',
+        entityId: ctx.actorId,
+      });
+      return name;
+    },
+
     async search(ctx: TenantContext, raw: SearchPatientsQuery): Promise<PatientDto[]> {
       const { q, limit } = searchPatientsQuerySchema.parse(raw);
       return (await repo.search(ctx.hospitalId, q || undefined, limit)).map(toPatientDto);

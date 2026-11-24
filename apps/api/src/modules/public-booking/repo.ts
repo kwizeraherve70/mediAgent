@@ -19,10 +19,16 @@ export function createPublicBookingRepo(prisma: PrismaClient) {
         })
       )?.id ?? null,
 
+    findHospitalBySlug: (slug: string) =>
+      prisma.hospital.findFirst({
+        where: { slug, isActive: true },
+        select: { id: true, name: true, timezone: true, defaultLocale: true },
+      }),
+
     listDepartments: (hospitalId: string) =>
       prisma.department.findMany({
         where: { hospitalId, isActive: true },
-        select: { id: true, name: true, description: true },
+        select: { id: true, name: true, description: true, serviceKeywords: true },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       }),
 

@@ -96,6 +96,26 @@ enum NotificationStatus {
   CANCELLED
 }
 
+/// Who is answering a conversation: the assistant, a staff member who took over, or nobody (closed).
+enum ConversationState {
+  AI
+  HUMAN
+  CLOSED
+}
+
+enum ConversationChannel {
+  WEB
+  WHATSAPP
+  VOICE
+}
+
+enum MessageRole {
+  PATIENT
+  ASSISTANT
+  STAFF
+  SYSTEM
+}
+
 // ---------------------------------------------------------------------------
 // Tenancy
 // ---------------------------------------------------------------------------
@@ -126,6 +146,8 @@ model Hospital {
   appointments   Appointment[]
   outboxEvents   OutboxEvent[]
   notifications  Notification[]
+  conversations  Conversation[]
+  messages       Message[]
 
   @@map("hospitals")
 }
@@ -150,10 +172,12 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships    Membership[]
-  refreshTokens  RefreshToken[]
-  tokens         UserToken[]
-  doctorProfiles Doctor[]
+  memberships           Membership[]
+  refreshTokens         RefreshToken[]
+  tokens                UserToken[]
+  doctorProfiles        Doctor[]
+  assignedConversations Conversation[]
+  authoredMessages      Message[]
 
   @@map("users")
 }
@@ -219,6 +243,7 @@ model Patient {
   refreshTokens RefreshToken[]
   appointments  Appointment[]
   notifications Notification[]
+  conversations Conversation[]
 
   @@unique([hospitalId, email])
   @@unique([hospitalId, hospitalPatientId])
@@ -557,4 +582,62 @@ model Notification {
   @@index([hospitalId, createdAt])
   @@index([appointmentId])
   @@map("notifications")
+}
+
+/// A chat with the booking assistant on one channel. The LangGraph checkpoint for it (schema
+/// `langgraph`) uses this id as its thread id; this table is what staff and the patient see.
+model Conversation {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  hospitalId       String              @map("hospital_id") @db.Uuid
+  /// Null until the visitor verifies their email in the chat (they can browse slots before that).
+  patientId        String?             @map("patient_id") @db.Uuid
+  channel          ConversationChannel
+  state            ConversationState   @default(AI)
+  locale           Locale              @default(en)
+  /// SHA-256 of the secret the visitor's browser holds for a web chat; proves ownership before
+  /// the patient has signed in. Never stored in plain text.
+  visitorTokenHash String?             @unique @map("visitor_token_hash")
+  /// Staff member handling the conversation after a takeover (Phase 7).
+  assignedUserId   String?             @map("assigned_user_id") @db.Uuid
+  /// Why the assistant handed over: EMERGENCY, PATIENT_REQUEST, OUT_OF_SCOPE, LOW_CONFIDENCE…
+  handoffReason    String?             @map("handoff_reason")
+  lastMessageAt    DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  /// Set while the assistant is answering, so one conversation handles one message at a time
+  /// (across API processes). Expires by itself if a process dies mid-turn.
+  turnLockedUntil  DateTime?           @map("turn_locked_until") @db.Timestamptz(3)
+  closedAt         DateTime?           @map("closed_at") @db.Timestamptz(3)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hospital     Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient      Patient?  @relation(fields: [patientId, hospitalId], references: [id, hospitalId], onDelete: Restrict)
+  assignedUser User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  messages     Message[]
+
+  @@unique([id, hospitalId])
+  @@index([hospitalId, state, lastMessageAt])
+  @@index([hospitalId, patientId])
+  @@map("conversations")
+}
+
+/// One line of a conversation, as shown to people. Tool calls are kept on assistant messages for
+/// the audit view; the model's full working state lives in the LangGraph checkpoint.
+model Message {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  hospitalId     String      @map("hospital_id") @db.Uuid
+  conversationId String      @map("conversation_id") @db.Uuid
+  role           MessageRole
+  content        String
+  /// `[{ name, args, ok, error? }]` for the tools the assistant ran while writing this message.
+  toolCalls      Json?       @map("tool_calls")
+  /// The staff member who wrote a STAFF message.
+  authorUserId   String?     @map("author_user_id") @db.Uuid
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital     Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+  authorUser   User?        @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
 }

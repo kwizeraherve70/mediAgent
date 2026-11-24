@@ -39,6 +39,20 @@ const envSchema = z
     /** e.g. `CityCare via MediAgent <no-reply@your-domain>` — must be allowed by the SMTP account. */
     EMAIL_FROM: z.string().min(3).default('MediAgent AI <no-reply@mediagent.local>'),
     /**
+     * Groq key for the AI booking assistant. Without it the assistant is switched off and the chat
+     * endpoint answers 503 AGENT_UNAVAILABLE; manual booking keeps working.
+     */
+    GROQ_API_KEY: z.string().min(1).optional(),
+    /**
+     * Tool-calling model. gpt-oss-120b won the 2026-11-23 en/fr/rw comparison (see progress tracker);
+     * gpt-oss-20b is the faster fallback.
+     */
+    GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
+    /** Langfuse agent tracing; on only when both keys are set. */
+    LANGFUSE_PUBLIC_KEY: z.string().min(1).optional(),
+    LANGFUSE_SECRET_KEY: z.string().min(1).optional(),
+    LANGFUSE_BASE_URL: z.url().default('https://cloud.langfuse.com'),
+    /**
      * Run the BullMQ workers (notifications, reminders, outbox relay, hold sweeper) inside the API
      * process. Set to false when they run separately with `pnpm --filter @mediagent/api worker`.
      */
