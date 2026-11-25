@@ -156,7 +156,9 @@ export async function createWorld(checkpointer: Checkpointer) {
     options: {
       patientId?: string | null;
       locale?: 'en' | 'rw' | 'fr';
-      channel?: 'WEB' | 'WHATSAPP';
+      channel?: 'WEB' | 'WHATSAPP' | 'VOICE';
+      /** Voice: the patient the caller ID points to (still to confirm their name). */
+      callerCandidateId?: string | null;
     } = {},
   ) {
     const locale = options.locale ?? 'en';
@@ -176,7 +178,20 @@ export async function createWorld(checkpointer: Checkpointer) {
           ? ((await testPrisma.patient.findUnique({ where: { id: patientId } }))?.fullName ?? null)
           : null;
         const result = await agent.runTurn({
-          conversation: { id: conversation.id, hospitalId, locale, channel, patientId },
+          conversation: {
+            id: conversation.id,
+            hospitalId,
+            locale,
+            channel,
+            // Voice: the patient is known only once the caller confirmed their name.
+            patientId:
+              channel === 'VOICE'
+                ? ((await testPrisma.conversation.findUnique({ where: { id: conversation.id } }))
+                    ?.patientId ?? null)
+                : patientId,
+            callerCandidateId: options.callerCandidateId ?? null,
+            canTransfer: true,
+          },
           hospital: { name: 'Hillview Hospital', timeZone: TZ },
           patientName: name,
           text,

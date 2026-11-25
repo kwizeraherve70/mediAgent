@@ -43,6 +43,10 @@ export function createConversationsRepo(db: Db) {
     findById: (hospitalId: string, id: string) =>
       db.conversation.findFirst({ where: { id, hospitalId } }),
 
+    /** A call id is unique across hospitals (Vapi's). */
+    findByExternalCallId: (externalCallId: string) =>
+      db.conversation.findUnique({ where: { externalCallId } }),
+
     findByVisitorTokenHash: (hospitalId: string, visitorTokenHash: string) =>
       db.conversation.findFirst({ where: { hospitalId, visitorTokenHash } }),
 

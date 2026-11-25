@@ -13,6 +13,13 @@ export const en: LocalePack = {
     actionDoneFallback:
       'That is done — the details are below. Sorry, I could not finish my reply; write again if you need anything else.',
   },
+  voice: {
+    greeting:
+      'Hello, this is the appointment assistant of {hospital}. I can help you book, move or cancel an appointment. How can I help?',
+    transferring: 'I am connecting you to our reception now. Please stay on the line.',
+    callback: 'A receptionist will call you back on this number as soon as possible.',
+    goodbye: 'Thank you for calling. Goodbye.',
+  },
   messaging: {
     textOnly: 'Sorry, I can only read text messages. Please write your request.',
     unavailable:

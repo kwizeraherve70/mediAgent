@@ -55,6 +55,15 @@ export interface AgentSession {
   toolLog: ToolLogEntry[];
   /** Full records for the chat's cards (never sent to the model). */
   ui: { hold?: AppointmentDto; booked?: AppointmentDto };
+  /**
+   * Voice: the one patient whose phone matches the caller ID, not confirmed yet (the caller
+   * must say their name). Never shown to the model.
+   */
+  callerCandidateId?: string | null;
+  /** Voice: failed name checks so far in this call (persisted across turns). */
+  nameAttempts?: number;
+  /** Voice: a reception number is set, so a person can take the call now. */
+  canTransfer?: boolean;
 }
 
 export interface AgentServices {
@@ -152,12 +161,28 @@ const WHO_IS_IT: Record<AgentSession['bookingChannel'], string> = {
   // On WhatsApp the number is the identity; this only happens for a shared number or a username.
   WHATSAPP:
     'We cannot tell yet which patient is writing from this WhatsApp account. A receptionist has already been told and will confirm who they are in this chat. Tell the patient that; do not ask for an email address or a code.',
-  VOICE: 'The patient must confirm their email address first. Ask them to confirm it.',
+  VOICE: 'We do not know yet which patient is calling.',
 };
+
+/** Voice: what to do when the caller is not confirmed yet. */
+function voiceWhoIsIt(session: AgentSession): string {
+  if (session.callerCandidateId && (session.nameAttempts ?? 0) < MAX_NAME_ATTEMPTS) {
+    return 'We do not know yet which patient is calling. If the caller already said their full name in this call, call confirmCallerName with it now; otherwise ask for their full name as registered at the hospital, then call confirmCallerName.';
+  }
+  return 'We cannot confirm who is calling from this number. Do not ask for an email or a code. Offer to connect them with reception (call requestHuman if they agree).';
+}
+
+/** Voice: wrong names before the assistant stops asking and reception takes over. */
+export const MAX_NAME_ATTEMPTS = 2;
 
 export const patientContext = (session: AgentSession): TenantContext => {
   if (!session.patientId) {
-    throw new ToolRefusal('VERIFICATION_REQUIRED', WHO_IS_IT[session.bookingChannel]);
+    throw new ToolRefusal(
+      'VERIFICATION_REQUIRED',
+      session.bookingChannel === 'VOICE'
+        ? voiceWhoIsIt(session)
+        : WHO_IS_IT[session.bookingChannel],
+    );
   }
   return { hospitalId: session.hospitalId, role: 'PATIENT', actorId: session.patientId };
 };

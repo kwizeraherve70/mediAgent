@@ -30,6 +30,20 @@ const formSchema = z.object({
       .trim()
       .regex(/^\d{5,30}$/),
   ]),
+  vapiPhoneNumberId: z.union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9-]{8,100}$/),
+  ]),
+  voiceTransferNumber: z.union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .regex(/^\+[1-9]\d{7,14}$/),
+  ]),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -50,6 +64,8 @@ export function HospitalProfileForm({ hospital }: { hospital: HospitalDto }) {
       email: hospital.email ?? '',
       defaultLocale: hospital.defaultLocale,
       whatsappPhoneNumberId: hospital.whatsappPhoneNumberId ?? '',
+      vapiPhoneNumberId: hospital.vapiPhoneNumberId ?? '',
+      voiceTransferNumber: hospital.voiceTransferNumber ?? '',
     },
   });
   const { errors } = form.formState;
@@ -103,6 +119,28 @@ export function HospitalProfileForm({ hospital }: { hospital: HospitalDto }) {
             })}
           >
             <Input inputMode="numeric" {...form.register('whatsappPhoneNumberId')} />
+          </Field>
+          <Field
+            id="vapiPhoneNumberId"
+            label={t('vapiNumberId')}
+            hint={t('vapiNumberIdHint')}
+            error={fieldError(errors.vapiPhoneNumberId, {
+              invalid_format: t('vapiNumberIdInvalid'),
+              invalid_union: t('vapiNumberIdInvalid'),
+            })}
+          >
+            <Input {...form.register('vapiPhoneNumberId')} />
+          </Field>
+          <Field
+            id="voiceTransferNumber"
+            label={t('voiceTransferNumber')}
+            hint={t('voiceTransferNumberHint')}
+            error={fieldError(errors.voiceTransferNumber, {
+              invalid_format: v('phone'),
+              invalid_union: v('phone'),
+            })}
+          >
+            <Input type="tel" placeholder="+2507…" {...form.register('voiceTransferNumber')} />
           </Field>
           <dl className="grid gap-1 text-sm">
             <dt className="font-medium">{t('bookingLink')}</dt>

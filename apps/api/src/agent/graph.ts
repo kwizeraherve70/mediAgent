@@ -55,6 +55,8 @@ const AgentState = Annotation.Root({
   holds: Annotation<HoldRecord[]>({ reducer: (_, next) => next, default: () => [] }),
   pendingChanges: Annotation<PendingChange[]>({ reducer: (_, next) => next, default: () => [] }),
   modelCalls: Annotation<number>({ reducer: (_, next) => next, default: () => 0 }),
+  /** Voice: failed name checks in this call. */
+  nameAttempts: Annotation<number>({ reducer: (_, next) => next, default: () => 0 }),
   /** The latest hand-back transcript from reception; kept for the rest of the conversation. */
   handover: Annotation<string | null>({ reducer: (_, next) => next, default: () => null }),
 });
@@ -70,6 +72,10 @@ export interface TurnInput {
     channel: ConversationChannel;
     /** The verified patient, from the session. Null for a visitor who has not signed in. */
     patientId: string | null;
+    /** Voice: the one patient matching the caller ID, still to confirm their name. */
+    callerCandidateId?: string | null;
+    /** Voice: a reception number is configured for transfers. */
+    canTransfer?: boolean;
   };
   hospital: { name: string; timeZone: string };
   patientName: string | null;
@@ -223,6 +229,7 @@ export function createAgent(deps: {
     const toolsNode = async (state: State) => {
       session.holds = state.holds;
       session.pendingChanges = state.pendingChanges;
+      session.nameAttempts = state.nameAttempts;
       const last = state.messages.at(-1) as AIMessage;
       const results: ToolMessage[] = [];
       for (const call of last.tool_calls ?? []) {
@@ -259,7 +266,12 @@ export function createAgent(deps: {
         }
         results.push(new ToolMessage({ content, tool_call_id: call.id ?? '', name: call.name }));
       }
-      return { messages: results, holds: session.holds, pendingChanges: session.pendingChanges };
+      return {
+        messages: results,
+        holds: session.holds,
+        pendingChanges: session.pendingChanges,
+        nameAttempts: session.nameAttempts ?? 0,
+      };
     };
 
     return new StateGraph(AgentState)
@@ -292,6 +304,8 @@ export function createAgent(deps: {
         pendingChanges: [],
         toolLog: [],
         ui: {},
+        callerCandidateId: conversation.callerCandidateId ?? null,
+        canTransfer: conversation.canTransfer ?? false,
       };
       const ui: TurnUi = {};
       const servedBy: string[] = [];

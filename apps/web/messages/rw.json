@@ -238,7 +238,12 @@
       "closed": "Birafunze",
       "whatsappNumberId": "Nimero iranga WhatsApp (phone number ID)",
       "whatsappNumberIdHint": "Iboneka muri WhatsApp Manager ya Meta (imibare gusa). Bireke ubusa kugira ngo uhagarike WhatsApp.",
-      "whatsappNumberIdInvalid": "Imibare gusa, nk’uko iri muri WhatsApp Manager."
+      "whatsappNumberIdInvalid": "Imibare gusa, nk’uko iri muri WhatsApp Manager.",
+      "vapiNumberId": "Nimero iranga umurongo wa Vapi",
+      "vapiNumberIdHint": "Iboneka ku rubuga rwa Vapi (Phone Numbers). Bireke ubusa kugira ngo uhagarike umufasha wa telefoni.",
+      "vapiNumberIdInvalid": "Koresha nimero iranga igaragara muri Vapi.",
+      "voiceTransferNumber": "Nimero yo kwakira abarwayi yo kohererezaho",
+      "voiceTransferNumberHint": "Umufasha wa telefoni yohereza hano abahamagaye bakeneye umuntu (urugero +2507…). Nibiba ubusa, abakira abarwayi bazabahamagara."
     },
     "departments": {
       "title": "Serivisi",
@@ -719,7 +724,8 @@
       "OUT_OF_SCOPE": "Ntibiri mu byo umufasha akora",
       "LOW_CONFIDENCE": "Umufasha ntazi neza",
       "IDENTITY_UNCLEAR": "Nimero isangiwe: emeza uwo ari we",
-      "ASSISTANT_UNAVAILABLE": "Umufasha ntakora"
+      "ASSISTANT_UNAVAILABLE": "Umufasha ntakora",
+      "LANGUAGE_UNSUPPORTED": "Ururimi rutakoreshwa kuri telefoni"
     },
     "flags": {
       "EMERGENCY": "Amabwiriza y'ibyihutirwa yerekanywe",
@@ -761,7 +767,8 @@
     "events": {
       "STAFF_JOINED": "{name} yafashe ikiganiro",
       "STAFF_LEFT": "{name} yagisubije umufasha",
-      "CLOSED": "{name} yafunze ikiganiro"
+      "CLOSED": "{name} yafunze ikiganiro",
+      "CALL_ENDED": "Ikiganiro cya telefoni cyarangiye"
     },
     "toolCalls": "{count, plural, one {igikoresho #} other {ibikoresho #}}",
     "toolOk": "byakunze",
@@ -772,6 +779,7 @@
     "linkPatient": "Huza n’umurwayi",
     "linkPatientHint": "Banza wemeze uwandika (urugero izina rye n’itariki y’amavuko), hanyuma umuhitemo cyangwa umwandike. Umufasha azakorera uwo murwayi.",
     "linkPatientTitle": "Uyu murwayi ni nde?",
-    "whatsappUser": "Ukoresha WhatsApp (nimero ntigaragara)"
+    "whatsappUser": "Ukoresha WhatsApp (nimero ntigaragara)",
+    "voiceNote": "Iyi ni telefoni. Abahamagaye bakeneye umuntu bohererezwa abakira abarwayi, cyangwa bakabahamagara."
   }
 }

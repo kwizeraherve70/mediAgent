@@ -8,6 +8,10 @@ export function createHospitalsRepo(prisma: PrismaClient) {
   return {
     findById: (hospitalId: string) => prisma.hospital.findUnique({ where: { id: hospitalId } }),
 
+    /** The active hospital a Vapi phone number belongs to. */
+    findByVapiNumber: (vapiPhoneNumberId: string) =>
+      prisma.hospital.findFirst({ where: { vapiPhoneNumberId, isActive: true } }),
+
     /** The active hospital a WhatsApp number (Meta phone number id) belongs to. */
     findByWhatsAppNumber: (phoneNumberId: string) =>
       prisma.hospital.findFirst({

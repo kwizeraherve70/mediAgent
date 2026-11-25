@@ -25,7 +25,12 @@ export const requestHuman = (services: AgentServices, session: AgentSession) =>
       );
       return {
         flagged: true,
-        next: 'Tell the patient a receptionist will reply in this chat as soon as possible.',
+        next:
+          session.bookingChannel !== 'VOICE'
+            ? 'Tell the patient a receptionist will reply in this chat as soon as possible.'
+            : session.canTransfer
+              ? 'Tell the caller you are connecting them to reception now.'
+              : 'Tell the caller a receptionist will call them back on this number as soon as possible.',
       };
     },
   );

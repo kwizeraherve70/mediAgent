@@ -14,6 +14,8 @@ export const HANDOFF_REASONS = [
   'IDENTITY_UNCLEAR',
   /** WhatsApp: a message arrived while the assistant is switched off. */
   'ASSISTANT_UNAVAILABLE',
+  /** Voice: the caller speaks a language the phone line does not support yet (Kinyarwanda). */
+  'LANGUAGE_UNSUPPORTED',
 ] as const;
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];
 
@@ -27,7 +29,7 @@ export const REVIEW_FLAGS = [
 export type ReviewFlag = (typeof REVIEW_FLAGS)[number];
 
 /** Events recorded as SYSTEM lines in a conversation (the UI shows them translated). */
-export const CONVERSATION_EVENTS = ['STAFF_JOINED', 'STAFF_LEFT', 'CLOSED'] as const;
+export const CONVERSATION_EVENTS = ['STAFF_JOINED', 'STAFF_LEFT', 'CLOSED', 'CALL_ENDED'] as const;
 export type ConversationEvent = (typeof CONVERSATION_EVENTS)[number];
 
 /**

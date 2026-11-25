@@ -30,7 +30,9 @@ const SIGN_IN_HOW: Record<PromptContext['channel'], string> = {
   // On WhatsApp the number is the identity; this only happens when several patients share it.
   WHATSAPP:
     'tell them a receptionist will confirm who they are and reply in this chat (reception has already been told; do not call requestHuman again)',
-  VOICE: 'ask them to confirm their email address so we can send them a code',
+  // On a call, the caller ID points to a patient who must say their name (confirmCallerName).
+  VOICE:
+    'follow its message: ask for their full name and call confirmCallerName, or offer to connect them with reception',
 };
 
 /** Channels without cards or buttons: everything the patient chooses from is in the text. */
@@ -38,7 +40,8 @@ const CHANNEL_NOTE: Record<PromptContext['channel'], string> = {
   WEB: '',
   WHATSAPP:
     '\nThis is WhatsApp: there are no cards or buttons. When you offer free times, write them in the message (at most 5, one per line, with the doctor).',
-  VOICE: '',
+  VOICE:
+    '\nThis is a phone call: your words are spoken aloud. Use one or two short sentences, ask one question at a time, and offer at most 3 free times. Write times as the tools do (14:00); never spell out ids, emails or links. Before booking, read back the doctor, day and time and ask for a clear yes.',
 };
 
 /**

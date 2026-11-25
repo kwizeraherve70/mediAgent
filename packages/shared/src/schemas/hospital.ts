@@ -13,6 +13,10 @@ export const hospitalSchema = z.object({
   defaultLocale: localeSchema,
   /** Meta's phone number id of the hospital's WhatsApp number; null = no WhatsApp channel. */
   whatsappPhoneNumberId: z.string().nullable(),
+  /** Vapi's id of the hospital's phone line; null = no voice assistant. */
+  vapiPhoneNumberId: z.string().nullable(),
+  /** Reception number the voice assistant transfers callers to (E.164); null = callback. */
+  voiceTransferNumber: z.string().nullable(),
 });
 export type HospitalDto = z.infer<typeof hospitalSchema>;
 

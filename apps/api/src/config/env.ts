@@ -82,6 +82,21 @@ const envSchema = z
       .regex(/^v\d+\.\d+$/)
       .default('v27.0'),
     /**
+     * Vapi voice calls. The webhook secret authenticates Vapi's server messages (sent as a Bearer
+     * token or `X-Vapi-Secret`) and signs each call's private LLM URL. Without it voice is off.
+     */
+    VAPI_WEBHOOK_SECRET: optionalSecret,
+    /** Optional: the API key set on Vapi's custom-LLM credential; checked when Vapi sends one. */
+    VAPI_LLM_API_KEY: optionalSecret,
+    /** Public HTTPS base URL of this API (Vapi must reach it), e.g. https://api.example.com */
+    PUBLIC_API_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+    /** Voice and speech recognition given to Vapi (English and French; no Kinyarwanda yet). */
+    VAPI_VOICE_PROVIDER: z.string().min(1).default('openai'),
+    VAPI_VOICE_ID: z.string().min(1).default('alloy'),
+    VAPI_TRANSCRIBER_PROVIDER: z.string().min(1).default('deepgram'),
+    VAPI_TRANSCRIBER_MODEL: z.string().min(1).default('nova-3'),
+    VAPI_TRANSCRIBER_LANGUAGE: z.string().min(1).default('multi'),
+    /**
      * Run the BullMQ workers (notifications, reminders, outbox relay, hold sweeper) inside the API
      * process. Set to false when they run separately with `pnpm --filter @mediagent/api worker`.
      */

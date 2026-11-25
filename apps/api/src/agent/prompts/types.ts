@@ -14,6 +14,13 @@ export interface LocalePack {
     /** When the model fails after a tool already changed something (the cards show what). */
     actionDoneFallback: string;
   };
+  /** Phone calls (Vapi). `{hospital}` is replaced with the hospital's name. */
+  voice: {
+    greeting: string;
+    transferring: string;
+    callback: string;
+    goodbye: string;
+  };
   /** Fixed texts of channels without a web page (WhatsApp). */
   messaging: {
     /** A photo, voice note, sticker… arrived: the assistant reads text only. */

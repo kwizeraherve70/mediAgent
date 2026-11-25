@@ -73,6 +73,17 @@ async function main(): Promise<void> {
     signalOutbox: queues.signalOutbox,
     agent,
     conversationEvents,
+    voice: {
+      webhookSecret: env.VAPI_WEBHOOK_SECRET,
+      llmApiKey: env.VAPI_LLM_API_KEY,
+      publicApiUrl: env.PUBLIC_API_URL,
+      voice: { provider: env.VAPI_VOICE_PROVIDER, voiceId: env.VAPI_VOICE_ID },
+      transcriber: {
+        provider: env.VAPI_TRANSCRIBER_PROVIDER,
+        model: env.VAPI_TRANSCRIBER_MODEL,
+        language: env.VAPI_TRANSCRIBER_LANGUAGE,
+      },
+    },
     whatsapp: {
       sender: whatsappSender,
       appSecret: env.WHATSAPP_APP_SECRET,
@@ -129,6 +140,7 @@ async function main(): Promise<void> {
         assistant: models ? modelName(models.primary) : 'off',
         fallback: models?.fallback ? modelName(models.fallback) : 'none',
         tracing: tracing ? 'langfuse' : 'off',
+        voice: env.VAPI_WEBHOOK_SECRET && env.PUBLIC_API_URL ? 'vapi' : 'off',
         whatsapp: `${env.WHATSAPP_PROVIDER}${env.WHATSAPP_APP_SECRET ? '' : ' (webhook off: no app secret)'}`,
       },
       `API listening on http://localhost:${env.API_PORT}/api/v1`,

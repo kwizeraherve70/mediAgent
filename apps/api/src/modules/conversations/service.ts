@@ -44,6 +44,7 @@ const EVENT_TEXT: Record<ConversationEvent, string> = {
   STAFF_JOINED: 'A receptionist joined the conversation.',
   STAFF_LEFT: 'The receptionist handed the conversation back to the assistant.',
   CLOSED: 'The conversation was closed.',
+  CALL_ENDED: 'The call ended.',
 };
 
 export function toChatConversationDto(c: Conversation): ChatConversationDto {
@@ -381,6 +382,13 @@ export function createConversationsService(deps: {
     /** A receptionist takes over: the assistant stops answering until they hand it back. */
     async takeOver(actor: StaffActor, id: string) {
       const current = await get(actor.hospitalId, id);
+      if (current.channel === 'VOICE') {
+        throw new AppError(
+          'VOICE_TAKEOVER_UNSUPPORTED',
+          409,
+          'A phone call cannot be taken over here: the assistant transfers the caller, or reception calls back',
+        );
+      }
       if (current.state === 'HUMAN' && current.assignedUserId === actor.userId) return current;
       await staffTransition(actor, id, {
         from: { state: 'AI' },
@@ -475,6 +483,72 @@ export function createConversationsService(deps: {
       });
       added(created);
       return deliverLine(actor.hospitalId, created);
+    },
+
+    // ---------- Voice ----------
+
+    /** The conversation of a phone call (one per Vapi call id), created on the first request. */
+    async startVoice(
+      hospitalId: string,
+      input: { callId: string; contactPhone: string | null; locale: Locale },
+    ): Promise<Conversation> {
+      const existing = await repo.findByExternalCallId(input.callId);
+      if (existing) {
+        if (existing.hospitalId !== hospitalId) throw notFound();
+        return existing;
+      }
+      const now = clock();
+      try {
+        const conversation = await repo.create({
+          hospitalId,
+          channel: 'VOICE',
+          externalCallId: input.callId,
+          contactPhone: input.contactPhone,
+          locale: input.locale,
+          lastMessageAt: now,
+          createdAt: now,
+        });
+        changed(hospitalId, conversation.id);
+        return conversation;
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        const raced = await repo.findByExternalCallId(input.callId);
+        if (!raced || raced.hospitalId !== hospitalId) throw notFound();
+        return raced;
+      }
+    },
+
+    findByCall: (callId: string) => repo.findByExternalCallId(callId),
+
+    /** By id alone: for the voice LLM URL, whose signed token names only the conversation. */
+    getById: (id: string) => prisma.conversation.findUnique({ where: { id } }),
+
+    /** Notes the patient's spoken line (voice turns only; the time also counts as their last). */
+    async markPatientSpoke(hospitalId: string, id: string) {
+      await repo.update(hospitalId, id, { lastPatientMessageAt: clock() });
+    },
+
+    /** The call is over: a CALL_ENDED line, then CLOSED. Repeating it changes nothing. */
+    async endCall(hospitalId: string, id: string) {
+      const message = await prisma.$transaction(async (tx) => {
+        const txRepo = createConversationsRepo(tx);
+        const open = await txRepo.findById(hospitalId, id);
+        if (!open || open.state === 'CLOSED') return null;
+        const line = await insertMessage(tx, hospitalId, id, {
+          role: 'SYSTEM',
+          content: EVENT_TEXT.CALL_ENDED,
+          event: 'CALL_ENDED',
+        });
+        await txRepo.update(hospitalId, id, {
+          state: 'CLOSED',
+          closedAt: clock(),
+          turnLockedUntil: null,
+        });
+        return line;
+      });
+      if (!message) return;
+      added(message);
+      changed(hospitalId, id);
     },
 
     // ---------- WhatsApp ----------

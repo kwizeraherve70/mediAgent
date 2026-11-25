@@ -14,6 +14,13 @@ export const rw: LocalePack = {
     actionDoneFallback:
       'Byakozwe — ibisobanuro biri hasi. Mutwihanganire, sinashoboye kurangiza igisubizo; mwongere mwandike niba hari ikindi mukeneye.',
   },
+  voice: {
+    greeting:
+      'Muraho, uyu ni umufasha wa {hospital} ushinzwe gahunda. Nabafasha gufata, kwimura cyangwa guhagarika gahunda. Mbafashe iki?',
+    transferring: 'Ndabahuza n’abakira abarwayi ubu. Mwihangane mugume ku murongo.',
+    callback: 'Umwakira-bashyitsi azabahamagara kuri iyi nimero vuba bishoboka.',
+    goodbye: 'Murakoze guhamagara. Murabeho.',
+  },
   messaging: {
     textOnly: 'Mbabarira, nshobora gusoma ubutumwa bwanditse gusa. Andika icyo ukeneye.',
     unavailable:

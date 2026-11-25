@@ -3,6 +3,7 @@ import { Router } from 'express';
 import type { PrismaClient } from '@mediagent/db';
 
 import type { Agent } from '@/agent/graph';
+import { createVoiceChannel, type VoiceConfig } from '@/channels/voice';
 import { createWebChatRouter } from '@/channels/web';
 import {
   createWhatsAppChannel,
@@ -87,6 +88,8 @@ export interface ApiRouterDeps {
    * The WhatsApp channel. Without it the webhook answers 404 and staff lines are not sent to
    * WhatsApp. `register` receives the channel so the composition root can run its sweep.
    */
+  /** The phone channel (Vapi). Without it the voice endpoints answer 404. */
+  voice?: VoiceConfig;
   whatsapp?: {
     sender: WhatsAppSender;
     appSecret?: string | undefined;
@@ -241,6 +244,24 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     });
     router.use('/webhooks/whatsapp', whatsapp.router);
     deps.whatsapp.register?.(whatsapp);
+  }
+  if (deps.voice) {
+    const voice = createVoiceChannel({
+      agent: deps.agent,
+      conversations,
+      lookups: {
+        hospitalByVapiNumber: (id) => hospitalsRepo.findByVapiNumber(id),
+        hospitalById: (id) => hospitalsRepo.findById(id),
+        patientsByPhone: (hospitalId, phone) => patientsRepo.findByPhone(hospitalId, phone),
+        patientName: async (hospitalId, patientId) =>
+          (await patientsRepo.findById(hospitalId, patientId))?.fullName ?? null,
+      },
+      config: deps.voice,
+      logger: deps.logger,
+      clock: deps.clock,
+    });
+    router.use('/webhooks/vapi', voice.webhooks);
+    router.use('/voice/llm', voice.llm);
   }
   router.use('/hospitals/:hospitalId', tenantRouter);
   return router;

@@ -2,6 +2,7 @@ import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import { cancelAppointment } from './cancel-appointment';
 import { confirmBooking } from './confirm-booking';
+import { confirmCallerName } from './confirm-caller-name';
 import type { AgentServices, AgentSession } from './context';
 import { findDepartments } from './find-departments';
 import { findDoctors } from './find-doctors';
@@ -22,7 +23,9 @@ export function createAgentTools(
   services: AgentServices,
   session: AgentSession,
 ): StructuredToolInterface[] {
+  const voiceOnly = session.bookingChannel === 'VOICE' ? [confirmCallerName] : [];
   return [
+    ...voiceOnly,
     findDepartments,
     findDoctors,
     getAvailableSlots,

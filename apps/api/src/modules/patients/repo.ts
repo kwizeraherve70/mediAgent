@@ -97,6 +97,14 @@ export function createPatientsRepo(prisma: PrismaClient) {
         return { patientId: created.id, created: true, ambiguous: false };
       }),
 
+    /** Patients with this phone at the hospital (at most `limit`). */
+    findByPhone: (hospitalId: string, phoneE164: string, limit = 2) =>
+      prisma.patient.findMany({
+        where: { hospitalId, phoneE164 },
+        select: { id: true, fullName: true },
+        take: limit,
+      }),
+
     /** Scoped update: a foreign id updates nothing. */
     update: async (hospitalId: string, id: string, data: Prisma.PatientUpdateManyMutationInput) =>
       (await prisma.patient.updateMany({ where: { id, hospitalId }, data })).count,

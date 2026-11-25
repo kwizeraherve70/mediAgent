@@ -238,7 +238,12 @@
       "closed": "Closed",
       "whatsappNumberId": "WhatsApp phone number ID",
       "whatsappNumberIdHint": "From Meta’s WhatsApp Manager (digits only). Leave empty to switch WhatsApp off.",
-      "whatsappNumberIdInvalid": "Digits only, as shown in WhatsApp Manager."
+      "whatsappNumberIdInvalid": "Digits only, as shown in WhatsApp Manager.",
+      "vapiNumberId": "Vapi phone number ID",
+      "vapiNumberIdHint": "From the Vapi dashboard (Phone Numbers). Leave empty to switch the phone assistant off.",
+      "vapiNumberIdInvalid": "Use the phone number ID shown in Vapi.",
+      "voiceTransferNumber": "Reception number for transfers",
+      "voiceTransferNumberHint": "The phone assistant transfers callers who need a person here (format +2507…). Leave empty and reception calls them back instead."
     },
     "departments": {
       "title": "Departments",
@@ -719,7 +724,8 @@
       "OUT_OF_SCOPE": "Outside what the assistant does",
       "LOW_CONFIDENCE": "Assistant unsure",
       "IDENTITY_UNCLEAR": "Shared number: confirm who it is",
-      "ASSISTANT_UNAVAILABLE": "Assistant off"
+      "ASSISTANT_UNAVAILABLE": "Assistant off",
+      "LANGUAGE_UNSUPPORTED": "Language not supported on the phone"
     },
     "flags": {
       "EMERGENCY": "Emergency guidance shown",
@@ -761,7 +767,8 @@
     "events": {
       "STAFF_JOINED": "{name} took over",
       "STAFF_LEFT": "{name} handed back to the assistant",
-      "CLOSED": "{name} closed the chat"
+      "CLOSED": "{name} closed the chat",
+      "CALL_ENDED": "The call ended"
     },
     "toolCalls": "{count, plural, one {# tool used} other {# tools used}}",
     "toolOk": "worked",
@@ -772,6 +779,7 @@
     "linkPatient": "Link to patient",
     "linkPatientHint": "Confirm who is writing first (for example their name and date of birth), then choose or register them. The assistant then acts for that patient.",
     "linkPatientTitle": "Who is this patient?",
-    "whatsappUser": "WhatsApp user (no number shown)"
+    "whatsappUser": "WhatsApp user (no number shown)",
+    "voiceNote": "This is a phone call. Callers who need a person are transferred to reception, or reception calls them back on their number."
   }
 }

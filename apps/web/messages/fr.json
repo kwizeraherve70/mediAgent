@@ -238,7 +238,12 @@
       "closed": "Fermé",
       "whatsappNumberId": "Identifiant du numéro WhatsApp",
       "whatsappNumberIdHint": "Dans le WhatsApp Manager de Meta (chiffres uniquement). Laissez vide pour désactiver WhatsApp.",
-      "whatsappNumberIdInvalid": "Chiffres uniquement, comme dans le WhatsApp Manager."
+      "whatsappNumberIdInvalid": "Chiffres uniquement, comme dans le WhatsApp Manager.",
+      "vapiNumberId": "Identifiant du numéro Vapi",
+      "vapiNumberIdHint": "Dans le tableau de bord Vapi (Phone Numbers). Laissez vide pour désactiver l’assistant téléphonique.",
+      "vapiNumberIdInvalid": "Utilisez l’identifiant de numéro affiché dans Vapi.",
+      "voiceTransferNumber": "Numéro de l’accueil pour les transferts",
+      "voiceTransferNumberHint": "L’assistant téléphonique transfère ici les appelants qui ont besoin d’une personne (format +2507…). Vide : l’accueil les rappelle."
     },
     "departments": {
       "title": "Services",
@@ -719,7 +724,8 @@
       "OUT_OF_SCOPE": "Hors du rôle de l'assistant",
       "LOW_CONFIDENCE": "Assistant incertain",
       "IDENTITY_UNCLEAR": "Numéro partagé : confirmer l’identité",
-      "ASSISTANT_UNAVAILABLE": "Assistant désactivé"
+      "ASSISTANT_UNAVAILABLE": "Assistant désactivé",
+      "LANGUAGE_UNSUPPORTED": "Langue non prise en charge au téléphone"
     },
     "flags": {
       "EMERGENCY": "Consignes d'urgence affichées",
@@ -761,7 +767,8 @@
     "events": {
       "STAFF_JOINED": "{name} a pris la main",
       "STAFF_LEFT": "{name} a rendu la main à l'assistant",
-      "CLOSED": "{name} a fermé la conversation"
+      "CLOSED": "{name} a fermé la conversation",
+      "CALL_ENDED": "L’appel est terminé"
     },
     "toolCalls": "{count, plural, one {# outil utilisé} other {# outils utilisés}}",
     "toolOk": "réussi",
@@ -772,6 +779,7 @@
     "linkPatient": "Associer à un patient",
     "linkPatientHint": "Confirmez d’abord qui écrit (par exemple son nom et sa date de naissance), puis choisissez-le ou enregistrez-le. L’assistant agit ensuite pour ce patient.",
     "linkPatientTitle": "Qui est ce patient ?",
-    "whatsappUser": "Utilisateur WhatsApp (numéro masqué)"
+    "whatsappUser": "Utilisateur WhatsApp (numéro masqué)",
+    "voiceNote": "Ceci est un appel téléphonique. Les appelants qui ont besoin d’une personne sont transférés à l’accueil, ou l’accueil les rappelle."
   }
 }

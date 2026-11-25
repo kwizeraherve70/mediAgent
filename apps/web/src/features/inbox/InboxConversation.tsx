@@ -153,7 +153,11 @@ export function InboxConversation({ id, timeZone, onBack }: InboxConversationPro
         </div>
       ) : (
         <p className="text-sm text-ink-muted">
-          {c.state === 'HUMAN' ? t('assignedNote') : t('aiNote')}
+          {c.channel === 'VOICE'
+            ? t('voiceNote')
+            : c.state === 'HUMAN'
+              ? t('assignedNote')
+              : t('aiNote')}
         </p>
       )}
     </div>
@@ -176,7 +180,7 @@ function Actions({
   if (c.state === 'CLOSED' && !needsReview) return null;
   return (
     <div className="flex flex-wrap gap-2">
-      {c.state === 'AI' && (
+      {c.state === 'AI' && c.channel !== 'VOICE' && (
         <Button size="sm" loading={busy} onClick={() => onAction('takeover')}>
           <Headset aria-hidden="true" className="size-4" />
           {t('takeOver')}
@@ -227,7 +231,7 @@ function Thread({ messages, timeZone }: { messages: InboxMessageDto[]; timeZone:
         if (m.role === 'SYSTEM') {
           return (
             <li key={m.id} className="text-center text-xs text-ink-muted">
-              {t(`events.${m.event as 'STAFF_JOINED' | 'STAFF_LEFT' | 'CLOSED'}`, {
+              {t(`events.${m.event as 'STAFF_JOINED' | 'STAFF_LEFT' | 'CLOSED' | 'CALL_ENDED'}`, {
                 name: m.author?.name ?? t('roles.STAFF'),
               })}{' '}
               · {when}

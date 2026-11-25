@@ -48,6 +48,20 @@ export const updateHospitalSchema = z.object({
       z.null(),
     ])
     .optional(),
+  /** From the Vapi dashboard (Phone Numbers). Empty clears it and switches voice off. */
+  vapiPhoneNumberId: z
+    .union([
+      z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{8,100}$/, 'Use the phone number id shown in Vapi'),
+      z.literal('').transform(() => null),
+      z.null(),
+    ])
+    .optional(),
+  voiceTransferNumber: z
+    .union([phoneE164Schema, z.literal('').transform(() => null), z.null()])
+    .optional(),
 });
 export type UpdateHospitalInput = z.infer<typeof updateHospitalSchema>;
 
