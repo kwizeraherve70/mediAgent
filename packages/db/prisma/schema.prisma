@@ -109,6 +109,29 @@ enum ConversationChannel {
   VOICE
 }
 
+/// Subscription plans (Phase 12). Limits and prices are in `@mediagent/shared` (PLANS).
+enum PlanTier {
+  STARTER
+  STANDARD
+  PRO
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  /// No answer from the provider in time (the prompt on the phone expired). A late success
+  /// still applies.
+  EXPIRED
+}
+
+/// PAYPACK: MTN MoMo / Airtel Money through Paypack (or the fake gateway in development).
+/// MANUAL: recorded by a super admin (bank transfer, cash).
+enum PaymentMethod {
+  PAYPACK
+  MANUAL
+}
+
 enum MessageRole {
   PATIENT
   ASSISTANT
@@ -122,30 +145,41 @@ enum MessageRole {
 
 /// A hospital, clinic, or independent practice — the tenant.
 model Hospital {
-  id                        String   @id @default(uuid(7)) @db.Uuid
-  slug                      String   @unique
+  id                        String    @id @default(uuid(7)) @db.Uuid
+  slug                      String    @unique
   name                      String
   address                   String?
   phone                     String?
   email                     String?
-  timezone                  String   @default("Africa/Kigali")
-  defaultLocale             Locale   @default(en) @map("default_locale")
+  timezone                  String    @default("Africa/Kigali")
+  defaultLocale             Locale    @default(en) @map("default_locale")
   /// The hospital's own WhatsApp Business number (Meta's phone number id); incoming WhatsApp
   /// messages are routed to the hospital by it. Null = no WhatsApp channel.
-  whatsappPhoneNumberId     String?  @unique @map("whatsapp_phone_number_id")
+  whatsappPhoneNumberId     String?   @unique @map("whatsapp_phone_number_id")
   /// Vapi's id of the hospital's phone line; incoming calls are routed to the hospital by it.
-  vapiPhoneNumberId         String?  @unique @map("vapi_phone_number_id")
+  vapiPhoneNumberId         String?   @unique @map("vapi_phone_number_id")
   /// Where the voice assistant transfers a caller who needs a person (E.164). Null = callback.
-  voiceTransferNumber       String?  @map("voice_transfer_number")
+  voiceTransferNumber       String?   @map("voice_transfer_number")
   /// Data retention (Law No. 058/2021), applied nightly. Placeholders until legal confirms:
   /// assistant conversations 12 months after their last message, notification log 12 months,
   /// audit log 24 months. Appointments and patients are kept until an erasure request.
-  chatRetentionDays         Int      @default(365) @map("chat_retention_days")
-  notificationRetentionDays Int      @default(365) @map("notification_retention_days")
-  auditRetentionDays        Int      @default(730) @map("audit_retention_days")
-  isActive                  Boolean  @default(true) @map("is_active")
-  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  chatRetentionDays         Int       @default(365) @map("chat_retention_days")
+  notificationRetentionDays Int       @default(365) @map("notification_retention_days")
+  auditRetentionDays        Int       @default(730) @map("audit_retention_days")
+  /// Phase 12 subscription. The state (trial, active, grace, paused) is computed from these
+  /// dates; see modules/billing/access.ts. Hospitals created outside self-serve sign-up (seed,
+  /// pilot, tests) are billing-exempt on Pro until a super admin changes it.
+  plan                      PlanTier  @default(PRO)
+  billingExempt             Boolean   @default(true) @map("billing_exempt")
+  trialEndsAt               DateTime? @map("trial_ends_at") @db.Timestamptz(3)
+  paidUntil                 DateTime? @map("paid_until") @db.Timestamptz(3)
+  /// When patients can find the hospital (public pages, chat, WhatsApp, phone). Self-serve
+  /// sign-ups start unpublished and go live at the end of the setup wizard.
+  publishedAt               DateTime? @default(now()) @map("published_at") @db.Timestamptz(3)
+  /// Suspended by a super admin: nobody can sign in and patients cannot reach it.
+  isActive                  Boolean   @default(true) @map("is_active")
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   memberships     Membership[]
   patients        Patient[]
@@ -162,6 +196,8 @@ model Hospital {
   conversations   Conversation[]
   messages        Message[]
   patientConsents PatientConsent[]
+  payments        Payment[]
+  billingNotices  BillingNotice[]
 
   @@map("hospitals")
 }
@@ -728,4 +764,52 @@ model PatientConsent {
 
   @@index([hospitalId, patientId, createdAt])
   @@map("patient_consents")
+}
+
+/// A subscription payment: a MoMo / Airtel request through Paypack, or one recorded by a super
+/// admin. On success the hospital's plan is set and `paidUntil` extended by `months`.
+model Payment {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  hospitalId      String        @map("hospital_id") @db.Uuid
+  plan            PlanTier
+  months          Int
+  /// Whole Rwandan francs.
+  amountRwf       Int           @map("amount_rwf")
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING)
+  /// The payer's number, local format (07XXXXXXXX). Null for manual payments.
+  phone           String?
+  /// Paypack's transaction ref.
+  providerRef     String?       @unique @map("provider_ref")
+  /// mtn / airtel, as reported by Paypack.
+  network         String?
+  feeRwf          Int?          @map("fee_rwf")
+  failureReason   String?       @map("failure_reason")
+  note            String?
+  createdByUserId String?       @map("created_by_user_id") @db.Uuid
+  /// The period this payment paid for (set on success).
+  periodStart     DateTime?     @map("period_start") @db.Timestamptz(3)
+  periodEnd       DateTime?     @map("period_end") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  processedAt     DateTime?     @map("processed_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, createdAt])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+/// Billing emails sent to a hospital's admins, once per kind and subscription end date.
+model BillingNotice {
+  hospitalId String   @map("hospital_id") @db.Uuid
+  /// ENDING_SOON, GRACE or PAUSED.
+  kind       String
+  periodEnd  DateTime @map("period_end") @db.Timestamptz(3)
+  sentAt     DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@id([hospitalId, kind, periodEnd])
+  @@map("billing_notices")
 }

@@ -7,6 +7,7 @@ import type {
   UserTokenType,
 } from '@mediagent/db';
 
+import { LIVE } from '@/modules/hospitals/repo';
 import { recordConsent } from '@/modules/patients/consent';
 
 /** All Prisma access for authentication. Services never call Prisma directly. */
@@ -16,6 +17,37 @@ export function createAuthRepo(prisma: PrismaClient) {
     findUserByEmail: (email: string) => prisma.user.findUnique({ where: { email } }),
 
     findUserById: (id: string) => prisma.user.findUnique({ where: { id } }),
+
+    slugTaken: async (slug: string) => (await prisma.hospital.count({ where: { slug } })) > 0,
+
+    /**
+     * Self-serve sign-up: a new hospital (unpublished, on a trial) and its first admin, in one
+     * transaction.
+     */
+    createSignup: (input: {
+      hospital: {
+        name: string;
+        slug: string;
+        defaultLocale: Locale;
+        plan: 'STARTER' | 'STANDARD' | 'PRO';
+        trialEndsAt: Date;
+      };
+      user: { email: string; fullName: string; passwordHash: string; locale: Locale };
+    }) =>
+      prisma.$transaction(async (tx) => {
+        const hospital = await tx.hospital.create({
+          data: {
+            ...input.hospital,
+            billingExempt: false,
+            publishedAt: null,
+          },
+        });
+        const user = await tx.user.create({ data: input.user });
+        await tx.membership.create({
+          data: { userId: user.id, hospitalId: hospital.id, role: 'HOSPITAL_ADMIN' },
+        });
+        return { hospital, user };
+      }),
 
     findUserProfile: (id: string) =>
       prisma.user.findUnique({
@@ -107,7 +139,7 @@ export function createAuthRepo(prisma: PrismaClient) {
 
     // ---------- hospitals & patients ----------
     findActiveHospitalBySlug: (slug: string) =>
-      prisma.hospital.findFirst({ where: { slug, isActive: true } }),
+      prisma.hospital.findFirst({ where: { slug, ...LIVE } }),
 
     findPatientWithHospital: (patientId: string) =>
       prisma.patient.findUnique({

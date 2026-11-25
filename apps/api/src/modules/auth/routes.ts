@@ -32,7 +32,7 @@ const bodyField = (req: Request, field: string): string => {
 };
 
 /**
- * Staff:   POST /login · /refresh · /logout · /password/forgot · /password/reset · /email/verify
+ * Staff:   POST /signup (new hospital + its admin, signed in) · POST /login · /refresh · /logout · /password/forgot · /password/reset · /email/verify
  *          POST /invitation/accept (sets the first password and signs in)
  *          GET /me · POST /email/verification (authenticated)
  * Patient: POST /patient/otp · /patient/verify · /patient/refresh · /patient/logout · GET|PATCH /patient/me
@@ -82,6 +82,13 @@ export function createAuthRouter(deps: AuthModuleDeps): Router {
     limit('login:ip', 50, 15 * 60),
     limit('login:account', 10, 15 * 60, (req) => `${ip(req)}:${bodyField(req, 'email')}`),
     controller.login,
+  );
+  // Self-serve hospital sign-up: few per address, since each creates a workspace.
+  router.post(
+    '/signup',
+    limit('signup:ip', 5, 60 * 60),
+    limit('signup:email', 3, 24 * 60 * 60, (req) => bodyField(req, 'email')),
+    controller.signup,
   );
   router.post('/refresh', limit('refresh', 60, 15 * 60), controller.refresh);
   router.post('/logout', controller.logout);

@@ -25,6 +25,14 @@ export function createHospitalsController(service: HospitalsService) {
       res.json(await service.update(getTenant(req), updateHospitalSchema.parse(req.body)));
     }) satisfies RequestHandler,
 
+    onboarding: (async (req, res) => {
+      res.json(await service.onboarding(getTenant(req)));
+    }) satisfies RequestHandler,
+
+    goLive: (async (req, res) => {
+      res.json(await service.goLive(getTenant(req)));
+    }) satisfies RequestHandler,
+
     getPublic: (async (req, res) => {
       res.json(await service.getPublic(hospitalSlugSchema.parse(req.params.slug)));
     }) satisfies RequestHandler,

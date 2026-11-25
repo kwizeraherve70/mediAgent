@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@mediagent/db';
 
+import { LIVE } from '@/modules/hospitals/repo';
+
 /** Read-only queries behind the public booking page. Only public fields are selected. */
 export function createPublicBookingRepo(prisma: PrismaClient) {
   /** A doctor is listed when bookable, their account is active, and their department (if any) is active. */
@@ -14,14 +16,14 @@ export function createPublicBookingRepo(prisma: PrismaClient) {
     findHospitalIdBySlug: async (slug: string) =>
       (
         await prisma.hospital.findFirst({
-          where: { slug, isActive: true },
+          where: { slug, ...LIVE },
           select: { id: true },
         })
       )?.id ?? null,
 
     findHospitalBySlug: (slug: string) =>
       prisma.hospital.findFirst({
-        where: { slug, isActive: true },
+        where: { slug, ...LIVE },
         select: { id: true, name: true, timezone: true, defaultLocale: true },
       }),
 

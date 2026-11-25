@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 11 · Hardening & compliance: built (2026-11-25), not committed.** Request limits everywhere, recorded consent on every channel, a privacy page, nightly retention, patient data export and erasure, Sentry without personal data, backups with a tested restore, and a load test. Legal texts, retention periods and NCSA registration are still to be decided (`docs/compliance.md`).
+- **Phase 12 · SaaS layer: built (2026-11-25), not committed.** Self-serve sign-up with a setup wizard and "Go live", three plans with enforced limits, MTN MoMo / Airtel Money payments through Paypack (fake gateway in development), grace-then-pause, billing emails, and the super-admin platform console. Prices, terms and a Paypack merchant account are still to come (`docs/billing.md`).
 
 ## Current Goal
 
-- Developer review and commit of Phase 11. Then the legal items in `docs/compliance.md`, a Sentry project (DSNs), an uptime monitor, and Phase 12 (SaaS layer).
+- Developer review and commit of Phase 12. Every phase in `docs/PLAN.md` is now built; what remains is go-live work: the launch blockers below, a Paypack merchant account, hosting and a staging deploy.
 
 ## Roadmap
 
@@ -28,7 +28,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 | 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | ✅ Built (simulated calls)     | A Vapi phone number                  |
 | 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | ✅ Built                       | —                                    |
 | 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | ✅ Built (legal texts pending) | Legal texts, DPO contact             |
-| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                              | Pricing, payment provider            |
+| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | ✅ Built (fake payments)       | Prices, terms, Paypack account       |
 
 ## Completed
 
@@ -170,6 +170,13 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Not verified:** a real Pindo or Resend send (no accounts yet); Pindo's error body and insufficient-balance status (undocumented); rw/fr message wording (native review).
 
 - 2026-11-22: Phase 5 pushed as `3622a22`, CI green.
+- 2026-11-25: **Phase 12: SaaS layer.** Decisions (developer, 2026-11-25): self-serve sign-up; three usage-limited plans (Starter / Standard / Pro, 30-day Standard trial; prices are placeholders); payments through **Paypack** (one aggregator for MTN MoMo and Airtel Money); after the period ends, a 7-day grace, then the assistant and online booking pause (staff keep full access).
+  - Migration `saas_billing`: plan, billing exemption, trial and paid-until dates and `published_at` on hospitals; `payments` and `billing_notices` tables. Existing hospitals (seed, pilot, tests) default to Pro and not billed; sign-ups start unpublished on a trial.
+  - API: `modules/billing` (computed subscription state, assistant access checks used by the web, WhatsApp and voice channels, doctor and channel limits, payments, the Paypack webhook, sweep and notice jobs, platform endpoints); `infra/payments.ts` (Paypack client and fake); `POST /auth/signup`; onboarding and go-live in the hospitals module; patient-facing lookups only find live hospitals. Details in `architecture-context.md` and `docs/billing.md`.
+  - Web: `/signup`, the setup wizard (`/dashboard/admin/setup`, reusing the settings screens), Plan & billing (`/dashboard/admin/billing`, payment status polled every 3 s), a subscription banner for all staff, a "not live yet" card on the overview, a "paused" state in the patient chat, and the platform console (`/platform`, `/platform/hospitals/[id]`). en/fr/rw strings (fr/rw drafts).
+  - **Verified:** `test/billing.test.ts` (16 tests: state machine, sign-up, wizard + go live, payment via webhook and via polling, declined, signature checks, exemption and plan-fit checks, sweep + late success, pause effects, doctor/channel/monthly limits, notices once each, platform console, manual payment, suspension). Full API suite: 490 tests; one `voice-identity` setup timeout while the web typecheck ran in parallel, which passed when re-run alone. Live dev run: sign-up through the browser form, wizard, a fake MoMo payment from pending to paid in the billing page, a declined number, the platform console with totals. Screenshots checked at 1280 px.
+  - **Not verified:** a real Paypack transaction (no merchant account; their docs list no sandbox), their webhook delivery and signature in practice, and the open points in `docs/billing.md`.
+
 - 2026-11-25: **Phase 11: hardening & compliance.** Decisions (developer, 2026-11-25): explicit recorded consent; retention chats 12 months, notification log 12, audit 24, rest kept (placeholders until legal confirms); export + erase for admins; Sentry added, off without a DSN.
   - **Limits:** per IP, per account, webhooks (see architecture). Already present before: login/codes/booking/chat limits, Zod validation on every route's input, audit log.
   - **Consent:** migration `privacy_consent`; web sign-in box (links `/privacy`), reception checkbox, WhatsApp notice + consent on the next message, voice notice in the greeting + consent on name confirmation; `/privacy` page (en/fr/rw, legal wording a placeholder); chat page links the notice.
@@ -313,7 +320,8 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 
 ### Decisions pending
 
-- **Production bootstrap:** how the first super admin and pilot hospital are created outside dev (a CLI script vs. the Phase 12 platform console). Needed before the pilot.
+- **Production bootstrap:** hospitals can now sign up themselves (Phase 12) and a super admin can mark the pilot not billed, but the first super admin still has to be created outside the app (a CLI script or a one-off SQL update of `users.is_super_admin`). Needed before the pilot.
+- **Billing (Phase 12):** prices; discounts for longer periods; the terms of service and data processing agreement shown at sign-up; tax invoices (VAT/EBM) if clinics need them; what to do with sign-ups that never go live; a Paypack merchant account and a first real 100 RWF test payment.
 
 - **Hosting:** where the web app, API, Redis, and workers run (e.g. Vercel + Railway, or a single VPS with Docker).
 - **Doctor approval default:** auto-confirm, or `PENDING` until the doctor approves?

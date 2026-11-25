@@ -12,12 +12,14 @@ import {
   type WhatsAppLookups,
 } from '@/channels/whatsapp';
 import type { Mailer } from '@/infra/messaging';
+import { createFakePaymentGateway, type PaymentGateway } from '@/infra/payments';
 import type { WhatsAppSender } from '@/infra/whatsapp';
 import type { Clock } from '@/lib/clock';
 import type { TokenSigner } from '@/lib/jwt';
 import type { Logger } from '@/lib/logger';
 import type { RateLimiter } from '@/lib/rate-limiter';
 import { createAuthenticate } from '@/middleware/authenticate';
+import { requireSuperAdmin } from '@/middleware/guards';
 import { rateLimit } from '@/middleware/rate-limit';
 import { createTenantMiddleware } from '@/middleware/tenant';
 import { createAppointmentsRouter } from '@/modules/appointments/routes';
@@ -28,6 +30,12 @@ import { createAuthRepo } from '@/modules/auth/repo';
 import { createAuthRouter } from '@/modules/auth/routes';
 import { createAvailabilityRouter } from '@/modules/availability/routes';
 import { createAvailabilityService } from '@/modules/availability/service';
+import {
+  createBillingRouter,
+  createPaypackWebhookRouter,
+  createPlatformRouter,
+} from '@/modules/billing/routes';
+import { createBillingService } from '@/modules/billing/service';
 import {
   createLocalConversationEvents,
   type ConversationEvents,
@@ -97,6 +105,11 @@ export interface ApiRouterDeps {
   limits?: Partial<Record<keyof typeof API_LIMITS, { limit: number; windowSeconds: number }>>;
   /** The phone channel (Vapi). Without it the voice endpoints answer 404. */
   voice?: VoiceConfig;
+  /**
+   * Subscription payments (Phase 12): Paypack, or the fake gateway. Without a webhook secret the
+   * Paypack webhook answers 404 and payments settle by polling. Default: a fake that never settles.
+   */
+  payments?: { gateway: PaymentGateway; webhookSecret?: string | undefined };
   whatsapp?: {
     sender: WhatsAppSender;
     appSecret?: string | undefined;
@@ -128,6 +141,15 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
 
   const authenticate = createAuthenticate(deps.signer);
   const tenant = createTenantMiddleware(authRepo.findActiveMembershipRole);
+  const billing = createBillingService({
+    prisma: deps.prisma,
+    gateway: deps.payments?.gateway ?? createFakePaymentGateway({ settleAfterMs: null }),
+    audit,
+    mailer: deps.mailer,
+    clock: deps.clock,
+    logger: deps.logger,
+    webUrl: deps.config.webUrl,
+  });
 
   const staff = createStaffService({
     prisma: deps.prisma,
@@ -140,14 +162,26 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     repo: createDepartmentsRepo(deps.prisma),
     audit,
   });
-  const doctors = createDoctorsService({ prisma: deps.prisma, staff, audit, clock: deps.clock });
-  const hospitalsDeps = { repo: hospitalsRepo, audit, clock: deps.clock };
+  const doctors = createDoctorsService({
+    prisma: deps.prisma,
+    staff,
+    audit,
+    clock: deps.clock,
+    assertDoctorPlace: billing.assertDoctorPlace,
+  });
+  const hospitalsDeps = {
+    repo: hospitalsRepo,
+    audit,
+    clock: deps.clock,
+    assertChannel: billing.assertChannel,
+  };
   const availability = createAvailabilityService({ prisma: deps.prisma, clock: deps.clock });
   const appointments = createAppointmentsService({
     prisma: deps.prisma,
     audit,
     clock: deps.clock,
     signalOutbox: deps.signalOutbox,
+    assertOnlineBooking: billing.assertOnlineBooking,
   });
   const notifications = createNotificationsService({
     repo: createNotificationsRepo(deps.prisma),
@@ -246,6 +280,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       streamMaxMs: deps.liveStreamMaxMs,
     }),
   );
+  tenantRouter.use('/billing', createBillingRouter(billing));
   tenantRouter.use('/', createHospitalsRouter(hospitalsDeps));
 
   const router = Router();
@@ -269,6 +304,25 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       config: deps.config,
     }),
   );
+  router.use(
+    '/platform',
+    authenticate,
+    rateLimit(deps.rateLimiter, {
+      name: 'account',
+      ...limits.perAccount,
+      key: (req) => (req.auth?.type === 'staff' ? `u:${req.auth.userId}` : 'p:-'),
+    }),
+    requireSuperAdmin,
+    createPlatformRouter(billing),
+  );
+  router.use(
+    '/webhooks/paypack',
+    createPaypackWebhookRouter({
+      service: billing,
+      secret: deps.payments?.webhookSecret,
+      logger: deps.logger,
+    }),
+  );
   router.use('/public/hospitals', createPublicHospitalsRouter(hospitalsDeps));
   router.use(
     '/public/hospitals/:slug',
@@ -289,6 +343,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       signer: deps.signer,
       rateLimiter: deps.rateLimiter,
       logger: deps.logger,
+      access: billing.access,
     }),
   );
   if (deps.whatsapp) {
@@ -301,6 +356,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       clock: deps.clock,
       appSecret: deps.whatsapp.appSecret,
       verifyToken: deps.whatsapp.verifyToken,
+      access: billing.access,
     });
     router.use('/webhooks/whatsapp', whatsapp.router);
     deps.whatsapp.register?.(whatsapp);
@@ -327,6 +383,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       config: deps.voice,
       logger: deps.logger,
       clock: deps.clock,
+      access: billing.access,
     });
     router.use('/webhooks/vapi', voice.webhooks);
     router.use('/voice/llm', voice.llm);

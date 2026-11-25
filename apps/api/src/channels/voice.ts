@@ -10,6 +10,7 @@ import { localePacks } from '@/agent/prompts';
 import type { Clock } from '@/lib/clock';
 import { AppError } from '@/lib/errors';
 import type { Logger } from '@/lib/logger';
+import type { AssistantAccess } from '@/modules/billing/service';
 import type { ConversationsService } from '@/modules/conversations/service';
 
 import { handoverTranscript } from './handover';
@@ -118,6 +119,8 @@ export function createVoiceChannel(deps: {
   config: VoiceConfig;
   logger: Logger;
   clock: Clock;
+  /** Subscription and plan check (Phase 12): when refused, callers go to a person. */
+  access?: AssistantAccess;
 }) {
   const { agent, conversations, lookups, config, logger } = deps;
 
@@ -292,7 +295,9 @@ export function createVoiceChannel(deps: {
       });
     }
 
-    if (!agent) {
+    const allowed =
+      !deps.access || (await deps.access.check(hospitalId, 'VOICE', conversation)).allowed;
+    if (!agent || !allowed) {
       await conversations.flagForHandoff(hospitalId, conversation.id, 'ASSISTANT_UNAVAILABLE');
       return reply({
         text: transfer ? pack.voice.transferring : pack.voice.callback,

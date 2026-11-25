@@ -4,22 +4,56 @@ import type { Prisma, PrismaClient } from '@mediagent/db';
  * Tenant-scoped queries: every function takes the hospitalId it may touch (Invariant 4).
  * The hospitalId always comes from `req.tenant`, never from the request body.
  */
+/** Patients can reach a hospital that is active (not suspended) and published (gone live). */
+export const LIVE = { isActive: true, publishedAt: { not: null } } as const;
+
 export function createHospitalsRepo(prisma: PrismaClient) {
   return {
     findById: (hospitalId: string) => prisma.hospital.findUnique({ where: { id: hospitalId } }),
 
-    /** The active hospital a Vapi phone number belongs to. */
+    /** The live hospital a Vapi phone number belongs to. */
     findByVapiNumber: (vapiPhoneNumberId: string) =>
-      prisma.hospital.findFirst({ where: { vapiPhoneNumberId, isActive: true } }),
+      prisma.hospital.findFirst({ where: { vapiPhoneNumberId, ...LIVE } }),
 
-    /** The active hospital a WhatsApp number (Meta phone number id) belongs to. */
+    /** The live hospital a WhatsApp number (Meta phone number id) belongs to. */
     findByWhatsAppNumber: (phoneNumberId: string) =>
       prisma.hospital.findFirst({
-        where: { whatsappPhoneNumberId: phoneNumberId, isActive: true },
+        where: { whatsappPhoneNumberId: phoneNumberId, ...LIVE },
       }),
 
-    findActiveBySlug: (slug: string) =>
-      prisma.hospital.findFirst({ where: { slug, isActive: true } }),
+    findActiveBySlug: (slug: string) => prisma.hospital.findFirst({ where: { slug, ...LIVE } }),
+
+    /** What the setup wizard checks before "Go live". */
+    async onboardingFacts(hospitalId: string) {
+      const [verifiedAdmins, hours, departments, doctors, scheduled] = await Promise.all([
+        prisma.membership.count({
+          where: {
+            hospitalId,
+            role: 'HOSPITAL_ADMIN',
+            isActive: true,
+            user: { isActive: true, emailVerifiedAt: { not: null } },
+          },
+        }),
+        prisma.operatingHours.count({ where: { hospitalId } }),
+        prisma.department.count({ where: { hospitalId, isActive: true } }),
+        prisma.doctor.count({ where: { hospitalId, isBookable: true, user: { isActive: true } } }),
+        prisma.doctor.count({
+          where: {
+            hospitalId,
+            isBookable: true,
+            user: { isActive: true },
+            workingHours: { some: {} },
+          },
+        }),
+      ]);
+      return { verifiedAdmins, hours, departments, doctors, scheduled };
+    },
+
+    publish: (hospitalId: string, at: Date) =>
+      prisma.hospital.updateMany({
+        where: { id: hospitalId, publishedAt: null },
+        data: { publishedAt: at },
+      }),
 
     update: (hospitalId: string, data: Prisma.HospitalUpdateInput) =>
       prisma.hospital.update({ where: { id: hospitalId }, data }),

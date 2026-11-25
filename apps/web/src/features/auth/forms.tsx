@@ -85,6 +85,12 @@ export function LoginForm({ next }: { next?: string | undefined }) {
         >
           {t('forgot')}
         </Link>
+        <p className="text-sm text-ink-muted">
+          {t('newClinic')}{' '}
+          <Link href="/signup" className="font-medium text-brand-700 hover:underline">
+            {t('createAccount')}
+          </Link>
+        </p>
       </form>
     </>
   );

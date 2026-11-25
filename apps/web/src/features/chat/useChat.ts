@@ -33,7 +33,8 @@ function readStored(slug: string): Stored | null {
   }
 }
 
-export type ChatStatus = 'starting' | 'ready' | 'sending' | 'unavailable' | 'failed';
+/** `paused`: the hospital's subscription lapsed (Phase 12); patients are asked to call. */
+export type ChatStatus = 'starting' | 'ready' | 'sending' | 'unavailable' | 'paused' | 'failed';
 
 export interface ChatState {
   status: ChatStatus;
@@ -89,8 +90,14 @@ export function useChat(slug: string) {
       sessionStorage.setItem(storageKey(slug), JSON.stringify(stored.current));
       setState({ ...initial, status: 'ready', conversation: started.conversation });
     } catch (error) {
-      const unavailable = error instanceof ApiError && error.code === 'AGENT_UNAVAILABLE';
-      setState({ ...initial, status: unavailable ? 'unavailable' : 'failed', error });
+      const code = error instanceof ApiError ? error.code : null;
+      const status =
+        code === 'AGENT_UNAVAILABLE'
+          ? 'unavailable'
+          : code === 'ASSISTANT_PAUSED'
+            ? 'paused'
+            : 'failed';
+      setState({ ...initial, status, error });
     }
   }, [base, locale, slug]);
 

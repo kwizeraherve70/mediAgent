@@ -129,7 +129,7 @@ Vapi voice┘                              │                                  
 
 ## Phase 12 — SaaS layer
 
-- Super admin console, hospital onboarding wizard, subscription plans and limits, billing (MTN MoMo / Airtel Money)
+- Super admin console, self-serve sign-up and onboarding wizard, subscription plans and limits, billing (MTN MoMo / Airtel Money through Paypack). Built 2026-11-25; see `docs/billing.md`.
 
 ---
 

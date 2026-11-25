@@ -46,6 +46,22 @@ export function ChatPage() {
     );
   }
 
+  if (state.status === 'paused') {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Alert tone="info">
+          {hospital.phone ? t('pausedCall', { phone: hospital.phone }) : t('paused')}
+        </Alert>
+        {hospital.phone && (
+          <a href={`tel:${hospital.phone.replace(/\s/g, '')}`} className={buttonClasses('primary')}>
+            {t('call')}
+          </a>
+        )}
+      </div>
+    );
+  }
+
   if (state.status === 'unavailable' || !conversation) {
     return (
       <div className="flex flex-col gap-4">

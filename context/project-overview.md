@@ -68,7 +68,7 @@ SaaS Super Admin · Hospital Admin · Receptionist · Doctor · Patient. Every u
 7. **Admin**: hospital profile, departments, doctors, booking policies, operating hours and holidays, staff, reports.
 8. **Reception**: appointments board, patients, live conversation inbox with takeover.
 9. **Doctor**: daily schedule, availability editor, blocked periods, pending requests.
-10. **Platform** (Super Admin, Phase 12): hospitals, subscriptions.
+10. **Platform** (Phase 12): self-serve hospital sign-up with a setup wizard; plans with limits, paid by MTN MoMo / Airtel Money; Super Admin console for hospitals and subscriptions.
 
 ### Cross-cutting
 

@@ -96,6 +96,18 @@ const envSchema = z
     VAPI_TRANSCRIBER_PROVIDER: z.string().min(1).default('deepgram'),
     VAPI_TRANSCRIBER_MODEL: z.string().min(1).default('nova-3'),
     VAPI_TRANSCRIBER_LANGUAGE: z.string().min(1).default('multi'),
+    /**
+     * Subscription payments (MTN MoMo / Airtel Money). `fake` settles requests by itself after a
+     * few seconds and moves no money (development; numbers ending 0000 fail). `paypack` uses the
+     * Paypack API with an application's client id and secret.
+     */
+    PAYMENTS_PROVIDER: z.enum(['fake', 'paypack']).default('fake'),
+    PAYPACK_CLIENT_ID: optionalSecret,
+    PAYPACK_CLIENT_SECRET: optionalSecret,
+    /** The webhook's secret ("copy webhook secret" on the Paypack dashboard). Without it: polling. */
+    PAYPACK_WEBHOOK_SECRET: optionalSecret,
+    /** Must match the webhook's mode on the Paypack dashboard. */
+    PAYPACK_WEBHOOK_MODE: z.enum(['development', 'production']).default('development'),
     /** `off` disables every request limit — for local load tests only (refused in production). */
     RATE_LIMITS: z.enum(['on', 'off']).default('on'),
     /** Error reporting (Sentry), off without a DSN; personal data is scrubbed before sending. */
@@ -124,6 +136,19 @@ const envSchema = z
   .refine((env) => env.NODE_ENV !== 'production' || env.RATE_LIMITS === 'on', {
     path: ['RATE_LIMITS'],
     message: 'Request limits cannot be switched off in production',
+  })
+  .refine(
+    (env) =>
+      env.PAYMENTS_PROVIDER !== 'paypack' || (env.PAYPACK_CLIENT_ID && env.PAYPACK_CLIENT_SECRET),
+    {
+      path: ['PAYPACK_CLIENT_ID'],
+      message:
+        'PAYPACK_CLIENT_ID and PAYPACK_CLIENT_SECRET are required when PAYMENTS_PROVIDER=paypack',
+    },
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || env.PAYMENTS_PROVIDER === 'paypack', {
+    path: ['PAYMENTS_PROVIDER'],
+    message: 'The fake payment gateway cannot run in production',
   })
   .refine((env) => env.WHATSAPP_PROVIDER !== 'cloud' || env.WHATSAPP_ACCESS_TOKEN, {
     path: ['WHATSAPP_ACCESS_TOKEN'],

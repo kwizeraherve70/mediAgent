@@ -1,8 +1,15 @@
-import type { StaffProfile } from '@mediagent/shared';
+import {
+  TRIAL_DAYS,
+  TRIAL_PLAN,
+  type SignupInput,
+  type StaffProfile,
+  signupSchema,
+} from '@mediagent/shared';
 
 import type { Mailer } from '@/infra/messaging';
 import { addSeconds, type Clock } from '@/lib/clock';
 import { randomToken, sha256 } from '@/lib/crypto';
+import { isUniqueViolation } from '@/lib/db-errors';
 import { AppError } from '@/lib/errors';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '@/lib/password';
 import type { AuditLogger } from '@/modules/audit/service';
@@ -28,7 +35,70 @@ export function createStaffAuthService(deps: {
 }) {
   const { repo, sessions, audit, mailer, clock } = deps;
 
+  const signupConflict = async (slug: string, email: string) => {
+    if (await repo.findUserByEmail(email)) {
+      return new AppError(
+        'EMAIL_TAKEN',
+        409,
+        'An account with this email already exists. Sign in instead, or use another email.',
+      );
+    }
+    if (await repo.slugTaken(slug)) {
+      return new AppError('SLUG_TAKEN', 409, 'This web address is taken. Choose another one.');
+    }
+    return null;
+  };
+
   return {
+    /**
+     * Self-serve sign-up (Phase 12): creates the hospital on a free trial, unpublished until the
+     * setup wizard's "Go live", and signs its first admin in. Their email is verified by link.
+     */
+    async signup(raw: SignupInput, meta: RequestMeta) {
+      const input = signupSchema.parse(raw);
+      const conflict = await signupConflict(input.slug, input.email);
+      if (conflict) throw conflict;
+      const now = clock();
+      let created;
+      try {
+        created = await repo.createSignup({
+          hospital: {
+            name: input.hospitalName,
+            slug: input.slug,
+            defaultLocale: input.locale,
+            plan: TRIAL_PLAN,
+            trialEndsAt: addSeconds(now, TRIAL_DAYS * 86_400),
+          },
+          user: {
+            email: input.email,
+            fullName: input.fullName,
+            passwordHash: await hashPassword(input.password),
+            locale: input.locale,
+          },
+        });
+      } catch (error) {
+        // Two sign-ups racing for the same email or address.
+        if (isUniqueViolation(error))
+          throw (await signupConflict(input.slug, input.email)) ?? error;
+        throw error;
+      }
+      await audit.record({
+        action: 'hospital.signed_up',
+        actorType: 'USER',
+        actorId: created.user.id,
+        hospitalId: created.hospital.id,
+        entityType: 'hospital',
+        entityId: created.hospital.id,
+        ip: meta.ip,
+      });
+      await this.sendEmailVerification(created.user.id).catch(() => undefined);
+      await repo.touchLastLogin(created.user.id, now);
+      return {
+        session: await sessions.issueForStaff(created.user, meta),
+        hospitalId: created.hospital.id,
+      };
+    },
+
     async login(email: string, password: string, meta: RequestMeta) {
       const user = await repo.findUserByEmail(email);
       const valid = user?.passwordHash

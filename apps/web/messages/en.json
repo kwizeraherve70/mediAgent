@@ -41,7 +41,9 @@
   "home": {
     "status": "In development",
     "title": "Hospital appointments, without the phone queue",
-    "description": "MediAgent AI helps patients book, reschedule, and cancel appointments at any time — on the web, WhatsApp, or by phone."
+    "description": "MediAgent AI helps patients book, reschedule, and cancel appointments at any time — on the web, WhatsApp, or by phone.",
+    "signup": "Create your clinic's account",
+    "signIn": "Staff sign in"
   },
   "notFound": {
     "title": "Page not found",
@@ -107,7 +109,19 @@
     "MESSAGE_EMPTY": "Please write a message.",
     "CONSENT_REQUIRED": "Please tick “I agree” to the privacy notice to continue.",
     "PATIENT_HAS_UPCOMING": "Cancel this patient’s upcoming appointments before erasing their data.",
-    "PATIENT_ERASED": "This patient’s data was erased."
+    "PATIENT_ERASED": "This patient’s data was erased.",
+    "EMAIL_TAKEN": "An account with this email already exists. Sign in instead, or use another email.",
+    "SLUG_TAKEN": "This web address is taken. Choose another one.",
+    "NOT_READY": "Finish the setup steps first.",
+    "ASSISTANT_PAUSED": "The booking assistant isn't available for this hospital right now. Please call the hospital.",
+    "BOOKING_PAUSED": "Online booking isn't available for this hospital right now. Please call the hospital.",
+    "PLAN_LIMIT_DOCTORS": "Your plan's doctor limit is reached. Upgrade the plan to add more doctors.",
+    "PLAN_FEATURE": "Your plan doesn't include this channel. Upgrade the plan first.",
+    "PLAN_TOO_SMALL": "This plan has fewer doctor places than you use. Deactivate some doctors or choose a larger plan.",
+    "PAYMENT_PENDING": "A payment is already waiting for approval on a phone. Approve or cancel it first.",
+    "PAYMENT_PROVIDER_ERROR": "The mobile money service didn't accept the request. Please try again in a moment.",
+    "BILLING_EXEMPT": "This hospital is not billed.",
+    "PAYMENT_NOT_FOUND": "Payment not found."
   },
   "weekdays": {
     "1": "Monday",
@@ -137,7 +151,9 @@
       "email": "Email",
       "password": "Password",
       "submit": "Sign in",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "newClinic": "New clinic?",
+      "createAccount": "Create an account"
     },
     "forgot": {
       "title": "Reset your password",
@@ -165,6 +181,31 @@
       "subtitle": "Choose a password to finish setting up your staff account.",
       "submit": "Create password and sign in",
       "missingToken": "This invitation link is incomplete. Ask your hospital admin to resend it."
+    },
+    "signup": {
+      "title": "Create your clinic's account",
+      "subtitle": "Start with a free {days}-day trial of the {plan} plan. No payment needed now.",
+      "plan": {
+        "STARTER": "Starter",
+        "STANDARD": "Standard",
+        "PRO": "Pro"
+      },
+      "hospitalName": "Hospital or clinic name",
+      "slug": "Web address for patients",
+      "slugHint": "Patients book at {url}. Lowercase letters, digits and dashes.",
+      "slugInvalid": "Use 3–40 lowercase letters, digits and dashes.",
+      "slugReserved": "This address is reserved. Choose another one.",
+      "fullName": "Your full name",
+      "email": "Your work email",
+      "password": "Password",
+      "passwordHint": "At least 10 characters.",
+      "terms": "I agree to the terms of service and the data processing terms",
+      "termsHint": "[Terms text to confirm] Your clinic stays the controller of its patients' data.",
+      "termsRequired": "Please agree to the terms to continue.",
+      "limits": "The trial includes up to {doctors, number} doctors and {conversations, number} assistant conversations a month.",
+      "submit": "Create account",
+      "haveAccount": "Already have an account?",
+      "signIn": "Sign in"
     }
   },
   "dashboard": {
@@ -184,7 +225,10 @@
       "mySchedule": "My schedule",
       "notifications": "Messages",
       "inbox": "Inbox",
-      "reports": "Reports"
+      "reports": "Reports",
+      "setup": "Setup",
+      "billing": "Plan & billing",
+      "platform": "Platform"
     },
     "shell": {
       "openMenu": "Open menu",
@@ -221,6 +265,11 @@
         "departments": "Departments",
         "doctors": "Doctors",
         "staff": "Staff members"
+      },
+      "notLive": {
+        "title": "Your hospital is not live yet",
+        "description": "Patients can't find it until you finish the setup and press Go live.",
+        "action": "Continue setup"
       }
     },
     "hospital": {
@@ -371,6 +420,14 @@
     "reports": {
       "title": "Reports",
       "description": "How bookings, the assistant and your doctors’ time are doing. Times are in the hospital’s time zone."
+    },
+    "setup": {
+      "title": "Set up your hospital",
+      "description": "A few steps, then patients can find you and book online."
+    },
+    "billing": {
+      "title": "Plan & billing",
+      "description": "Your plan, what you use, and payments by MTN MoMo or Airtel Money."
     }
   },
   "status": {
@@ -715,7 +772,10 @@
       "STAFF_LEFT": "The assistant is answering again.",
       "CLOSED": "This chat was closed."
     },
-    "privacyLine": "Messages are stored to manage your appointments: see the <link>privacy notice</link>."
+    "privacyLine": "Messages are stored to manage your appointments: see the <link>privacy notice</link>.",
+    "paused": "The booking assistant isn't available for this hospital right now. Please call the hospital to book.",
+    "pausedCall": "The booking assistant isn't available for this hospital right now. Please call {phone} to book.",
+    "call": "Call the hospital"
   },
   "inbox": {
     "viewsLabel": "Show conversations",
@@ -922,6 +982,201 @@
     "contact": {
       "title": "Contact",
       "body": "[Data protection contact to confirm]"
+    }
+  },
+  "setup": {
+    "stepsLabel": "Setup steps",
+    "stepOf": "Step {n} of {total}",
+    "done": "done",
+    "todo": "to do",
+    "back": "Back",
+    "next": "Next",
+    "steps": {
+      "account": {
+        "title": "Confirm your email",
+        "description": "We sent a link to your email. It keeps your account safe and lets us send you billing notices.",
+        "verified": "Your email is confirmed.",
+        "checkInbox": "Open the link in the email we sent you. It works for 24 hours.",
+        "resend": "Send the link again",
+        "resent": "Sent. Check your inbox (and the spam folder)."
+      },
+      "hospital": {
+        "title": "Hospital details and hours",
+        "description": "Address, phone and opening hours, as patients will see them."
+      },
+      "departments": {
+        "title": "Departments",
+        "description": "The services patients choose from, such as General medicine or Paediatrics."
+      },
+      "doctors": {
+        "title": "Doctors",
+        "description": "Add each doctor. They get an email to set their password.",
+        "hoursHint": "Open a doctor and set their weekly hours, so patients can see free times."
+      },
+      "policy": {
+        "title": "Booking policy",
+        "description": "How far ahead patients can book, and until when they can cancel."
+      },
+      "live": {
+        "title": "Go live",
+        "description": "Check everything is ready, then open your booking page to patients."
+      }
+    },
+    "checks": {
+      "emailVerified": "Your email is confirmed",
+      "profile": "Address and phone are filled in",
+      "hours": "Opening hours are set",
+      "departments": "At least one department",
+      "doctors": "At least one bookable doctor",
+      "schedules": "A doctor has weekly hours"
+    },
+    "live": {
+      "checklist": "Before going live",
+      "submit": "Go live",
+      "finishFirst": "Finish the steps above first.",
+      "done": "Your hospital is live. Patients can book on your page, chat with the assistant, and get reminders.",
+      "openPage": "Open the patient page",
+      "billing": "See your plan"
+    }
+  },
+  "billing": {
+    "states": {
+      "EXEMPT": "Not billed",
+      "TRIAL": "Free trial",
+      "ACTIVE": "Active",
+      "GRACE": "Ended",
+      "PAUSED": "Paused"
+    },
+    "current": {
+      "title": "{plan} plan",
+      "exempt": "This hospital is not billed.",
+      "paused": "The booking assistant and online booking are paused. Pay to switch them back on straight away.",
+      "trialUntil": "Free trial until {date}.",
+      "until": "Paid until {date}.",
+      "grace": "Your subscription has ended. Everything keeps working until {date}; then the assistant and online booking pause."
+    },
+    "usage": {
+      "doctors": "Doctors",
+      "conversations": "Assistant conversations this month",
+      "noLimit": "{value} · no limit",
+      "ofMax": "{value} of {max}"
+    },
+    "plans": {
+      "STARTER": {
+        "name": "Starter"
+      },
+      "STANDARD": {
+        "name": "Standard"
+      },
+      "PRO": {
+        "name": "Pro"
+      },
+      "unlimitedDoctors": "Any number of doctors",
+      "doctors": "{count, plural, one {Up to # doctor} other {Up to # doctors}}",
+      "conversations": "{count, plural, other {# assistant conversations a month}}",
+      "channel": {
+        "WEB": "Web chat and online booking",
+        "WHATSAPP": "WhatsApp assistant",
+        "VOICE": "Phone assistant"
+      },
+      "notIncluded": "(not included)"
+    },
+    "pay": {
+      "title": "Pay with mobile money",
+      "description": "Choose a plan and how many months. You approve the payment on your phone with your PIN.",
+      "plan": "Plan",
+      "currentPlan": "Current",
+      "perMonth": "/ month",
+      "months": "Pay for",
+      "monthsOption": "{count, plural, one {# month} other {# months}}",
+      "phone": "MTN or Airtel number",
+      "phoneHint": "The phone that will approve the payment.",
+      "phoneInvalid": "Enter an MTN (078, 079) or Airtel (072, 073) number.",
+      "submit": "Pay {amount}",
+      "pending": "Check the phone: approve the payment with your mobile money PIN. This page updates by itself.",
+      "succeeded": "Payment received. Your plan runs until {date}.",
+      "failed": "The payment was declined or cancelled. Nothing was charged; you can try again.",
+      "expired": "No answer from the phone in time. If money was taken it will still count; otherwise try again.",
+      "pricesDraft": "Prices in Rwandan francs. [Prices to confirm]"
+    },
+    "history": {
+      "title": "Payments",
+      "date": "Date",
+      "plan": "Plan",
+      "amount": "Amount",
+      "method": "Paid with",
+      "status": "Status",
+      "period": "Covers",
+      "manual": "Recorded by MediAgent",
+      "statuses": {
+        "PENDING": "Waiting",
+        "SUCCEEDED": "Paid",
+        "FAILED": "Declined",
+        "EXPIRED": "No answer"
+      }
+    },
+    "banner": {
+      "paused": "The booking assistant and online booking are paused: the subscription was not renewed.",
+      "grace": "The subscription has ended. The assistant and online booking pause on {date}.",
+      "trialEnding": "The free trial ends on {date}.",
+      "ending": "The subscription ends on {date}.",
+      "pay": "Pay now",
+      "askAdmin": "Ask a hospital admin to renew it."
+    }
+  },
+  "platform": {
+    "title": "Platform",
+    "description": "Every hospital on MediAgent, its subscription and its usage.",
+    "totals": {
+      "hospitals": "Hospitals",
+      "mrr": "Monthly recurring revenue",
+      "collected": "Collected in the last 30 days",
+      "byState": "Hospitals by subscription state"
+    },
+    "table": {
+      "hospital": "Hospital",
+      "state": "Subscription",
+      "plan": "Plan",
+      "doctors": "Doctors",
+      "conversations": "Conversations this month",
+      "periodEnd": "Period ends",
+      "admin": "Admin"
+    },
+    "suspended": "Suspended",
+    "notLive": "Not live",
+    "back": "All hospitals",
+    "subscription": {
+      "title": "Subscription",
+      "description": "Change the plan or dates by hand. Recorded in the audit log.",
+      "plan": "Plan",
+      "exempt": "Not billed",
+      "exemptHint": "For the pilot or partners: no payments, nothing pauses.",
+      "trialEndsAt": "Trial ends",
+      "paidUntil": "Paid until",
+      "dateHint": "End of that day, Kigali time. Empty clears it.",
+      "saved": "Saved.",
+      "save": "Save"
+    },
+    "manual": {
+      "title": "Record a payment",
+      "description": "Money received outside mobile money (bank transfer, cash). Extends the paid period.",
+      "plan": "Plan",
+      "months": "Months",
+      "amount": "Amount received (RWF)",
+      "note": "Reference",
+      "noteHint": "For example the bank transfer reference.",
+      "saved": "Payment recorded.",
+      "submit": "Record payment"
+    },
+    "suspend": {
+      "title": "Suspend",
+      "description": "Nobody can sign in and patients can't reach the hospital. Nothing is deleted.",
+      "suspendedTitle": "Suspended",
+      "suspendedDescription": "Nobody can sign in and patients can't reach the hospital.",
+      "suspend": "Suspend hospital",
+      "confirm": "Suspend {name}?",
+      "cancel": "Cancel",
+      "reactivate": "Reactivate"
     }
   }
 }

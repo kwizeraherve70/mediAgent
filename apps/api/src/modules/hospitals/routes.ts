@@ -12,6 +12,7 @@ export interface HospitalsModuleDeps {
   repo: HospitalsRepo;
   audit: AuditLogger;
   clock: Clock;
+  assertChannel?: (hospitalId: string, channel: 'WHATSAPP' | 'VOICE') => Promise<void>;
 }
 
 const build = (deps: HospitalsModuleDeps) =>
@@ -24,6 +25,7 @@ const build = (deps: HospitalsModuleDeps) =>
  *   GET    /operating-hours       staff      PUT  admin
  *   GET    /holidays              staff      POST admin   DELETE /holidays/:holidayId admin
  *   GET    /booking-policy        staff      PUT  admin
+ *   GET    /onboarding            admin: setup steps done   POST /go-live admin (publishes)
  */
 export function createHospitalsRouter(deps: HospitalsModuleDeps): Router {
   const c = build(deps);
@@ -40,6 +42,8 @@ export function createHospitalsRouter(deps: HospitalsModuleDeps): Router {
   router.delete('/holidays/:holidayId', admin, c.deleteHoliday);
   router.get('/booking-policy', staff, c.getBookingPolicy);
   router.put('/booking-policy', admin, c.updateBookingPolicy);
+  router.get('/onboarding', admin, c.onboarding);
+  router.post('/go-live', admin, c.goLive);
   return router;
 }
 

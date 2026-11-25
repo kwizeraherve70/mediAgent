@@ -11,3 +11,4 @@ export * from './inbox';
 export * from './notifications';
 export * from './patients';
 export * from './reports';
+export * from './billing';

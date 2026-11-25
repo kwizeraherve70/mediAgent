@@ -7,6 +7,7 @@ import { createCheckpointer, type Checkpointer } from '@/infra/checkpointer';
 import { createDatabase, pingDatabase } from '@/infra/database';
 import { createChatModels, modelName } from '@/infra/llm';
 import { createMailer } from '@/infra/mailer';
+import { createPaymentGatewayFromEnv } from '@/infra/payments';
 import { createQueues } from '@/infra/queues';
 import { createRedis, pingRedis } from '@/infra/redis';
 import { createRedisConversationEvents } from '@/infra/redis-conversation-events';
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
   // Live chat and inbox updates, shared by every API process over Redis pub/sub.
   const conversationEvents = createRedisConversationEvents(redis, logger);
   const whatsappSender = createWhatsAppSender(env, logger);
+  const payments = createPaymentGatewayFromEnv(env, logger);
   let whatsapp: WhatsAppChannel | null = null;
 
   // The booking assistant runs with a Groq and/or Anthropic key (Groq first, Claude as the
@@ -94,6 +96,7 @@ async function main(): Promise<void> {
         language: env.VAPI_TRANSCRIBER_LANGUAGE,
       },
     },
+    payments: { gateway: payments, webhookSecret: env.PAYPACK_WEBHOOK_SECRET },
     whatsapp: {
       sender: whatsappSender,
       appSecret: env.WHATSAPP_APP_SECRET,
@@ -123,6 +126,7 @@ async function main(): Promise<void> {
       prisma,
       mailer,
       whatsapp: whatsappSender,
+      payments,
       clock: systemClock,
       logger,
       webUrl: env.WEB_URL,
@@ -151,6 +155,7 @@ async function main(): Promise<void> {
         fallback: models?.fallback ? modelName(models.fallback) : 'none',
         tracing: tracing ? 'langfuse' : 'off',
         errors: sentry ? 'sentry' : 'logs only',
+        payments: `${env.PAYMENTS_PROVIDER}${env.PAYMENTS_PROVIDER === 'paypack' && !env.PAYPACK_WEBHOOK_SECRET ? ' (webhook off: polling)' : ''}`,
         voice: env.VAPI_WEBHOOK_SECRET && env.PUBLIC_API_URL ? 'vapi' : 'off',
         whatsapp: `${env.WHATSAPP_PROVIDER}${env.WHATSAPP_APP_SECRET ? '' : ' (webhook off: no app secret)'}`,
       },

@@ -6,6 +6,7 @@ import {
   patientOtpRequestSchema,
   patientOtpVerifySchema,
   resetPasswordSchema,
+  signupSchema,
   staffLoginSchema,
   updatePatientProfileSchema,
   verifyEmailSchema,
@@ -58,6 +59,12 @@ export function createAuthController(deps: {
     const input = staffLoginSchema.parse(req.body);
     const session = await staff.login(input.email, input.password, metaOf(req));
     respondWithSession(res, REFRESH_COOKIES.staff, session);
+  };
+
+  const signup: RequestHandler = async (req, res) => {
+    const { session, hospitalId } = await staff.signup(signupSchema.parse(req.body), metaOf(req));
+    res.status(201);
+    respondWithSession(res, REFRESH_COOKIES.staff, session, { hospitalId });
   };
 
   const refresh: RequestHandler = async (req, res) => {
@@ -151,6 +158,7 @@ export function createAuthController(deps: {
   return {
     updatePatientMe,
     login,
+    signup,
     refresh,
     logout,
     me,

@@ -16,6 +16,7 @@ import { WHATSAPP_TEXT_MAX, type WhatsAppSender } from '@/infra/whatsapp';
 import type { Clock } from '@/lib/clock';
 import { AppError } from '@/lib/errors';
 import type { Logger } from '@/lib/logger';
+import type { AssistantAccess } from '@/modules/billing/service';
 import type { OutboundDelivery } from '@/modules/conversations/outbound';
 import type { ConversationsService } from '@/modules/conversations/service';
 
@@ -208,6 +209,8 @@ export function createWhatsAppChannel(deps: {
   clock: Clock;
   appSecret: string | undefined;
   verifyToken: string | undefined;
+  /** Subscription and plan check (Phase 12); everything is allowed without it. */
+  access?: AssistantAccess;
 }) {
   const { agent, conversations, lookups, sender, logger } = deps;
 
@@ -253,7 +256,11 @@ export function createWhatsAppChannel(deps: {
     const texts = lines.map((l) => l.content).filter((c) => !NON_TEXT.test(c));
     const pack = localePacks[detectLanguage(texts.join('\n')) ?? conversation.locale];
 
-    if (!agent) {
+    // Paused subscription, a plan without WhatsApp, or the month's conversations used up: the
+    // same as no assistant — reception answers from the inbox.
+    const allowed =
+      !deps.access || (await deps.access.check(hospitalId, 'WHATSAPP', conversation)).allowed;
+    if (!agent || !allowed) {
       // Tell the patient once; reception sees the conversation in the inbox.
       if (conversation.handoffReason) return false;
       await conversations.flagForHandoff(hospitalId, conversationId, 'ASSISTANT_UNAVAILABLE');

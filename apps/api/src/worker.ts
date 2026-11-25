@@ -1,6 +1,7 @@
 import { loadEnv } from '@/config/env';
 import { createDatabase } from '@/infra/database';
 import { createMailer } from '@/infra/mailer';
+import { createPaymentGatewayFromEnv } from '@/infra/payments';
 import { createQueues } from '@/infra/queues';
 import { createWhatsAppSender } from '@/infra/whatsapp';
 import { startBackgroundJobs } from '@/jobs/background';
@@ -25,6 +26,7 @@ async function main(): Promise<void> {
     prisma,
     mailer,
     whatsapp: createWhatsAppSender(env, logger),
+    payments: createPaymentGatewayFromEnv(env, logger),
     clock: systemClock,
     logger,
     webUrl: env.WEB_URL,

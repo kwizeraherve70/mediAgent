@@ -6,6 +6,9 @@ import {
   CalendarOff,
   CalendarPlus,
   Contact,
+  CreditCard,
+  Globe2,
+  ListChecks,
   Inbox,
   LayoutDashboard,
   Layers,
@@ -35,7 +38,10 @@ export interface NavItem {
     | 'inbox'
     | 'mySchedule'
     | 'myAvailability'
-    | 'reports';
+    | 'reports'
+    | 'setup'
+    | 'billing'
+    | 'platform';
   icon: LucideIcon;
 }
 
@@ -57,7 +63,12 @@ const admin: NavItem[] = [
   { href: '/dashboard/admin/staff', labelKey: 'staff', icon: Users },
   { href: '/dashboard/admin/holidays', labelKey: 'holidays', icon: CalendarOff },
   { href: '/dashboard/admin/policies', labelKey: 'policies', icon: ShieldCheck },
+  { href: '/dashboard/admin/billing', labelKey: 'billing', icon: CreditCard },
+  { href: '/dashboard/admin/setup', labelKey: 'setup', icon: ListChecks },
 ];
+
+/** Super admins (Phase 12): the platform console, above any hospital they belong to. */
+export const PLATFORM_NAV: NavItem[] = [{ href: '/platform', labelKey: 'platform', icon: Globe2 }];
 
 export const NAV_BY_ROLE: Record<StaffRole, NavItem[]> = {
   HOSPITAL_ADMIN: admin,

@@ -4,6 +4,7 @@ import type {
   CreateHolidayInput,
   HolidayDto,
   HospitalDto,
+  OnboardingDto,
   OperatingHoursDto,
   OperatingHoursInput,
   PublicHospitalDto,
@@ -34,6 +35,8 @@ export function createHospitalsService(deps: {
   repo: HospitalsRepo;
   audit: AuditLogger;
   clock: Clock;
+  /** Plan checks (Phase 12): connecting WhatsApp or a phone line needs a plan that includes it. */
+  assertChannel?: (hospitalId: string, channel: 'WHATSAPP' | 'VOICE') => Promise<void>;
 }) {
   const { repo, audit } = deps;
 
@@ -75,9 +78,43 @@ export function createHospitalsService(deps: {
     },
 
     async update(ctx: TenantContext, input: UpdateHospitalInput): Promise<HospitalDto> {
+      if (input.whatsappPhoneNumberId) await deps.assertChannel?.(ctx.hospitalId, 'WHATSAPP');
+      if (input.vapiPhoneNumberId) await deps.assertChannel?.(ctx.hospitalId, 'VOICE');
       const updated = await repo.update(ctx.hospitalId, input);
       await record(ctx, 'hospital.updated', { fields: Object.keys(input) });
       return toDto(updated);
+    },
+
+    async onboarding(ctx: TenantContext): Promise<OnboardingDto> {
+      const hospital = await repo.findById(ctx.hospitalId);
+      if (!hospital) throw notFound();
+      const facts = await repo.onboardingFacts(ctx.hospitalId);
+      return {
+        published: hospital.publishedAt !== null,
+        steps: {
+          emailVerified: facts.verifiedAdmins > 0,
+          profile: Boolean(hospital.phone && hospital.address),
+          hours: facts.hours > 0,
+          departments: facts.departments > 0,
+          doctors: facts.doctors > 0,
+          schedules: facts.scheduled > 0,
+        },
+      };
+    },
+
+    /** The end of the setup wizard: patients can find the hospital from now on. */
+    async goLive(ctx: TenantContext): Promise<OnboardingDto> {
+      const status = await this.onboarding(ctx);
+      if (status.published) return status;
+      const missing = Object.entries(status.steps)
+        .filter(([, done]) => !done)
+        .map(([step]) => step);
+      if (missing.length > 0) {
+        throw new AppError('NOT_READY', 409, 'Finish the setup steps first', { missing });
+      }
+      await repo.publish(ctx.hospitalId, deps.clock());
+      await record(ctx, 'hospital.published');
+      return { ...status, published: true };
     },
 
     async getPublic(slug: string): Promise<PublicHospitalDto> {

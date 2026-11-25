@@ -74,6 +74,8 @@ export function createAppointmentsService(deps: {
   clock: Clock;
   /** Wakes the outbox relay after a commit. Never awaited: it must not affect the booking. */
   signalOutbox: OutboxSignal;
+  /** Patients booking online need a subscription that is not paused (Phase 12). */
+  assertOnlineBooking?: (hospitalId: string) => Promise<void>;
 }) {
   const { prisma, audit, clock, signalOutbox } = deps;
   const repo = createAppointmentsRepo(prisma);
@@ -148,6 +150,7 @@ export function createAppointmentsService(deps: {
      */
     async createHold(ctx: TenantContext, raw: CreateHoldInput, idempotencyKey?: string) {
       const input = createHoldSchema.parse(raw);
+      if (isPatient(ctx)) await deps.assertOnlineBooking?.(ctx.hospitalId);
       const patientId = isPatient(ctx) ? ctx.actorId : input.patientId;
       if (!patientId) {
         throw new AppError('PATIENT_REQUIRED', 400, 'Choose the patient this booking is for');

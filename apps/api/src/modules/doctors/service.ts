@@ -57,6 +57,8 @@ export function createDoctorsService(deps: {
   staff: StaffService;
   audit: AuditLogger;
   clock: Clock;
+  /** Plan limit on doctors (Phase 12). */
+  assertDoctorPlace?: (hospitalId: string) => Promise<void>;
 }) {
   const { prisma, staff, audit, clock } = deps;
   const repo = createDoctorsRepo(prisma);
@@ -103,6 +105,7 @@ export function createDoctorsService(deps: {
     async create(ctx: TenantContext, raw: CreateDoctorInput): Promise<DoctorDto> {
       const input = createDoctorSchema.parse(raw);
       await assertDepartment(ctx, input.departmentId);
+      await deps.assertDoctorPlace?.(ctx.hospitalId);
 
       const { doctor, notice } = await prisma.$transaction(async (tx) => {
         const member = await staff.ensureMember(

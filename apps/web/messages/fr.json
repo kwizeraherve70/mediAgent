@@ -41,7 +41,9 @@
   "home": {
     "status": "En développement",
     "title": "Vos rendez-vous à l'hôpital, sans attente au téléphone",
-    "description": "MediAgent AI aide les patients à prendre, déplacer et annuler leurs rendez-vous à tout moment — sur le web, WhatsApp ou par téléphone."
+    "description": "MediAgent AI aide les patients à prendre, déplacer et annuler leurs rendez-vous à tout moment — sur le web, WhatsApp ou par téléphone.",
+    "signup": "Créer le compte de votre clinique",
+    "signIn": "Connexion du personnel"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -107,7 +109,19 @@
     "MESSAGE_EMPTY": "Veuillez écrire un message.",
     "CONSENT_REQUIRED": "Cochez « J’accepte » la politique de confidentialité pour continuer.",
     "PATIENT_HAS_UPCOMING": "Annulez les rendez-vous à venir de ce patient avant d’effacer ses données.",
-    "PATIENT_ERASED": "Les données de ce patient ont été effacées."
+    "PATIENT_ERASED": "Les données de ce patient ont été effacées.",
+    "EMAIL_TAKEN": "Un compte existe déjà avec cet e-mail. Connectez-vous, ou utilisez un autre e-mail.",
+    "SLUG_TAKEN": "Cette adresse web est déjà prise. Choisissez-en une autre.",
+    "NOT_READY": "Terminez d’abord les étapes de configuration.",
+    "ASSISTANT_PAUSED": "L’assistant de rendez-vous n’est pas disponible pour cet hôpital en ce moment. Veuillez appeler l’hôpital.",
+    "BOOKING_PAUSED": "La réservation en ligne n’est pas disponible pour cet hôpital en ce moment. Veuillez appeler l’hôpital.",
+    "PLAN_LIMIT_DOCTORS": "La limite de médecins de votre formule est atteinte. Passez à une formule supérieure pour en ajouter.",
+    "PLAN_FEATURE": "Votre formule n’inclut pas ce canal. Passez d’abord à une formule supérieure.",
+    "PLAN_TOO_SMALL": "Cette formule a moins de places de médecin que vous n’en utilisez. Désactivez des médecins ou choisissez une formule plus grande.",
+    "PAYMENT_PENDING": "Un paiement attend déjà une validation sur un téléphone. Validez-le ou annulez-le d’abord.",
+    "PAYMENT_PROVIDER_ERROR": "Le service mobile money n’a pas accepté la demande. Réessayez dans un instant.",
+    "BILLING_EXEMPT": "Cet hôpital n’est pas facturé.",
+    "PAYMENT_NOT_FOUND": "Paiement introuvable."
   },
   "weekdays": {
     "1": "Lundi",
@@ -137,7 +151,9 @@
       "email": "E-mail",
       "password": "Mot de passe",
       "submit": "Se connecter",
-      "forgot": "Mot de passe oublié ?"
+      "forgot": "Mot de passe oublié ?",
+      "newClinic": "Nouvelle clinique ?",
+      "createAccount": "Créer un compte"
     },
     "forgot": {
       "title": "Réinitialiser votre mot de passe",
@@ -165,6 +181,31 @@
       "subtitle": "Choisissez un mot de passe pour terminer la configuration de votre compte.",
       "submit": "Créer le mot de passe et se connecter",
       "missingToken": "Ce lien d'invitation est incomplet. Demandez à l'administrateur de votre hôpital de le renvoyer."
+    },
+    "signup": {
+      "title": "Créez le compte de votre clinique",
+      "subtitle": "Commencez par un essai gratuit de {days} jours de la formule {plan}. Aucun paiement maintenant.",
+      "plan": {
+        "STARTER": "Essentiel",
+        "STANDARD": "Standard",
+        "PRO": "Pro"
+      },
+      "hospitalName": "Nom de l’hôpital ou de la clinique",
+      "slug": "Adresse web pour les patients",
+      "slugHint": "Les patients réservent sur {url}. Minuscules, chiffres et tirets.",
+      "slugInvalid": "Utilisez 3 à 40 minuscules, chiffres et tirets.",
+      "slugReserved": "Cette adresse est réservée. Choisissez-en une autre.",
+      "fullName": "Votre nom complet",
+      "email": "Votre e-mail professionnel",
+      "password": "Mot de passe",
+      "passwordHint": "Au moins 10 caractères.",
+      "terms": "J’accepte les conditions d’utilisation et les conditions de traitement des données",
+      "termsHint": "[Texte des conditions à confirmer] Votre clinique reste responsable des données de ses patients.",
+      "termsRequired": "Veuillez accepter les conditions pour continuer.",
+      "limits": "L’essai comprend jusqu’à {doctors, number} médecins et {conversations, number} conversations avec l’assistant par mois.",
+      "submit": "Créer le compte",
+      "haveAccount": "Vous avez déjà un compte ?",
+      "signIn": "Se connecter"
     }
   },
   "dashboard": {
@@ -184,7 +225,10 @@
       "mySchedule": "Mon planning",
       "notifications": "Messages",
       "inbox": "Messagerie",
-      "reports": "Rapports"
+      "reports": "Rapports",
+      "setup": "Configuration",
+      "billing": "Formule et paiement",
+      "platform": "Plateforme"
     },
     "shell": {
       "openMenu": "Ouvrir le menu",
@@ -221,6 +265,11 @@
         "departments": "Services",
         "doctors": "Médecins",
         "staff": "Membres du personnel"
+      },
+      "notLive": {
+        "title": "Votre hôpital n’est pas encore en ligne",
+        "description": "Les patients ne le trouvent pas tant que la configuration n’est pas terminée et que vous n’avez pas cliqué sur Mettre en ligne.",
+        "action": "Continuer la configuration"
       }
     },
     "hospital": {
@@ -371,6 +420,14 @@
     "reports": {
       "title": "Rapports",
       "description": "L’activité des réservations, de l’assistant et du temps de vos médecins. Heures dans le fuseau de l’hôpital."
+    },
+    "setup": {
+      "title": "Configurez votre hôpital",
+      "description": "Quelques étapes, puis les patients pourront vous trouver et réserver en ligne."
+    },
+    "billing": {
+      "title": "Formule et paiement",
+      "description": "Votre formule, votre utilisation, et les paiements par MTN MoMo ou Airtel Money."
     }
   },
   "status": {
@@ -715,7 +772,10 @@
       "STAFF_LEFT": "L'assistant répond de nouveau.",
       "CLOSED": "Cette conversation est fermée."
     },
-    "privacyLine": "Les messages sont conservés pour gérer vos rendez-vous : voir la <link>politique de confidentialité</link>."
+    "privacyLine": "Les messages sont conservés pour gérer vos rendez-vous : voir la <link>politique de confidentialité</link>.",
+    "paused": "L’assistant de rendez-vous n’est pas disponible pour cet hôpital en ce moment. Veuillez appeler l’hôpital pour réserver.",
+    "pausedCall": "L’assistant de rendez-vous n’est pas disponible pour cet hôpital en ce moment. Veuillez appeler le {phone} pour réserver.",
+    "call": "Appeler l’hôpital"
   },
   "inbox": {
     "viewsLabel": "Afficher les conversations",
@@ -922,6 +982,201 @@
     "contact": {
       "title": "Contact",
       "body": "[Contact protection des données à confirmer]"
+    }
+  },
+  "setup": {
+    "stepsLabel": "Étapes de configuration",
+    "stepOf": "Étape {n} sur {total}",
+    "done": "fait",
+    "todo": "à faire",
+    "back": "Retour",
+    "next": "Suivant",
+    "steps": {
+      "account": {
+        "title": "Confirmez votre e-mail",
+        "description": "Nous avons envoyé un lien à votre e-mail. Il protège votre compte et nous permet de vous envoyer les avis de facturation.",
+        "verified": "Votre e-mail est confirmé.",
+        "checkInbox": "Ouvrez le lien de l’e-mail que nous vous avons envoyé. Il est valable 24 heures.",
+        "resend": "Renvoyer le lien",
+        "resent": "Envoyé. Vérifiez votre boîte de réception (et les spams)."
+      },
+      "hospital": {
+        "title": "Coordonnées et horaires",
+        "description": "Adresse, téléphone et heures d’ouverture, tels que les patients les verront."
+      },
+      "departments": {
+        "title": "Services",
+        "description": "Les services parmi lesquels les patients choisissent, par exemple Médecine générale ou Pédiatrie."
+      },
+      "doctors": {
+        "title": "Médecins",
+        "description": "Ajoutez chaque médecin. Il reçoit un e-mail pour définir son mot de passe.",
+        "hoursHint": "Ouvrez un médecin et définissez ses horaires hebdomadaires pour que les patients voient les créneaux libres."
+      },
+      "policy": {
+        "title": "Règles de réservation",
+        "description": "Jusqu’à quand les patients peuvent réserver, et jusqu’à quand ils peuvent annuler."
+      },
+      "live": {
+        "title": "Mettre en ligne",
+        "description": "Vérifiez que tout est prêt, puis ouvrez votre page de réservation aux patients."
+      }
+    },
+    "checks": {
+      "emailVerified": "Votre e-mail est confirmé",
+      "profile": "Adresse et téléphone renseignés",
+      "hours": "Heures d’ouverture définies",
+      "departments": "Au moins un service",
+      "doctors": "Au moins un médecin réservable",
+      "schedules": "Un médecin a des horaires hebdomadaires"
+    },
+    "live": {
+      "checklist": "Avant la mise en ligne",
+      "submit": "Mettre en ligne",
+      "finishFirst": "Terminez d’abord les étapes ci-dessus.",
+      "done": "Votre hôpital est en ligne. Les patients peuvent réserver sur votre page, discuter avec l’assistant et recevoir des rappels.",
+      "openPage": "Ouvrir la page patient",
+      "billing": "Voir votre formule"
+    }
+  },
+  "billing": {
+    "states": {
+      "EXEMPT": "Non facturé",
+      "TRIAL": "Essai gratuit",
+      "ACTIVE": "Actif",
+      "GRACE": "Terminé",
+      "PAUSED": "Suspendu"
+    },
+    "current": {
+      "title": "Formule {plan}",
+      "exempt": "Cet hôpital n’est pas facturé.",
+      "paused": "L’assistant et la réservation en ligne sont suspendus. Payez pour les réactiver immédiatement.",
+      "trialUntil": "Essai gratuit jusqu’au {date}.",
+      "until": "Payé jusqu’au {date}.",
+      "grace": "Votre abonnement est terminé. Tout fonctionne jusqu’au {date} ; ensuite l’assistant et la réservation en ligne sont suspendus."
+    },
+    "usage": {
+      "doctors": "Médecins",
+      "conversations": "Conversations avec l’assistant ce mois-ci",
+      "noLimit": "{value} · sans limite",
+      "ofMax": "{value} sur {max}"
+    },
+    "plans": {
+      "STARTER": {
+        "name": "Essentiel"
+      },
+      "STANDARD": {
+        "name": "Standard"
+      },
+      "PRO": {
+        "name": "Pro"
+      },
+      "unlimitedDoctors": "Nombre illimité de médecins",
+      "doctors": "{count, plural, one {Jusqu’à # médecin} other {Jusqu’à # médecins}}",
+      "conversations": "{count, plural, other {# conversations avec l’assistant par mois}}",
+      "channel": {
+        "WEB": "Chat web et réservation en ligne",
+        "WHATSAPP": "Assistant WhatsApp",
+        "VOICE": "Assistant téléphonique"
+      },
+      "notIncluded": "(non inclus)"
+    },
+    "pay": {
+      "title": "Payer par mobile money",
+      "description": "Choisissez une formule et une durée. Vous validez le paiement sur votre téléphone avec votre code PIN.",
+      "plan": "Formule",
+      "currentPlan": "Actuelle",
+      "perMonth": "/ mois",
+      "months": "Payer pour",
+      "monthsOption": "{count, plural, one {# mois} other {# mois}}",
+      "phone": "Numéro MTN ou Airtel",
+      "phoneHint": "Le téléphone qui validera le paiement.",
+      "phoneInvalid": "Saisissez un numéro MTN (078, 079) ou Airtel (072, 073).",
+      "submit": "Payer {amount}",
+      "pending": "Regardez le téléphone : validez le paiement avec votre code PIN mobile money. Cette page se met à jour seule.",
+      "succeeded": "Paiement reçu. Votre formule court jusqu’au {date}.",
+      "failed": "Le paiement a été refusé ou annulé. Rien n’a été prélevé ; vous pouvez réessayer.",
+      "expired": "Pas de réponse du téléphone à temps. Si l’argent a été prélevé, il sera compté ; sinon réessayez.",
+      "pricesDraft": "Prix en francs rwandais. [Prix à confirmer]"
+    },
+    "history": {
+      "title": "Paiements",
+      "date": "Date",
+      "plan": "Formule",
+      "amount": "Montant",
+      "method": "Payé par",
+      "status": "Statut",
+      "period": "Période",
+      "manual": "Enregistré par MediAgent",
+      "statuses": {
+        "PENDING": "En attente",
+        "SUCCEEDED": "Payé",
+        "FAILED": "Refusé",
+        "EXPIRED": "Sans réponse"
+      }
+    },
+    "banner": {
+      "paused": "L’assistant et la réservation en ligne sont suspendus : l’abonnement n’a pas été renouvelé.",
+      "grace": "L’abonnement est terminé. L’assistant et la réservation en ligne seront suspendus le {date}.",
+      "trialEnding": "L’essai gratuit se termine le {date}.",
+      "ending": "L’abonnement se termine le {date}.",
+      "pay": "Payer maintenant",
+      "askAdmin": "Demandez à un administrateur de le renouveler."
+    }
+  },
+  "platform": {
+    "title": "Plateforme",
+    "description": "Tous les hôpitaux sur MediAgent, leur abonnement et leur utilisation.",
+    "totals": {
+      "hospitals": "Hôpitaux",
+      "mrr": "Revenu mensuel récurrent",
+      "collected": "Encaissé ces 30 derniers jours",
+      "byState": "Hôpitaux par état d’abonnement"
+    },
+    "table": {
+      "hospital": "Hôpital",
+      "state": "Abonnement",
+      "plan": "Formule",
+      "doctors": "Médecins",
+      "conversations": "Conversations ce mois-ci",
+      "periodEnd": "Fin de période",
+      "admin": "Administrateur"
+    },
+    "suspended": "Suspendu",
+    "notLive": "Pas en ligne",
+    "back": "Tous les hôpitaux",
+    "subscription": {
+      "title": "Abonnement",
+      "description": "Modifiez la formule ou les dates à la main. Enregistré dans le journal d’audit.",
+      "plan": "Formule",
+      "exempt": "Non facturé",
+      "exemptHint": "Pour le pilote ou les partenaires : aucun paiement, rien n’est suspendu.",
+      "trialEndsAt": "Fin de l’essai",
+      "paidUntil": "Payé jusqu’au",
+      "dateHint": "Fin de ce jour, heure de Kigali. Vide pour effacer.",
+      "saved": "Enregistré.",
+      "save": "Enregistrer"
+    },
+    "manual": {
+      "title": "Enregistrer un paiement",
+      "description": "Argent reçu hors mobile money (virement, espèces). Prolonge la période payée.",
+      "plan": "Formule",
+      "months": "Mois",
+      "amount": "Montant reçu (RWF)",
+      "note": "Référence",
+      "noteHint": "Par exemple la référence du virement.",
+      "saved": "Paiement enregistré.",
+      "submit": "Enregistrer le paiement"
+    },
+    "suspend": {
+      "title": "Suspendre",
+      "description": "Personne ne peut se connecter et les patients ne peuvent pas joindre l’hôpital. Rien n’est supprimé.",
+      "suspendedTitle": "Suspendu",
+      "suspendedDescription": "Personne ne peut se connecter et les patients ne peuvent pas joindre l’hôpital.",
+      "suspend": "Suspendre l’hôpital",
+      "confirm": "Suspendre {name} ?",
+      "cancel": "Annuler",
+      "reactivate": "Réactiver"
     }
   }
 }

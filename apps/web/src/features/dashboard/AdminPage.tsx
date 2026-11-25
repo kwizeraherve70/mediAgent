@@ -15,7 +15,9 @@ type Section =
   | 'staff'
   | 'holidays'
   | 'policies'
-  | 'reports';
+  | 'reports'
+  | 'setup'
+  | 'billing';
 
 /** Admin page frame: role gate + translated title and description for the section. */
 export function AdminPage({ section, children }: { section: Section; children: ReactNode }) {

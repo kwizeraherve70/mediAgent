@@ -19,6 +19,7 @@ import type { Logger } from '@/lib/logger';
 import type { RateLimiter } from '@/lib/rate-limiter';
 import { openEventStream } from '@/lib/sse';
 import { rateLimit } from '@/middleware/rate-limit';
+import type { AssistantAccess } from '@/modules/billing/service';
 import type { ConversationEvents } from '@/modules/conversations/events';
 import {
   toChatConversationDto,
@@ -41,6 +42,8 @@ export interface WebChatDeps {
   signer: TokenSigner;
   rateLimiter: RateLimiter;
   logger: Logger;
+  /** Subscription and plan check (Phase 12); everything is allowed without it. */
+  access?: AssistantAccess;
 }
 
 /** A live stream ends after this long; the browser reconnects and reads the history again. */
@@ -50,6 +53,13 @@ const agentUnavailable = () =>
     'AGENT_UNAVAILABLE',
     503,
     'The booking assistant is not available right now. You can still book online.',
+  );
+
+const assistantPaused = () =>
+  new AppError(
+    'ASSISTANT_PAUSED',
+    403,
+    'The booking assistant is not available for this hospital right now. Please call the hospital.',
   );
 
 /**
@@ -87,10 +97,14 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
     return conversation;
   }
 
+  const allowed = async (hospitalId: string, conversation?: Conversation) =>
+    !deps.access || (await deps.access.check(hospitalId, 'WEB', conversation)).allowed;
+
   const start: RequestHandler = async (req, res) => {
     if (!agent) throw agentUnavailable();
     const { locale } = startChatSchema.parse(req.body ?? {});
     const hospital = await hospitalOf(req);
+    if (!(await allowed(hospital.id))) throw assistantPaused();
     const patientId = await patientOf(req, hospital.id);
     const { conversation, visitorToken } = await conversations.startWeb(hospital.id, {
       locale,
@@ -130,6 +144,9 @@ export function createWebChatRouter(deps: WebChatDeps): Router {
       throw new AppError('CONVERSATION_CLOSED', 409, 'This conversation is closed');
     }
     if (conversation.state === 'AI' && !agent) throw agentUnavailable();
+    if (conversation.state === 'AI' && !(await allowed(hospital.id, conversation))) {
+      throw assistantPaused();
+    }
 
     const release = await conversations.lockTurn(hospital.id, conversation.id);
     if (!release) {

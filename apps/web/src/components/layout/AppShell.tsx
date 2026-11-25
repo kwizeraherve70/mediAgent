@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Input';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCurrentHospital } from '@/features/auth/useCurrentHospital';
-import { NAV_BY_ROLE } from '@/features/dashboard/nav';
+import { SubscriptionBanner } from '@/features/billing/SubscriptionBanner';
+import { NAV_BY_ROLE, PLATFORM_NAV } from '@/features/dashboard/nav';
 import { Link, usePathname } from '@/i18n/navigation';
 import { cn } from '@/lib/cn';
 
@@ -24,7 +25,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const profile = state.status === 'authenticated' ? state.profile : null;
-  const nav = current ? NAV_BY_ROLE[current.role] : [];
+  const onPlatform = pathname === '/platform' || pathname.startsWith('/platform/');
+  const nav = [
+    ...(profile?.isSuperAdmin ? PLATFORM_NAV : []),
+    ...(current ? NAV_BY_ROLE[current.role] : []),
+  ];
   // The most specific matching item is active (e.g. /reception/book over /reception).
   const activeHref = nav
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
@@ -127,8 +132,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8">
-          {current ? (
+          {onPlatform ? (
             children
+          ) : current ? (
+            <>
+              <SubscriptionBanner />
+              {children}
+            </>
           ) : (
             <EmptyState>
               <span className="block font-semibold text-ink">{t('shell.noHospital')}</span>

@@ -41,7 +41,9 @@
   "home": {
     "status": "Iri gutegurwa",
     "title": "Gahunda zo kwa muganga, nta gutegereza kuri telefoni",
-    "description": "MediAgent AI ifasha abarwayi gufata, guhindura no guhagarika gahunda igihe icyo ari cyo cyose — kuri murandasi, WhatsApp, cyangwa kuri telefoni."
+    "description": "MediAgent AI ifasha abarwayi gufata, guhindura no guhagarika gahunda igihe icyo ari cyo cyose — kuri murandasi, WhatsApp, cyangwa kuri telefoni.",
+    "signup": "Fungura konti y’ivuriro ryawe",
+    "signIn": "Kwinjira kw’abakozi"
   },
   "notFound": {
     "title": "Paji ntiyabonetse",
@@ -107,7 +109,19 @@
     "MESSAGE_EMPTY": "Mwandike ubutumwa.",
     "CONSENT_REQUIRED": "Kanda “Nemeye” kuri politiki yo kubungabunga amakuru bwite kugira ngo ukomeze.",
     "PATIENT_HAS_UPCOMING": "Banza uhagarike gahunda ziri imbere z’uyu murwayi mbere yo gusiba amakuru ye.",
-    "PATIENT_ERASED": "Amakuru y’uyu murwayi yasibwe."
+    "PATIENT_ERASED": "Amakuru y’uyu murwayi yasibwe.",
+    "EMAIL_TAKEN": "Hari konti isanzwe ifite iyi imeyili. Injira, cyangwa ukoreshe indi imeyili.",
+    "SLUG_TAKEN": "Iyi aderesi y’urubuga irafashwe. Hitamo indi.",
+    "NOT_READY": "Banza urangize intambwe zo gutegura.",
+    "ASSISTANT_PAUSED": "Umufasha wo gufata gahunda ntaboneka kuri ibi bitaro ubu. Hamagara ibitaro.",
+    "BOOKING_PAUSED": "Gufata gahunda kuri internet ntibiboneka kuri ibi bitaro ubu. Hamagara ibitaro.",
+    "PLAN_LIMIT_DOCTORS": "Umubare w’abaganga wemerewe n’ifatabuguzi ryawe wuzuye. Zamura ifatabuguzi kugira ngo wongeremo abandi.",
+    "PLAN_FEATURE": "Ifatabuguzi ryawe ntirikubiyemo uyu murongo. Banza uzamure ifatabuguzi.",
+    "PLAN_TOO_SMALL": "Iri fatabuguzi rifite imyanya y’abaganga mike kurusha iyo ukoresha. Hagarika abaganga bamwe cyangwa uhitemo irinini.",
+    "PAYMENT_PENDING": "Hari ubwishyu bugitegereje kwemezwa kuri telefoni. Banza ubwemeze cyangwa ubuhagarike.",
+    "PAYMENT_PROVIDER_ERROR": "Serivisi ya mobile money ntiyakiriye icyifuzo. Ongera ugerageze mu kanya.",
+    "BILLING_EXEMPT": "Ibi bitaro ntibishyura.",
+    "PAYMENT_NOT_FOUND": "Ubwishyu ntibwabonetse."
   },
   "weekdays": {
     "1": "Kuwa mbere",
@@ -137,7 +151,9 @@
       "email": "Imeli",
       "password": "Ijambobanga",
       "submit": "Injira",
-      "forgot": "Wibagiwe ijambobanga?"
+      "forgot": "Wibagiwe ijambobanga?",
+      "newClinic": "Ivuriro rishya?",
+      "createAccount": "Fungura konti"
     },
     "forgot": {
       "title": "Hindura ijambobanga",
@@ -165,6 +181,31 @@
       "subtitle": "Hitamo ijambobanga kugira ngo urangize gutunganya konti yawe.",
       "submit": "Kora ijambobanga hanyuma winjire",
       "missingToken": "Iyi link y'ubutumire ntiyuzuye. Saba umuyobozi w'ibitaro kuyikoherereza bundi bushya."
+    },
+    "signup": {
+      "title": "Fungura konti y’ivuriro ryawe",
+      "subtitle": "Tangira n’igerageza ry’ubuntu ry’iminsi {days} ku ifatabuguzi rya {plan}. Nta kwishyura ubu.",
+      "plan": {
+        "STARTER": "Ibanze",
+        "STANDARD": "Bisanzwe",
+        "PRO": "Pro"
+      },
+      "hospitalName": "Izina ry’ibitaro cyangwa ivuriro",
+      "slug": "Aderesi y’urubuga y’abarwayi",
+      "slugHint": "Abarwayi bafata gahunda kuri {url}. Inyuguti nto, imibare n’udukoni.",
+      "slugInvalid": "Koresha inyuguti nto, imibare n’udukoni, hagati ya 3 na 40.",
+      "slugReserved": "Iyi aderesi irafashwe. Hitamo indi.",
+      "fullName": "Amazina yawe yose",
+      "email": "Imeyili y’akazi",
+      "password": "Ijambobanga",
+      "passwordHint": "Nibura inyuguti 10.",
+      "terms": "Nemeye amabwiriza yo gukoresha n’amabwiriza yo gutunganya amakuru",
+      "termsHint": "[Inyandiko y’amabwiriza izemezwa] Ivuriro ryawe rikomeza kuba nyiri amakuru y’abarwayi baryo.",
+      "termsRequired": "Emera amabwiriza kugira ngo ukomeze.",
+      "limits": "Igerageza ririmo abaganga bagera kuri {doctors, number} n’ibiganiro {conversations, number} n’umufasha buri kwezi.",
+      "submit": "Fungura konti",
+      "haveAccount": "Usanzwe ufite konti?",
+      "signIn": "Injira"
     }
   },
   "dashboard": {
@@ -184,7 +225,10 @@
       "mySchedule": "Gahunda zanjye",
       "notifications": "Ubutumwa",
       "inbox": "Ubutumwa",
-      "reports": "Raporo"
+      "reports": "Raporo",
+      "setup": "Gutegura",
+      "billing": "Ifatabuguzi n’ubwishyu",
+      "platform": "Urubuga rusange"
     },
     "shell": {
       "openMenu": "Fungura menu",
@@ -221,6 +265,11 @@
         "departments": "Serivisi",
         "doctors": "Abaganga",
         "staff": "Abakozi"
+      },
+      "notLive": {
+        "title": "Ibitaro byawe ntibiragaragara ku barwayi",
+        "description": "Abarwayi ntibabibona kugeza urangije gutegura ukande Tangiza.",
+        "action": "Komeza gutegura"
       }
     },
     "hospital": {
@@ -371,6 +420,14 @@
     "reports": {
       "title": "Raporo",
       "description": "Uko gufata gahunda, umufasha n’igihe cy’abaganga bihagaze. Amasaha ari mu isaha y’ibitaro."
+    },
+    "setup": {
+      "title": "Tegura ibitaro byawe",
+      "description": "Intambwe nke, hanyuma abarwayi bakakubona bagafata gahunda kuri internet."
+    },
+    "billing": {
+      "title": "Ifatabuguzi n’ubwishyu",
+      "description": "Ifatabuguzi ryawe, ibyo ukoresha, n’ubwishyu bwa MTN MoMo cyangwa Airtel Money."
     }
   },
   "status": {
@@ -715,7 +772,10 @@
       "STAFF_LEFT": "Umufasha arongera gusubiza.",
       "CLOSED": "Iki kiganiro cyafunzwe."
     },
-    "privacyLine": "Ubutumwa burabikwa kugira ngo hacungwe gahunda zanyu: reba <link>politiki yo kubungabunga amakuru bwite</link>."
+    "privacyLine": "Ubutumwa burabikwa kugira ngo hacungwe gahunda zanyu: reba <link>politiki yo kubungabunga amakuru bwite</link>.",
+    "paused": "Umufasha wo gufata gahunda ntaboneka kuri ibi bitaro ubu. Hamagara ibitaro kugira ngo ufate gahunda.",
+    "pausedCall": "Umufasha wo gufata gahunda ntaboneka kuri ibi bitaro ubu. Hamagara {phone} kugira ngo ufate gahunda.",
+    "call": "Hamagara ibitaro"
   },
   "inbox": {
     "viewsLabel": "Erekana ibiganiro",
@@ -922,6 +982,201 @@
     "contact": {
       "title": "Aho mutwandikira",
       "body": "[Ushinzwe kurinda amakuru agomba kwemezwa]"
+    }
+  },
+  "setup": {
+    "stepsLabel": "Intambwe zo gutegura",
+    "stepOf": "Intambwe ya {n} kuri {total}",
+    "done": "byakozwe",
+    "todo": "bitarakorwa",
+    "back": "Subira inyuma",
+    "next": "Komeza",
+    "steps": {
+      "account": {
+        "title": "Emeza imeyili yawe",
+        "description": "Twohereje link kuri imeyili yawe. Irinda konti yawe kandi itwemerera kukoherereza ubutumwa bw’ubwishyu.",
+        "verified": "Imeyili yawe yemejwe.",
+        "checkInbox": "Fungura link iri muri imeyili twakoherereje. Imara amasaha 24.",
+        "resend": "Ongera wohereze link",
+        "resent": "Byoherejwe. Reba muri imeyili zawe (no muri spam)."
+      },
+      "hospital": {
+        "title": "Amakuru y’ibitaro n’amasaha",
+        "description": "Aderesi, telefoni n’amasaha yo gukora, nk’uko abarwayi bazabibona."
+      },
+      "departments": {
+        "title": "Serivisi",
+        "description": "Serivisi abarwayi bahitamo, nk’Ubuvuzi rusange cyangwa Ubuvuzi bw’abana."
+      },
+      "doctors": {
+        "title": "Abaganga",
+        "description": "Ongeramo buri muganga. Ahabwa imeyili yo gushyiraho ijambobanga.",
+        "hoursHint": "Fungura umuganga ushyireho amasaha ye ya buri cyumweru, kugira ngo abarwayi babone igihe kiboneka."
+      },
+      "policy": {
+        "title": "Amabwiriza yo gufata gahunda",
+        "description": "Igihe abarwayi bashobora gufatira gahunda mbere, n’igihe ntarengwa cyo kuyisubika."
+      },
+      "live": {
+        "title": "Tangiza",
+        "description": "Reba ko byose biteguye, hanyuma ufungurire abarwayi urupapuro rwo gufata gahunda."
+      }
+    },
+    "checks": {
+      "emailVerified": "Imeyili yawe yemejwe",
+      "profile": "Aderesi na telefoni byujujwe",
+      "hours": "Amasaha yo gukora yashyizweho",
+      "departments": "Nibura serivisi imwe",
+      "doctors": "Nibura umuganga umwe ufatirwa gahunda",
+      "schedules": "Umuganga afite amasaha ya buri cyumweru"
+    },
+    "live": {
+      "checklist": "Mbere yo gutangiza",
+      "submit": "Tangiza",
+      "finishFirst": "Banza urangize intambwe ziri hejuru.",
+      "done": "Ibitaro byawe byatangiye. Abarwayi bashobora gufata gahunda ku rupapuro rwawe, kuvugana n’umufasha, no kubona ibibutsa.",
+      "openPage": "Fungura urupapuro rw’abarwayi",
+      "billing": "Reba ifatabuguzi ryawe"
+    }
+  },
+  "billing": {
+    "states": {
+      "EXEMPT": "Ntibishyura",
+      "TRIAL": "Igerageza ry’ubuntu",
+      "ACTIVE": "Rirakora",
+      "GRACE": "Ryarangiye",
+      "PAUSED": "Ryahagaritswe"
+    },
+    "current": {
+      "title": "Ifatabuguzi rya {plan}",
+      "exempt": "Ibi bitaro ntibishyura.",
+      "paused": "Umufasha no gufata gahunda kuri internet byahagaritswe. Ishyura kugira ngo bisubire gukora ako kanya.",
+      "trialUntil": "Igerageza ry’ubuntu kugeza ku wa {date}.",
+      "until": "Ryishyuwe kugeza ku wa {date}.",
+      "grace": "Ifatabuguzi ryawe ryarangiye. Byose birakomeza gukora kugeza ku wa {date}; nyuma umufasha no gufata gahunda kuri internet birahagarara."
+    },
+    "usage": {
+      "doctors": "Abaganga",
+      "conversations": "Ibiganiro n’umufasha uku kwezi",
+      "noLimit": "{value} · nta mbibi",
+      "ofMax": "{value} kuri {max}"
+    },
+    "plans": {
+      "STARTER": {
+        "name": "Ibanze"
+      },
+      "STANDARD": {
+        "name": "Bisanzwe"
+      },
+      "PRO": {
+        "name": "Pro"
+      },
+      "unlimitedDoctors": "Abaganga batagira umubare ntarengwa",
+      "doctors": "{count, plural, other {Abaganga bagera kuri #}}",
+      "conversations": "{count, plural, other {Ibiganiro # n’umufasha buri kwezi}}",
+      "channel": {
+        "WEB": "Ikiganiro kuri internet no gufata gahunda",
+        "WHATSAPP": "Umufasha kuri WhatsApp",
+        "VOICE": "Umufasha kuri telefoni"
+      },
+      "notIncluded": "(ntibirimo)"
+    },
+    "pay": {
+      "title": "Ishyura ukoresheje mobile money",
+      "description": "Hitamo ifatabuguzi n’amezi. Wemeza ubwishyu kuri telefoni yawe ukoresheje PIN.",
+      "plan": "Ifatabuguzi",
+      "currentPlan": "Iriho",
+      "perMonth": "/ ukwezi",
+      "months": "Ishyura amezi",
+      "monthsOption": "{count, plural, one {Ukwezi #} other {Amezi #}}",
+      "phone": "Nimero ya MTN cyangwa Airtel",
+      "phoneHint": "Telefoni izemeza ubwishyu.",
+      "phoneInvalid": "Andika nimero ya MTN (078, 079) cyangwa Airtel (072, 073).",
+      "submit": "Ishyura {amount}",
+      "pending": "Reba kuri telefoni: emeza ubwishyu ukoresheje PIN ya mobile money. Uru rupapuro ruhinduka rwonyine.",
+      "succeeded": "Ubwishyu bwakiriwe. Ifatabuguzi ryawe rizageza ku wa {date}.",
+      "failed": "Ubwishyu bwanzwe cyangwa bwahagaritswe. Nta mafaranga yakuweho; ushobora kongera ugerageza.",
+      "expired": "Telefoni ntiyasubije ku gihe. Niba amafaranga yakuweho azabarwa; bitabaye ibyo ongera ugerageze.",
+      "pricesDraft": "Ibiciro mu mafaranga y’u Rwanda. [Ibiciro bizemezwa]"
+    },
+    "history": {
+      "title": "Ubwishyu",
+      "date": "Itariki",
+      "plan": "Ifatabuguzi",
+      "amount": "Amafaranga",
+      "method": "Byishyuwe na",
+      "status": "Uko bihagaze",
+      "period": "Igihe",
+      "manual": "Byanditswe na MediAgent",
+      "statuses": {
+        "PENDING": "Birategereje",
+        "SUCCEEDED": "Byishyuwe",
+        "FAILED": "Byanzwe",
+        "EXPIRED": "Nta gisubizo"
+      }
+    },
+    "banner": {
+      "paused": "Umufasha no gufata gahunda kuri internet byahagaritswe: ifatabuguzi ntiryavuguruwe.",
+      "grace": "Ifatabuguzi ryarangiye. Umufasha no gufata gahunda kuri internet bizahagarara ku wa {date}.",
+      "trialEnding": "Igerageza ry’ubuntu rirangira ku wa {date}.",
+      "ending": "Ifatabuguzi rirangira ku wa {date}.",
+      "pay": "Ishyura ubu",
+      "askAdmin": "Saba umuyobozi w’ibitaro kurivugurura."
+    }
+  },
+  "platform": {
+    "title": "Urubuga rusange",
+    "description": "Ibitaro byose biri kuri MediAgent, amafatabuguzi yabyo n’ibyo bikoresha.",
+    "totals": {
+      "hospitals": "Ibitaro",
+      "mrr": "Amafaranga yinjira buri kwezi",
+      "collected": "Ayakiriwe mu minsi 30 ishize",
+      "byState": "Ibitaro bitewe n’uko ifatabuguzi rihagaze"
+    },
+    "table": {
+      "hospital": "Ibitaro",
+      "state": "Ifatabuguzi",
+      "plan": "Ubwoko",
+      "doctors": "Abaganga",
+      "conversations": "Ibiganiro uku kwezi",
+      "periodEnd": "Rirangira",
+      "admin": "Umuyobozi"
+    },
+    "suspended": "Byahagaritswe",
+    "notLive": "Ntibiratangira",
+    "back": "Ibitaro byose",
+    "subscription": {
+      "title": "Ifatabuguzi",
+      "description": "Hindura ubwoko cyangwa amatariki n’intoki. Byandikwa mu gitabo cy’igenzura.",
+      "plan": "Ubwoko",
+      "exempt": "Ntibishyura",
+      "exemptHint": "Ku igerageza cyangwa abafatanyabikorwa: nta kwishyura, nta gihagarara.",
+      "trialEndsAt": "Igerageza rirangira",
+      "paidUntil": "Ryishyuwe kugeza",
+      "dateHint": "Impera z’uwo munsi, isaha ya Kigali. Ubusa birabisiba.",
+      "saved": "Byabitswe.",
+      "save": "Bika"
+    },
+    "manual": {
+      "title": "Andika ubwishyu",
+      "description": "Amafaranga yakiriwe atari mobile money (banki, amafaranga mu ntoki). Byongera igihe cyishyuwe.",
+      "plan": "Ubwoko",
+      "months": "Amezi",
+      "amount": "Amafaranga yakiriwe (RWF)",
+      "note": "Indangamuntu y’ubwishyu",
+      "noteHint": "Urugero: nimero y’ihererekanya rya banki.",
+      "saved": "Ubwishyu bwanditswe.",
+      "submit": "Andika ubwishyu"
+    },
+    "suspend": {
+      "title": "Hagarika",
+      "description": "Nta wushobora kwinjira kandi abarwayi ntibashobora kugera ku bitaro. Nta kintu gisibwa.",
+      "suspendedTitle": "Byahagaritswe",
+      "suspendedDescription": "Nta wushobora kwinjira kandi abarwayi ntibashobora kugera ku bitaro.",
+      "suspend": "Hagarika ibitaro",
+      "confirm": "Hagarika {name}?",
+      "cancel": "Reka",
+      "reactivate": "Subiza ku murongo"
     }
   }
 }

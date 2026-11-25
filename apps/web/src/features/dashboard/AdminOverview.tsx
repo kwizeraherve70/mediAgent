@@ -6,8 +6,10 @@ import { useTranslations } from 'next-intl';
 
 import type { WeeklyScheduleDto } from '@mediagent/shared';
 
+import { buttonClasses } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { useHospitalApi } from '@/features/auth/useHospitalApi';
+import { useOnboarding } from '@/features/billing/api';
 import { useDepartments } from '@/features/departments/api';
 import { useDoctors } from '@/features/doctors/api';
 import { useHospital } from '@/features/hospital/api';
@@ -22,6 +24,7 @@ export function AdminOverview() {
   const departments = useDepartments();
   const doctors = useDoctors();
   const staff = useStaff();
+  const onboarding = useOnboarding();
 
   const schedules = useQueries({
     queries: (doctors.data ?? []).map((doctor) => ({
@@ -59,6 +62,17 @@ export function AdminOverview() {
 
   return (
     <div className="flex flex-col gap-6">
+      {onboarding.data && !onboarding.data.published && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-700/30 bg-brand-50 px-4 py-4">
+          <div>
+            <p className="font-semibold text-brand-700">{t('notLive.title')}</p>
+            <p className="text-sm text-ink-muted">{t('notLive.description')}</p>
+          </div>
+          <Link href="/dashboard/admin/setup" className={buttonClasses()}>
+            {t('notLive.action')}
+          </Link>
+        </div>
+      )}
       <dl className="grid gap-4 sm:grid-cols-3">
         {counts.map((c) => (
           <div key={c.key} className="rounded-xl border border-line bg-surface px-4 py-4">
