@@ -19,7 +19,9 @@ describe('patient email code authentication', () => {
   const requestOtp = (body: Record<string, unknown>) =>
     request(ctx.app).post('/api/v1/auth/patient/otp').send(body);
   const verifyOtp = (body: Record<string, unknown>) =>
-    request(ctx.app).post('/api/v1/auth/patient/verify').send(body);
+    request(ctx.app)
+      .post('/api/v1/auth/patient/verify')
+      .send({ acceptPrivacy: true, ...body });
 
   beforeEach(async () => {
     await resetDatabase();

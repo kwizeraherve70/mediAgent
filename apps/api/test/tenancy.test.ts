@@ -410,7 +410,13 @@ describe('Phase 4 routes: tenant isolation', () => {
       expect((await client.get(`${b}/patients/${patientB.id}`)).status).toBe(403);
     }
     expect(
-      (await f.reception.post(`${b}/patients`, { email: 'x@y.test', fullName: 'X Y' })).status,
+      (
+        await f.reception.post(`${b}/patients`, {
+          privacyConsent: true,
+          email: 'x@y.test',
+          fullName: 'X Y',
+        })
+      ).status,
     ).toBe(403);
 
     // Hospital B's patient through Hospital A's path: 404, and never listed.
@@ -426,6 +432,7 @@ describe('Phase 4 routes: tenant isolation', () => {
 
     // The same email may exist in both hospitals (patients are per hospital).
     const sameEmail = await f.reception.post(`${f.base}/patients`, {
+      privacyConsent: true,
       email: patientB.email,
       fullName: 'A Patient',
     });

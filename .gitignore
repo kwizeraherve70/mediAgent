@@ -27,3 +27,6 @@ test-results/
 *.log
 .vscode/*
 !.vscode/extensions.json
+
+# Database backups (scripts/db-backup.sh) — never commit
+/backups/

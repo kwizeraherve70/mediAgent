@@ -17,6 +17,10 @@ export const hospitalSchema = z.object({
   vapiPhoneNumberId: z.string().nullable(),
   /** Reception number the voice assistant transfers callers to (E.164); null = callback. */
   voiceTransferNumber: z.string().nullable(),
+  /** Data retention in days (applied nightly; placeholders until legal confirms). */
+  chatRetentionDays: z.number().int(),
+  notificationRetentionDays: z.number().int(),
+  auditRetentionDays: z.number().int(),
 });
 export type HospitalDto = z.infer<typeof hospitalSchema>;
 

@@ -179,7 +179,12 @@ export async function loginPatient(
   await request(ctx.app).post('/api/v1/auth/patient/otp').send({ hospitalSlug, email }).expect(202);
   const res = await request(ctx.app)
     .post('/api/v1/auth/patient/verify')
-    .send({ hospitalSlug, email, code: ctx.mailer.lastCode(email.trim().toLowerCase()) })
+    .send({
+      hospitalSlug,
+      email,
+      code: ctx.mailer.lastCode(email.trim().toLowerCase()),
+      acceptPrivacy: true,
+    })
     .expect(200);
   return {
     accessToken: res.body.accessToken as string,

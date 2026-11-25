@@ -32,6 +32,8 @@
 - Large modules split the service by concern: `<concern>.service.ts` (e.g. `auth/staff.service.ts`, `auth/patient.service.ts`, `auth/session.service.ts`).
 - Time comes from the injected `Clock` (`deps.clock()`), never `new Date()` in services, so expiry is testable.
 - Secrets and one-time values (refresh tokens, OTPs, reset tokens) are stored only as hashes (`lib/crypto.ts`).
+- Personal data never goes to third-party monitoring: Sentry runs with every data-collection category off and scrubbed messages (`infra/sentry.ts`, `lib/sentry-options.ts`); keep it that way when adding integrations.
+- Anything that stores new personal data must be covered by retention (`modules/retention`), export and erasure (`modules/patients/rights.ts`).
 - Log with the structured logger (pino). Never log OTP codes, tokens, or full email addresses (mask them with `maskEmail`: `j***@example.com`).
 
 ## Database (Prisma)

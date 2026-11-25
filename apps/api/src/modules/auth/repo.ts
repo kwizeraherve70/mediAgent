@@ -7,6 +7,8 @@ import type {
   UserTokenType,
 } from '@mediagent/db';
 
+import { recordConsent } from '@/modules/patients/consent';
+
 /** All Prisma access for authentication. Services never call Prisma directly. */
 export function createAuthRepo(prisma: PrismaClient) {
   return {
@@ -112,6 +114,11 @@ export function createAuthRepo(prisma: PrismaClient) {
         where: { id: patientId },
         include: { hospital: { select: { isActive: true } } },
       }),
+
+    findPatientByEmail: (hospitalId: string, email: string) =>
+      prisma.patient.findUnique({ where: { hospitalId_email: { hospitalId, email } } }),
+
+    recordConsent: (input: Parameters<typeof recordConsent>[1]) => recordConsent(prisma, input),
 
     /** Signs in to the patient record with this email (one reception may have created), or creates it. */
     upsertVerifiedPatient: (hospitalId: string, email: string, locale: Locale, at: Date) =>

@@ -158,6 +158,7 @@ describe('voice channel (Vapi)', () => {
     const c = await conversation();
     expect(c).toMatchObject({ contactPhone: CALLER, externalCallId: 'call-1', state: 'AI' });
     expect(assistant?.firstMessage).toContain('Hospital A');
+    expect(assistant?.firstMessage).toContain(localePacks.en.voice.privacy);
     const url = assistant!.model.url;
     expect(url.startsWith('https://api.example.test/api/v1/voice/llm/')).toBe(true);
     expect(url).not.toContain('?');
@@ -213,6 +214,8 @@ describe('voice channel (Vapi)', () => {
     expect(model.boundTools).toContain('confirmCallerName');
     expect(lastToolResult(model.calls.at(-1)!, 'lookupMyAppointments')).toMatchObject({ ok: true });
     expect((await conversation()).patientId).not.toBeNull();
+    // Confirmed after hearing the notice in the greeting: recorded as consent.
+    expect(await testPrisma.patientConsent.findMany()).toMatchObject([{ channel: 'VOICE' }]);
   });
 
   it('a stranger cannot reach anyone’s bookings', async () => {

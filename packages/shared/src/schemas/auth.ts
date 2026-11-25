@@ -55,6 +55,8 @@ export const patientOtpVerifySchema = z.object({
   hospitalSlug: hospitalSlugSchema,
   email: emailSchema,
   code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
+  /** The patient ticked "I agree" to the privacy notice (needed until they agreed to the current one). */
+  acceptPrivacy: z.boolean().optional(),
 });
 export type PatientOtpVerifyInput = z.infer<typeof patientOtpVerifySchema>;
 
@@ -93,6 +95,8 @@ export const patientProfileSchema = z.object({
   fullName: z.string().nullable(),
   locale: localeSchema,
   hasCompletedProfile: z.boolean(),
+  /** Agreed to the current privacy notice. */
+  privacyConsentCurrent: z.boolean(),
 });
 export type PatientProfile = z.infer<typeof patientProfileSchema>;
 

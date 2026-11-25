@@ -25,6 +25,9 @@ export const toPatientDto = (p: Patient): PatientDto => ({
   locale: p.locale,
   hospitalPatientId: p.hospitalPatientId,
   emailVerified: p.emailVerifiedAt !== null,
+  privacyConsentAt: p.privacyConsentAt?.toISOString() ?? null,
+  privacyConsentVersion: p.privacyConsentVersion,
+  erased: p.erasedAt !== null,
   createdAt: p.createdAt.toISOString(),
 });
 
@@ -128,8 +131,16 @@ export function createPatientsService(deps: { repo: PatientsRepo; audit: AuditLo
         locale: input.locale,
         hospitalPatientId: input.hospitalPatientId ?? null,
       });
+      // Reception confirmed the walk-in agreed to the privacy notice.
+      await repo.recordConsent({
+        hospitalId: ctx.hospitalId,
+        patientId: created.id,
+        channel: 'RECEPTION',
+        at: new Date(),
+        recordedByUserId: ctx.actorId,
+      });
       await record(ctx, 'patient.created', created.id);
-      return toPatientDto(created);
+      return toPatientDto((await repo.findById(ctx.hospitalId, created.id)) ?? created);
     },
 
     async update(ctx: TenantContext, id: string, raw: UpdatePatientInput): Promise<PatientDto> {

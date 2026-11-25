@@ -4,7 +4,7 @@ import { pino } from 'pino';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import type { InboxConversationDetailDto } from '@mediagent/shared';
+import { PRIVACY_NOTICE_VERSION, type InboxConversationDetailDto } from '@mediagent/shared';
 
 import { createAgent } from '@/agent/graph';
 import { localePacks } from '@/agent/prompts';
@@ -112,6 +112,9 @@ function inbound(
     ],
   };
 }
+
+/** A reply without the privacy notice the first reply of a conversation starts with. */
+const answerOf = (body: string | undefined) => body?.split('\n\n').at(-1);
 
 async function until(check: () => boolean | Promise<boolean>, timeoutMs = 5000) {
   const end = Date.now() + timeoutMs;
@@ -226,11 +229,8 @@ describe('WhatsApp channel', () => {
     // The read receipt goes out right after the reply.
     await until(() => wa.texts.length === 1 && wa.reads.length === 1);
 
-    expect(wa.texts[0]).toEqual({
-      from: NUMBER_ID,
-      to: PHONE,
-      body: 'You have no upcoming appointments.',
-    });
+    expect(wa.texts[0]).toMatchObject({ from: NUMBER_ID, to: PHONE });
+    expect(answerOf(wa.texts[0]?.body)).toBe('You have no upcoming appointments.');
     const patient = await testPrisma.patient.findFirstOrThrow({ where: { phoneE164: PHONE } });
     expect(patient).toMatchObject({ preferredChannel: 'WHATSAPP', email: null });
     expect(patient.whatsappOptInAt).not.toBeNull();
@@ -249,6 +249,44 @@ describe('WhatsApp channel', () => {
     expect(
       await testPrisma.auditLog.count({ where: { action: 'patient.created_from_whatsapp' } }),
     ).toBe(1);
+  });
+
+  it('sends the privacy notice once and records consent when the patient writes again', async () => {
+    model.push(say('Hello!'), say('Sure.'));
+    await post(inbound('Hello')).expect(200);
+    await until(() => wa.texts.length === 1);
+    const notice = localePacks.en.messaging.privacyNotice.replace(
+      '{url}',
+      'http://localhost:3000/en/privacy',
+    );
+    expect(wa.texts[0]?.body).toBe(`${notice}\n\nHello!`);
+    const patient = await testPrisma.patient.findFirstOrThrow({ where: { phoneE164: PHONE } });
+    expect(patient.privacyConsentAt).toBeNull(); // the notice alone is not consent
+
+    await post(inbound('Thanks, one more question')).expect(200);
+    await until(() => wa.texts.length === 2);
+    expect(wa.texts[1]?.body).toBe('Sure.'); // no second notice
+    const after = await testPrisma.patient.findUniqueOrThrow({ where: { id: patient.id } });
+    expect(after.privacyConsentVersion).toBe(PRIVACY_NOTICE_VERSION);
+    expect(
+      await testPrisma.patientConsent.findMany({ where: { patientId: patient.id } }),
+    ).toMatchObject([{ channel: 'WHATSAPP', version: PRIVACY_NOTICE_VERSION }]);
+  });
+
+  it('skips the notice for a patient who already agreed', async () => {
+    await testPrisma.patient.create({
+      data: {
+        hospitalId: t.hospitalA.id,
+        fullName: 'Agreed Already',
+        phoneE164: PHONE,
+        privacyConsentVersion: PRIVACY_NOTICE_VERSION,
+        privacyConsentAt: new Date(),
+      },
+    });
+    model.push(say('Hello again.'));
+    await post(inbound('Hello')).expect(200);
+    await until(() => wa.texts.length === 1);
+    expect(wa.texts[0]?.body).toBe('Hello again.');
   });
 
   it('stores a delivery Meta sends twice only once, and answers once', async () => {
@@ -306,7 +344,7 @@ describe('WhatsApp channel', () => {
     await post(inbound('', { type: 'image' })).expect(200);
     await until(() => wa.texts.length === 1);
     expect(model.calls).toHaveLength(0);
-    expect(wa.texts[0]?.body).toBe(localePacks.en.messaging.textOnly);
+    expect(answerOf(wa.texts[0]?.body)).toBe(localePacks.en.messaging.textOnly);
     const stored = await testPrisma.message.findFirstOrThrow({ where: { role: 'PATIENT' } });
     expect(stored.content).toBe('[image]');
   });
@@ -428,7 +466,7 @@ describe('WhatsApp channel', () => {
     model.push(say('Yes, I am here.'));
     clock.advanceSeconds(30);
     await channel.sweep();
-    expect(wa.texts.map((m) => m.body)).toEqual(['Yes, I am here.']);
+    expect(wa.texts.map((m) => answerOf(m.body))).toEqual(['Yes, I am here.']);
   });
 
   it('a WhatsApp username without a number: answered by BSUID, reception confirms who it is', async () => {

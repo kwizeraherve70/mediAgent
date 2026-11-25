@@ -1,5 +1,7 @@
 import type { Prisma, PrismaClient } from '@mediagent/db';
 
+import { recordConsent } from './consent';
+
 /** Patient queries. Every query filters by hospitalId (Invariant 4). */
 export function createPatientsRepo(prisma: PrismaClient) {
   return {
@@ -96,6 +98,8 @@ export function createPatientsRepo(prisma: PrismaClient) {
         });
         return { patientId: created.id, created: true, ambiguous: false };
       }),
+
+    recordConsent: (input: Parameters<typeof recordConsent>[1]) => recordConsent(prisma, input),
 
     /** Patients with this phone at the hospital (at most `limit`). */
     findByPhone: (hospitalId: string, phoneE164: string, limit = 2) =>

@@ -14,6 +14,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
+import { Link } from '@/i18n/navigation';
 
 import { usePatientSession } from './PatientSessionProvider';
 
@@ -41,6 +42,7 @@ export function EmailSignIn({ onSignedIn }: EmailSignInProps) {
   const [email, setEmail] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [resent, setResent] = useState(false);
+  const [agree, setAgree] = useState(false);
   const codeInput = useRef<HTMLInputElement | null>(null);
 
   const emailStep = useForm({
@@ -79,7 +81,7 @@ export function EmailSignIn({ onSignedIn }: EmailSignInProps) {
     if (!email) return;
     setError(null);
     try {
-      const profile = await verifyCode(email, code);
+      const profile = await verifyCode(email, code, agree);
       onSignedIn?.(profile);
     } catch (err) {
       setError(err);
@@ -138,6 +140,28 @@ export function EmailSignIn({ onSignedIn }: EmailSignInProps) {
           {...codeField}
         />
       </Field>
+      <div className="flex items-start gap-3">
+        <input
+          id="privacy-consent"
+          type="checkbox"
+          checked={agree}
+          onChange={(e) => setAgree(e.target.checked)}
+          className="mt-0.5 size-5 shrink-0 rounded border-line accent-brand-700"
+        />
+        <label htmlFor="privacy-consent" className="text-sm text-ink">
+          {t.rich('privacyConsent', {
+            link: (chunks) => (
+              <Link
+                href="/privacy"
+                target="_blank"
+                className="font-medium text-brand-700 underline underline-offset-2"
+              >
+                {chunks}
+              </Link>
+            ),
+          })}
+        </label>
+      </div>
       <Button type="submit" size="lg" loading={codeStep.formState.isSubmitting}>
         {t('verify')}
       </Button>

@@ -18,6 +18,7 @@ import type { TokenSigner } from '@/lib/jwt';
 import type { Logger } from '@/lib/logger';
 import type { RateLimiter } from '@/lib/rate-limiter';
 import { createAuthenticate } from '@/middleware/authenticate';
+import { rateLimit } from '@/middleware/rate-limit';
 import { createTenantMiddleware } from '@/middleware/tenant';
 import { createAppointmentsRouter } from '@/modules/appointments/routes';
 import { createAppointmentsService } from '@/modules/appointments/service';
@@ -46,7 +47,9 @@ import type { NotificationQueue, OutboxSignal } from '@/modules/notifications/qu
 import { createNotificationsRepo } from '@/modules/notifications/repo';
 import { createNotificationsRouter } from '@/modules/notifications/routes';
 import { createNotificationsService } from '@/modules/notifications/service';
+import { hasCurrentConsent } from '@/modules/patients/consent';
 import { createPatientsRepo } from '@/modules/patients/repo';
+import { createPatientRightsService } from '@/modules/patients/rights';
 import { createPatientsRouter } from '@/modules/patients/routes';
 import { createPatientsService } from '@/modules/patients/service';
 import { createPublicBookingRepo } from '@/modules/public-booking/repo';
@@ -90,6 +93,8 @@ export interface ApiRouterDeps {
    * The WhatsApp channel. Without it the webhook answers 404 and staff lines are not sent to
    * WhatsApp. `register` receives the channel so the composition root can run its sweep.
    */
+  /** Overrides of the request limits (tests use small ones). */
+  limits?: Partial<Record<keyof typeof API_LIMITS, { limit: number; windowSeconds: number }>>;
   /** The phone channel (Vapi). Without it the voice endpoints answer 404. */
   voice?: VoiceConfig;
   whatsapp?: {
@@ -100,8 +105,23 @@ export interface ApiRouterDeps {
   };
 }
 
+/**
+ * Request limits (Phase 11). Generous for normal use — a clinic's staff may share one IP — and
+ * there to stop floods and scripted abuse. Login, codes, booking and chat keep their own,
+ * stricter limits.
+ */
+export const API_LIMITS = {
+  /** Every request but health checks, per client IP. */
+  perIp: { limit: 1500, windowSeconds: 300 },
+  /** Every signed-in request, per account (staff member or patient). */
+  perAccount: { limit: 900, windowSeconds: 300 },
+  /** Provider webhooks (WhatsApp, Vapi), per sender IP: batches and retries arrive in bursts. */
+  webhooks: { limit: 1200, windowSeconds: 60 },
+} as const;
+
 /** Wires repositories, shared middleware, and every feature module under /api/v1. */
 export function createApiRouter(deps: ApiRouterDeps): Router {
+  const limits = { ...API_LIMITS, ...deps.limits };
   const authRepo = createAuthRepo(deps.prisma);
   const hospitalsRepo = createHospitalsRepo(deps.prisma);
   const audit = createAuditLogger(createAuditRepo(deps.prisma), deps.logger);
@@ -151,6 +171,19 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       patients.resolveWhatsAppSender(hospitalId, phone, options),
     patientName: async (hospitalId, patientId) =>
       (await patientsRepo.findById(hospitalId, patientId))?.fullName ?? null,
+    hasConsent: async (hospitalId, patientId) => {
+      const patient = await patientsRepo.findById(hospitalId, patientId);
+      return patient ? hasCurrentConsent(patient) : false;
+    },
+    recordConsent: async (hospitalId, patientId) => {
+      await patientsRepo.recordConsent({
+        hospitalId,
+        patientId,
+        channel: 'WHATSAPP',
+        at: deps.clock(),
+      });
+    },
+    privacyUrl: (locale) => `${deps.config.webUrl.replace(/\/+$/, '')}/${locale}/privacy`,
     notificationFailed: async (externalId, error) =>
       (await notificationsRepo.failByProviderMessageId(externalId, error)) > 0,
     saveFailedStatus: async (externalId, error) => {
@@ -177,13 +210,28 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
 
   // Every tenant-scoped router sits behind authenticate + tenant.
   const tenantRouter = Router({ mergeParams: true });
-  tenantRouter.use(authenticate, tenant);
+  tenantRouter.use(
+    authenticate,
+    rateLimit(deps.rateLimiter, {
+      name: 'account',
+      ...limits.perAccount,
+      key: (req) =>
+        req.auth?.type === 'staff' ? `u:${req.auth.userId}` : `p:${req.auth?.patientId ?? '-'}`,
+    }),
+    tenant,
+  );
   tenantRouter.use('/staff', createStaffRouter(staff));
   tenantRouter.use('/departments', createDepartmentsRouter(departments));
   tenantRouter.use('/doctors', createDoctorsRouter(doctors));
   tenantRouter.use('/availability', createAvailabilityRouter(availability));
   tenantRouter.use('/appointments', createAppointmentsRouter(appointments));
-  tenantRouter.use('/patients', createPatientsRouter(patients));
+  tenantRouter.use(
+    '/patients',
+    createPatientsRouter(
+      patients,
+      createPatientRightsService({ prisma: deps.prisma, audit, clock: deps.clock }),
+    ),
+  );
   tenantRouter.use('/notifications', createNotificationsRouter(notifications));
   tenantRouter.use(
     '/reports',
@@ -202,6 +250,12 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
 
   const router = Router();
   router.use('/health', createHealthRouter({ checks: deps.healthChecks }));
+  router.use('/webhooks', rateLimit(deps.rateLimiter, { name: 'webhooks', ...limits.webhooks }));
+  router.use((req, res, next) =>
+    req.path.startsWith('/webhooks/')
+      ? next()
+      : rateLimit(deps.rateLimiter, { name: 'ip', ...limits.perIp })(req, res, next),
+  );
   router.use(
     '/auth',
     createAuthRouter({
@@ -261,6 +315,14 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
         patientsByPhone: (hospitalId, phone) => patientsRepo.findByPhone(hospitalId, phone),
         patientName: async (hospitalId, patientId) =>
           (await patientsRepo.findById(hospitalId, patientId))?.fullName ?? null,
+        recordConsent: async (hospitalId, patientId) => {
+          await patientsRepo.recordConsent({
+            hospitalId,
+            patientId,
+            channel: 'VOICE',
+            at: deps.clock(),
+          });
+        },
       },
       config: deps.voice,
       logger: deps.logger,

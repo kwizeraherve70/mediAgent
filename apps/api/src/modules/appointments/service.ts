@@ -152,8 +152,12 @@ export function createAppointmentsService(deps: {
       if (!patientId) {
         throw new AppError('PATIENT_REQUIRED', 400, 'Choose the patient this booking is for');
       }
-      if (!isPatient(ctx) && !(await repo.findPatient(ctx.hospitalId, patientId))) {
+      const patient = await repo.findPatient(ctx.hospitalId, patientId);
+      if (!isPatient(ctx) && !patient) {
         throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
+      }
+      if (patient?.erasedAt) {
+        throw new AppError('PATIENT_ERASED', 409, 'This patient’s data was erased');
       }
 
       if (idempotencyKey) {

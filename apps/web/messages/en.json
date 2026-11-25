@@ -104,7 +104,10 @@
     "CONVERSATION_OWNED": "This chat belongs to someone else. Please start a new one.",
     "VISITOR_TOKEN_REQUIRED": "This chat has ended. Please start a new one.",
     "CHAT_FAILED": "Something went wrong. Please try again.",
-    "MESSAGE_EMPTY": "Please write a message."
+    "MESSAGE_EMPTY": "Please write a message.",
+    "CONSENT_REQUIRED": "Please tick “I agree” to the privacy notice to continue.",
+    "PATIENT_HAS_UPCOMING": "Cancel this patient’s upcoming appointments before erasing their data.",
+    "PATIENT_ERASED": "This patient’s data was erased."
   },
   "weekdays": {
     "1": "Monday",
@@ -244,7 +247,15 @@
       "vapiNumberIdHint": "From the Vapi dashboard (Phone Numbers). Leave empty to switch the phone assistant off.",
       "vapiNumberIdInvalid": "Use the phone number ID shown in Vapi.",
       "voiceTransferNumber": "Reception number for transfers",
-      "voiceTransferNumberHint": "The phone assistant transfers callers who need a person here (format +2507…). Leave empty and reception calls them back instead."
+      "voiceTransferNumberHint": "The phone assistant transfers callers who need a person here (format +2507…). Leave empty and reception calls them back instead.",
+      "retention": {
+        "title": "Data retention (days)",
+        "hint": "Deleted every night once older than this. Appointments and patient records are kept until a patient asks to be erased. [Periods to confirm with legal counsel]",
+        "chatRetentionDays": "Assistant conversations",
+        "notificationRetentionDays": "Message log",
+        "auditRetentionDays": "Audit log",
+        "invalid": "Between 30 and 3,650 days."
+      }
     },
     "departments": {
       "title": "Departments",
@@ -390,7 +401,8 @@
     "saveName": "Save and continue",
     "email": "Email address",
     "emailHint": "We'll email you a 6-digit code.",
-    "changeEmail": "Use another email"
+    "changeEmail": "Use another email",
+    "privacyConsent": "I agree to the <link>privacy notice</link>: my details and messages are stored to manage my appointments."
   },
   "slots": {
     "none": "No free times in the next {days} days. Try another doctor or call the hospital.",
@@ -547,9 +559,23 @@
       "create": "Register patient",
       "findExisting": "Find them",
       "emailHint": "Confirmations and reminders are sent here. Without an email the patient gets no messages.",
-      "contactRequired": "Give an email or a phone number."
+      "contactRequired": "Give an email or a phone number.",
+      "privacyConsent": "The patient agrees to the privacy notice",
+      "privacyConsentHint": "Read or explain the notice to the patient (it is on the hospital’s booking page) and tick only if they agree.",
+      "privacyConsentRequired": "The patient must agree to the privacy notice before they can be registered."
     },
-    "noEmail": "No email"
+    "noEmail": "No email",
+    "erased": "Data erased",
+    "rights": {
+      "title": "Patient data",
+      "consentGiven": "Agreed to the privacy notice on {when}.",
+      "consentMissing": "Has not agreed to the current privacy notice yet.",
+      "download": "Download data",
+      "erase": "Erase data",
+      "eraseWarning": "This removes the patient’s name, contact details and conversations for good. Appointments stay, without a name, for statistics. Upcoming appointments must be cancelled first.",
+      "eraseConfirm": "Yes, erase this patient’s data",
+      "cancel": "Cancel"
+    }
   },
   "reception": {
     "board": {
@@ -688,7 +714,8 @@
       "STAFF_JOINED": "A receptionist joined the chat.",
       "STAFF_LEFT": "The assistant is answering again.",
       "CLOSED": "This chat was closed."
-    }
+    },
+    "privacyLine": "Messages are stored to manage your appointments: see the <link>privacy notice</link>."
   },
   "inbox": {
     "viewsLabel": "Show conversations",
@@ -866,6 +893,35 @@
       "4": "Fri",
       "5": "Sat",
       "6": "Sun"
+    }
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "version": "Version 2026-11-25 (draft)",
+    "draftNotice": "[Privacy notice text to confirm with legal counsel under Law No. 058/2021] This page describes what the system does; the final wording is still to be approved.",
+    "who": {
+      "title": "Who is responsible",
+      "body": "The hospital you book with is responsible for your data. MediAgent AI runs the booking system on its behalf.\n[Hospital name, address and data protection contact to confirm]"
+    },
+    "data": {
+      "title": "What we keep",
+      "body": "Your name, email address, phone number, preferred language, your appointments, and the messages you exchange with the appointment assistant on the web, WhatsApp or phone. We do not keep medical records."
+    },
+    "why": {
+      "title": "Why",
+      "body": "To book, change and remind you of appointments, and to let reception help you when the assistant cannot."
+    },
+    "keep": {
+      "title": "How long",
+      "body": "Conversations with the assistant are deleted 12 months after the last message. Message logs are kept 12 months. Appointments and your patient record are kept until you ask us to erase them.\n[Retention periods to confirm]"
+    },
+    "rights": {
+      "title": "Your rights",
+      "body": "You can ask for a copy of your data, a correction, or for your data to be erased. Ask reception or use the contact below."
+    },
+    "contact": {
+      "title": "Contact",
+      "body": "[Data protection contact to confirm]"
     }
   }
 }

@@ -31,6 +31,9 @@ export type WeekdayRangeInput = z.infer<typeof weekdayRangeSchema>;
 
 // ---------- hospital ----------
 
+/** 30 days to 10 years. */
+const retentionDays = z.coerce.number().int().min(30).max(3650);
+
 export const updateHospitalSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   address: optionalText(300),
@@ -62,6 +65,9 @@ export const updateHospitalSchema = z.object({
   voiceTransferNumber: z
     .union([phoneE164Schema, z.literal('').transform(() => null), z.null()])
     .optional(),
+  chatRetentionDays: retentionDays.optional(),
+  notificationRetentionDays: retentionDays.optional(),
+  auditRetentionDays: retentionDays.optional(),
 });
 export type UpdateHospitalInput = z.infer<typeof updateHospitalSchema>;
 

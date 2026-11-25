@@ -30,6 +30,8 @@ export const createPatientSchema = z
     phone: optionalPhone,
     locale: z.enum(LOCALES).default('en'),
     hospitalPatientId: optionalHospitalPatientId,
+    /** Reception confirms the patient agreed to the privacy notice (recorded as their consent). */
+    privacyConsent: z.literal(true, { message: 'The patient must agree to the privacy notice' }),
   })
   .refine((p) => Boolean(p.email || p.phone), {
     path: ['email'],
@@ -62,5 +64,10 @@ export interface PatientDto {
   hospitalPatientId: string | null;
   /** True once the patient has signed in with a code sent to this email. */
   emailVerified: boolean;
+  /** When the patient last agreed to the privacy notice, and to which version. */
+  privacyConsentAt: string | null;
+  privacyConsentVersion: string | null;
+  /** The patient's details were erased on request (the record stays for statistics). */
+  erased: boolean;
   createdAt: string;
 }

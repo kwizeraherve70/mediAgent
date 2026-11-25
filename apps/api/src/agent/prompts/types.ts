@@ -20,6 +20,8 @@ export interface LocalePack {
     transferring: string;
     callback: string;
     goodbye: string;
+    /** Spoken after the greeting: the call is stored; continuing means agreeing. Draft wording. */
+    privacy: string;
   };
   /** Fixed texts of channels without a web page (WhatsApp). */
   messaging: {
@@ -33,6 +35,8 @@ export interface LocalePack {
     staffJoined: string;
     staffLeft: string;
     closed: string;
+    /** Sent once before the first reply; `{url}` = the privacy page. Draft wording. */
+    privacyNotice: string;
   };
 }
 

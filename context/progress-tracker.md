@@ -4,31 +4,31 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 10 · Reports: built (2026-11-25), not committed.** Hospital admins see bookings by channel, the assistant's resolution and handoff rates, no-show rate, doctor utilization, peak hours and reminder effectiveness for any period of up to a year.
+- **Phase 11 · Hardening & compliance: built (2026-11-25), not committed.** Request limits everywhere, recorded consent on every channel, a privacy page, nightly retention, patient data export and erasure, Sentry without personal data, backups with a tested restore, and a load test. Legal texts, retention periods and NCSA registration are still to be decided (`docs/compliance.md`).
 
 ## Current Goal
 
-- Developer review and commit of Phase 10. Then Phase 11 (hardening & compliance); the WhatsApp and voice go-lives wait for Meta and a Vapi phone number.
+- Developer review and commit of Phase 11. Then the legal items in `docs/compliance.md`, a Sentry project (DSNs), an uptime monitor, and Phase 12 (SaaS layer).
 
 ## Roadmap
 
 Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 
-| Phase                        | Work                                                                                                                        | Status                        | Needs from developer / clinic        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------ |
-| 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy | Hosting choice, DB provider          |
-| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)             | —                                    |
-| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                       | Pilot clinic departments and doctors |
-| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                       | Booking policy defaults              |
-| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                       | —                                    |
-| 5 · Notifications            | Outbox, BullMQ workers, email (Nodemailer/SMTP), 24h/1h reminders, notification log                                         | ✅ Done (email only)          | SMTP provider + sender domain        |
-| 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | ✅ Built (evals: see log)     | Groq key, Kinyarwanda test result    |
-| 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | ✅ Built                      | —                                    |
-| 8 · WhatsApp                 | Cloud API adapter, approved templates, 24h-window handling                                                                  | ✅ Built (fakes)              | Meta Business verification, number   |
-| 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | ✅ Built (simulated calls)    | A Vapi phone number                  |
-| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | ✅ Built                      | —                                    |
-| 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | —                             | Legal texts, DPO contact             |
-| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                             | Pricing, payment provider            |
+| Phase                        | Work                                                                                                                        | Status                         | Needs from developer / clinic        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------ |
+| 0 · Foundations              | Monorepo, Docker Compose (Postgres + Redis), lint/format, env validation, CI, staging deploy, next-intl shell, theme tokens | 🟡 Done except staging deploy  | Hosting choice, DB provider          |
+| 1 · Data + auth + tenancy    | Prisma schema, Argon2, JWT and refresh tokens, RBAC and tenant middleware, patient OTP, cross-tenant tests                  | ✅ Done (backend)              | —                                    |
+| 2 · Hospital & doctor config | Admin dashboard: profile, departments, doctors, hours, breaks, blocks, holidays, policies                                   | ✅ Done                        | Pilot clinic departments and doctors |
+| 3 · Scheduling engine        | Availability service, exclusion constraint, holds, state machine, reschedule, idempotency, concurrency test                 | ✅ Done                        | Booking policy defaults              |
+| 4 · Booking without AI       | Patient manual booking, my appointments, doctor dashboard, reception board                                                  | ✅ Done                        | —                                    |
+| 5 · Notifications            | Outbox, BullMQ workers, email (Nodemailer/SMTP), 24h/1h reminders, notification log                                         | ✅ Done (email only)           | SMTP provider + sender domain        |
+| 6 · AI agent (web chat)      | LangGraph graph, tools, guardrails, prompts in 3 locales, checkpointer, tracing, eval suite                                 | ✅ Built (evals: see log)      | Groq key, Kinyarwanda test result    |
+| 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | ✅ Built                       | —                                    |
+| 8 · WhatsApp                 | Cloud API adapter, approved templates, 24h-window handling                                                                  | ✅ Built (fakes)               | Meta Business verification, number   |
+| 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | ✅ Built (simulated calls)     | A Vapi phone number                  |
+| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | ✅ Built                       | —                                    |
+| 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | ✅ Built (legal texts pending) | Legal texts, DPO contact             |
+| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                              | Pricing, payment provider            |
 
 ## Completed
 
@@ -170,6 +170,17 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Not verified:** a real Pindo or Resend send (no accounts yet); Pindo's error body and insufficient-balance status (undocumented); rw/fr message wording (native review).
 
 - 2026-11-22: Phase 5 pushed as `3622a22`, CI green.
+- 2026-11-25: **Phase 11: hardening & compliance.** Decisions (developer, 2026-11-25): explicit recorded consent; retention chats 12 months, notification log 12, audit 24, rest kept (placeholders until legal confirms); export + erase for admins; Sentry added, off without a DSN.
+  - **Limits:** per IP, per account, webhooks (see architecture). Already present before: login/codes/booking/chat limits, Zod validation on every route's input, audit log.
+  - **Consent:** migration `privacy_consent`; web sign-in box (links `/privacy`), reception checkbox, WhatsApp notice + consent on the next message, voice notice in the greeting + consent on name confirmation; `/privacy` page (en/fr/rw, legal wording a placeholder); chat page links the notice.
+  - **Retention:** migration `data_retention`; nightly job; admin fields on the Hospital profile.
+  - **Rights:** export and erase (admin, in the patient edit dialog with an in-place confirmation; erased patients marked in the list).
+  - **Sentry:** `@sentry/node` + `@sentry/nextjs` 11.17. Found that Sentry 11 collects bodies, headers, cookies, user, AI prompts/outputs, DB/queue payloads and local variables by default — all switched off explicitly.
+  - **Operations:** `pnpm db:backup` / `db:restore-check` (Docker postgres:17 image: the host's pg_dump 16 refuses a 17 server), load test script, `docs/operations.md`, `docs/compliance.md`.
+  - **Verified:** API 474/474 (new: rate limits 3, consent 2 + WhatsApp notice/consent 2 + voice consent asserts, retention 2, patient rights 3, Sentry/error reporting/load-test switch 4); shared 9, web 7; lint, typecheck, build, format; `CI=true pnpm install --frozen-lockfile` passes with the Sentry packages. Restore check: a fresh backup restored with identical counts; a changed source made it fail. Load test: 50 users × 30 s, 0 errors (numbers in `docs/operations.md`). Headless Chrome 22/22 across two runs: privacy page (en/rw/fr, 375 px), sign-in refused without "I agree" then the same code works, reception walk-in refused without consent then registered, admin sees the consent date, downloads, erases with an in-place confirmation, list shows "Data erased", retention fields with defaults, no missing keys or console errors. Test data removed afterwards.
+  - **Found and fixed while load-testing:** the local Postgres container still had a **0.3-CPU cap** from the Phase 3 stress test (limited everything to ~250 queries/s and slowed the test suite); recreated from `docker-compose.yml` (data kept in its volume, after a verified backup). `docker update --cpus 0` did not clear it.
+  - **Mistake during the browser check:** the local `.env` now sends email through a real SMTP server (not Mailpit), so one test login code went out to `consent.check.…@patient.test` (undeliverable; a bounce may arrive). The rest of the check used `EMAIL_PROVIDER=log`. Use `EMAIL_PROVIDER=log` (or Mailpit) for local checks.
+  - **Not verified:** a real Sentry project (no DSN); the nightly schedule firing at 02:30 (the job itself is tested); a production-sized load test; legal review.
 - 2026-11-25: **Phase 10: reports.** No new tables or migration; definitions in `architecture-context.md` (chosen during implementation and shown on the page: bookings exclude never-confirmed holds; the assistant "resolved" a chat when it completed a booking change itself with no person involved; utilization capacity comes from the availability engine). Peak hours are reported two ways (appointment start hours/weekdays, and when patients book).
   - API: `modules/reports` (repo: scoped groupBy and raw SQL with `AT TIME ZONE`; service: range rules, assembly, capacity via `computeSlots`); `GET /hospitals/:id/reports` for admins; shared `reportQuerySchema`, `ReportDto`, `REPORT_MAX_DAYS`.
   - Web: `/dashboard/admin/reports` ("Reports" in the admin nav): period filter, KPI tiles, bar/meter lists, hour and weekday columns, tooltips, table views (see ui-context); en/rw/fr (rw/fr drafts).
@@ -288,7 +299,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Emergency guidance:** `[Emergency number — 912 to confirm with pilot clinic]` and the exact wording
   - **Pilot clinic:** `[Pilot clinic name]`, address, contacts, departments, doctors, real booking policies
   - **Providers:** `[Neon or Supabase — pending]`, an SMTP provider + verified sender domain
-- **Compliance:** whether to register with NCSA under Law No. 058/2021, the privacy policy and terms text, the patient consent wording, and data retention periods.
+- **Compliance** (built: consent, notice page, retention, export/erase — `docs/compliance.md`): still to decide NCSA registration under Law No. 058/2021, the privacy policy and terms text, the WhatsApp/voice notice wording, the retention periods, controller/processor roles, and cross-border transfer safeguards (database region, Langfuse, Groq, Anthropic, Vapi).
 - **Groq tier / Claude cost:** Claude now covers Groq's limits, at Anthropic's per-token prices (Haiku 5.5: $0.10 / $0.50 per million input / output tokens; a chat turn is roughly 5–10k input tokens, well under a cent). The Groq free tier (8,000 tokens/min, 200,000 tokens/day, 1,000 requests/day per model) answers about one patient message a minute and ran out of daily tokens during one day of testing. A paid tier is needed before the pilot.
 - **Langfuse hosting:** traces contain patients' chat text (emails and phone numbers masked). Decide cloud region vs self-hosting under Law No. 058/2021 before real patients use the chat.
 - **WhatsApp:** Meta Business verification and approved message templates (reminders fall outside the 24-hour window).

@@ -32,7 +32,8 @@ interface PatientSessionValue {
   scope: HospitalScope;
   state: PatientSessionState;
   requestCode(email: string, locale: string): Promise<OtpRequestedResponse>;
-  verifyCode(email: string, code: string): Promise<PatientProfile>;
+  /** `acceptPrivacy`: the patient ticked "I agree" (required until they agreed to the current notice). */
+  verifyCode(email: string, code: string, acceptPrivacy: boolean): Promise<PatientProfile>;
   updateProfile(input: UpdatePatientProfileInput): Promise<PatientProfile>;
   logout(): Promise<void>;
 }
@@ -101,10 +102,10 @@ export function PatientSessionProvider({ hospital, children }: PatientSessionPro
           body: { hospitalSlug: hospital.slug, email, locale },
           auth: false,
         }),
-      async verifyCode(email, code) {
+      async verifyCode(email, code, acceptPrivacy) {
         const token = await api<AccessTokenResponse>('/auth/patient/verify', {
           method: 'POST',
-          body: { hospitalSlug: hospital.slug, email, code },
+          body: { hospitalSlug: hospital.slug, email, code, acceptPrivacy },
           auth: false,
         });
         session.setAccessToken(token.accessToken);

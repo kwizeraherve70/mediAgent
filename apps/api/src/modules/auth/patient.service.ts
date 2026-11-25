@@ -5,6 +5,7 @@ import { addSeconds, type Clock } from '@/lib/clock';
 import { generateOtp, sha256 } from '@/lib/crypto';
 import { AppError } from '@/lib/errors';
 import type { AuditLogger } from '@/modules/audit/service';
+import { hasCurrentConsent } from '@/modules/patients/consent';
 import type { RequestMeta } from '@/types/auth';
 
 import type { AuthRepo } from './repo';
@@ -63,7 +64,7 @@ export function createPatientAuthService(deps: {
     },
 
     async verifyOtp(
-      input: { hospitalSlug: string; email: string; code: string },
+      input: { hospitalSlug: string; email: string; code: string; acceptPrivacy?: boolean },
       meta: RequestMeta,
     ) {
       const hospital = await getHospital(input.hospitalSlug);
@@ -75,6 +76,16 @@ export function createPatientAuthService(deps: {
         await repo.incrementOtpAttempts(otp.id);
         throw invalidCode();
       }
+      // Consent before the code is used up, so the patient can tick the box and try again.
+      const existing = await repo.findPatientByEmail(hospital.id, input.email);
+      const needsConsent = !existing || !hasCurrentConsent(existing);
+      if (needsConsent && !input.acceptPrivacy) {
+        throw new AppError(
+          'CONSENT_REQUIRED',
+          400,
+          'Please agree to the privacy notice to continue',
+        );
+      }
       if (!(await repo.consumeOtp(otp.id, now))) throw invalidCode();
 
       const patient = await repo.upsertVerifiedPatient(
@@ -83,6 +94,14 @@ export function createPatientAuthService(deps: {
         hospital.defaultLocale,
         now,
       );
+      if (needsConsent) {
+        await repo.recordConsent({
+          hospitalId: hospital.id,
+          patientId: patient.id,
+          channel: 'WEB',
+          at: now,
+        });
+      }
       await audit.record({
         action: 'auth.patient_login',
         actorType: 'PATIENT',
@@ -92,7 +111,8 @@ export function createPatientAuthService(deps: {
       });
 
       const session = await sessions.issueForPatient(patient, meta);
-      return { session, patient: toProfile(patient) };
+      const signedIn = (await repo.findPatientWithHospital(patient.id)) ?? patient;
+      return { session, patient: toProfile(signedIn) };
     },
 
     /** Patients add their name (needed before a booking can be confirmed) and preferences. */
@@ -125,6 +145,7 @@ function toProfile(patient: {
   phoneE164: string | null;
   fullName: string | null;
   locale: Locale;
+  privacyConsentVersion: string | null;
 }): PatientProfile {
   return {
     id: patient.id,
@@ -135,6 +156,7 @@ function toProfile(patient: {
     fullName: patient.fullName,
     locale: patient.locale,
     hasCompletedProfile: patient.fullName !== null,
+    privacyConsentCurrent: hasCurrentConsent(patient),
   };
 }
 

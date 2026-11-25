@@ -39,6 +39,12 @@ export interface WhatsAppLookups {
     options: { locale: Locale; at: Date },
   ): Promise<{ patientId: string | null; ambiguous: boolean }>;
   patientName(hospitalId: string, patientId: string): Promise<string | null>;
+  /** Privacy notice (Law No. 058/2021): has the patient agreed to the current one? */
+  hasConsent(hospitalId: string, patientId: string): Promise<boolean>;
+  /** Records the patient's consent (idempotent). */
+  recordConsent(hospitalId: string, patientId: string): Promise<void>;
+  /** The privacy page in this language, for the notice. */
+  privacyUrl(locale: Locale): string;
   /** A sent WhatsApp notification (template) failed; false when no notification has this id. */
   notificationFailed(externalId: string, error: string): Promise<boolean>;
   /** Keeps a failure for an id not stored yet; whoever stores the id applies it. */
@@ -305,6 +311,21 @@ export function createWhatsAppChannel(deps: {
       }
     }
 
+    // The privacy notice, once per conversation, unless the patient already agreed to it.
+    if (!conversation.privacyNoticeAt) {
+      const agreed = conversation.patientId
+        ? await lookups.hasConsent(hospitalId, conversation.patientId)
+        : false;
+      if (!agreed) {
+        const notice = pack.messaging.privacyNotice.replace(
+          '{url}',
+          lookups.privacyUrl(conversation.locale),
+        );
+        reply = `${notice}\n\n${reply}`;
+        await conversations.markPrivacyNotice(hospitalId, conversationId);
+      }
+    }
+
     const stored = await conversations.addMessage(hospitalId, conversationId, {
       role: 'ASSISTANT',
       content: reply,
@@ -407,6 +428,10 @@ export function createWhatsAppChannel(deps: {
             content,
           });
           if (!stored) continue; // already stored (Meta retried)
+          // Writing again after the privacy notice counts as agreeing to it.
+          if (stored.conversation.privacyNoticeAt && stored.conversation.patientId) {
+            await lookups.recordConsent(hospital.id, stored.conversation.patientId);
+          }
           if (sender.ambiguous && !stored.conversation.patientId) {
             await conversations.flagForHandoff(
               hospital.id,

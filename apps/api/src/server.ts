@@ -11,6 +11,7 @@ import { createQueues } from '@/infra/queues';
 import { createRedis, pingRedis } from '@/infra/redis';
 import { createRedisConversationEvents } from '@/infra/redis-conversation-events';
 import { createRedisRateLimiter } from '@/infra/redis-rate-limiter';
+import { createSentry } from '@/infra/sentry';
 import { createTracing } from '@/infra/tracing';
 import { createWhatsAppSender } from '@/infra/whatsapp';
 import { startBackgroundJobs } from '@/jobs/background';
@@ -23,6 +24,11 @@ async function main(): Promise<void> {
   const env = loadEnv();
   const isProduction = env.NODE_ENV === 'production';
   const logger = createLogger(env);
+  const sentry = createSentry(env);
+  process.on('unhandledRejection', (reason) => {
+    logger.error({ err: reason }, 'unhandled rejection');
+    sentry?.capture(reason);
+  });
   const prisma = createDatabase(env.DATABASE_URL);
   const redis = createRedis(env.REDIS_URL, logger);
   const mailer = createMailer(env, logger);
@@ -67,12 +73,16 @@ async function main(): Promise<void> {
       issuer: 'mediagent-api',
       accessTtlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
     }),
-    rateLimiter: createRedisRateLimiter(redis),
+    rateLimiter:
+      env.RATE_LIMITS === 'off'
+        ? { hit: async () => ({ allowed: true, retryAfterSeconds: 0 }) }
+        : createRedisRateLimiter(redis),
     mailer,
     notificationQueue: queues.notifications,
     signalOutbox: queues.signalOutbox,
     agent,
     conversationEvents,
+    ...(sentry && { reportError: sentry.capture }),
     voice: {
       webhookSecret: env.VAPI_WEBHOOK_SECRET,
       llmApiKey: env.VAPI_LLM_API_KEY,
@@ -140,6 +150,7 @@ async function main(): Promise<void> {
         assistant: models ? modelName(models.primary) : 'off',
         fallback: models?.fallback ? modelName(models.fallback) : 'none',
         tracing: tracing ? 'langfuse' : 'off',
+        errors: sentry ? 'sentry' : 'logs only',
         voice: env.VAPI_WEBHOOK_SECRET && env.PUBLIC_API_URL ? 'vapi' : 'off',
         whatsapp: `${env.WHATSAPP_PROVIDER}${env.WHATSAPP_APP_SECRET ? '' : ' (webhook off: no app secret)'}`,
       },
@@ -160,6 +171,7 @@ async function main(): Promise<void> {
             redis.quit(),
             checkpointer?.close(),
             tracing?.shutdown(),
+            sentry?.flush(),
           ]),
         )
         .then(() => process.exit(0));

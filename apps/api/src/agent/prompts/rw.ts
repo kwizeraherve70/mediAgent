@@ -20,6 +20,8 @@ export const rw: LocalePack = {
     transferring: 'Ndabahuza n’abakira abarwayi ubu. Mwihangane mugume ku murongo.',
     callback: 'Umwakira-bashyitsi azabahamagara kuri iyi nimero vuba bishoboka.',
     goodbye: 'Murakoze guhamagara. Murabeho.',
+    privacy:
+      'Iki kiganiro kiyoborwa n’umufasha ukoresha ikoranabuhanga, kandi ibyo muvuga birabikwa kugira ngo hacungwe gahunda zanyu. Mukomeje, muba mwemeye politiki yacu yo kubungabunga amakuru bwite iri ku rubuga rwacu.',
   },
   messaging: {
     textOnly: 'Mbabarira, nshobora gusoma ubutumwa bwanditse gusa. Andika icyo ukeneye.',
@@ -30,5 +32,7 @@ export const rw: LocalePack = {
     staffLeft: 'Umufasha arongera kubasubiza. Andika hano niba hari ikindi ukeneye.',
     closed:
       'Iki kiganiro cyafunzwe. Mushobora kongera kwandika igihe icyo ari cyo cyose mugatangira ikindi.',
+    privacyNotice:
+      'Muri kuvugana n’umufasha w’ikoranabuhanga ushinzwe gahunda. Ubutumwa bwanyu burabikwa kugira ngo hacungwe gahunda zanyu. Mukomeje, muba mwemeye politiki yacu yo kubungabunga amakuru bwite: {url}',
   },
 };

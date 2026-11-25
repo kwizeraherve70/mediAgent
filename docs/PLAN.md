@@ -17,7 +17,8 @@ An AI-powered appointment booking and patient communication platform for hospita
 | 8 · WhatsApp                 | ✅ Built (2026-11-24) with fakes; Meta setup pending |
 | 9 · Voice (Vapi)             | ✅ Built (2026-11-24); first real call pending       |
 | 10 · Reports                 | ✅ Built (2026-11-25)                                |
-| 11–12                        | Not started                                          |
+| 11 · Hardening & compliance  | ✅ Built (2026-11-25); legal texts pending           |
+| 12                           | Not started                                          |
 
 Day-to-day detail lives in `context/progress-tracker.md`.
 

@@ -7,6 +7,7 @@ describe('patients (staff)', () => {
   it('reception registers a patient who can then be booked', async () => {
     const f = await bookingFixture();
     const res = await f.reception.post(`${f.base}/patients`, {
+      privacyConsent: true,
       email: '  Walk.In@Example.TEST ',
       phone: '+250788300001',
       fullName: 'Walk In',
@@ -36,6 +37,7 @@ describe('patients (staff)', () => {
   it('refuses a duplicate email and points to the existing record', async () => {
     const f = await bookingFixture();
     const res = await f.reception.post(`${f.base}/patients`, {
+      privacyConsent: true,
       email: 'PETER@patient.test',
       fullName: 'Someone Else',
     });
@@ -47,13 +49,17 @@ describe('patients (staff)', () => {
   it('allows a shared phone and a patient with no email, but needs some contact', async () => {
     const f = await bookingFixture();
     const relative = await f.reception.post(`${f.base}/patients`, {
+      privacyConsent: true,
       phone: f.patient.phoneE164,
       fullName: 'Peter’s Mother',
     });
     expect(relative.status).toBe(201);
     expect(relative.body).toMatchObject({ email: null, phone: f.patient.phoneE164 });
 
-    const nothing = await f.reception.post(`${f.base}/patients`, { fullName: 'No Contact' });
+    const nothing = await f.reception.post(`${f.base}/patients`, {
+      privacyConsent: true,
+      fullName: 'No Contact',
+    });
     expect(nothing.status).toBe(400);
     const cleared = await f.reception.patch(`${f.base}/patients/${relative.body.id}`, {
       phone: null,
@@ -69,6 +75,7 @@ describe('patients (staff)', () => {
       data: { hospitalPatientId: 'CC-1' },
     });
     const created = await f.reception.post(`${f.base}/patients`, {
+      privacyConsent: true,
       phone: '+250788300020',
       fullName: 'New Person',
       hospitalPatientId: 'CC-1',
@@ -157,8 +164,13 @@ describe('patients (staff)', () => {
     expect((await f.doctorClient.get(`${f.base}/patients`)).status).toBe(200);
     expect((await f.doctorClient.get(`${f.base}/patients/${f.patient.id}`)).status).toBe(200);
     expect(
-      (await f.doctorClient.post(`${f.base}/patients`, { email: 'x@y.test', fullName: 'X Y' }))
-        .status,
+      (
+        await f.doctorClient.post(`${f.base}/patients`, {
+          privacyConsent: true,
+          email: 'x@y.test',
+          fullName: 'X Y',
+        })
+      ).status,
     ).toBe(403);
     expect(
       (await f.doctorClient.patch(`${f.base}/patients/${f.patient.id}`, { fullName: 'X Y' }))

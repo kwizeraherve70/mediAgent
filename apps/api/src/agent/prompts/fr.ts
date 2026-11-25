@@ -20,6 +20,8 @@ export const fr: LocalePack = {
     transferring: 'Je vous mets en relation avec notre accueil. Merci de rester en ligne.',
     callback: 'Un réceptionniste vous rappellera sur ce numéro dès que possible.',
     goodbye: 'Merci de votre appel. Au revoir.',
+    privacy:
+      'Cet appel est traité par un assistant automatique et vos propos sont conservés pour gérer vos rendez-vous. En continuant, vous acceptez notre politique de confidentialité, disponible sur notre site.',
   },
   messaging: {
     textOnly: 'Désolé, je ne peux lire que les messages écrits. Merci d’écrire votre demande.',
@@ -29,5 +31,7 @@ export const fr: LocalePack = {
     staffJoined: 'Un réceptionniste a rejoint la conversation.',
     staffLeft: 'L’assistant vous répond de nouveau. Écrivez ici si vous avez besoin d’autre chose.',
     closed: 'Cette conversation est fermée. Écrivez à tout moment pour en commencer une nouvelle.',
+    privacyNotice:
+      'Vous échangez avec un assistant de rendez-vous automatique. Vos messages sont conservés pour gérer vos rendez-vous. En continuant, vous acceptez notre politique de confidentialité : {url}',
   },
 };

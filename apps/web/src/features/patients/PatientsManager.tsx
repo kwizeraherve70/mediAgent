@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { PatientDto } from '@mediagent/shared';
 
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
+import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog } from '@/components/ui/Dialog';
@@ -15,6 +16,7 @@ import { Table, Td, Th } from '@/components/ui/Table';
 import { Link } from '@/i18n/navigation';
 
 import { usePatients } from './api';
+import { PatientDataRights } from './PatientDataRights';
 import { PatientForm } from './PatientForm';
 import { useDebouncedValue } from './useDebouncedValue';
 
@@ -80,7 +82,9 @@ export function PatientsManager() {
             <tbody>
               {list.data.map((p) => (
                 <tr key={p.id}>
-                  <Td className="font-medium">{p.fullName ?? t('noName')}</Td>
+                  <Td className="font-medium">
+                    {p.erased ? <Badge>{t('erased')}</Badge> : (p.fullName ?? t('noName'))}
+                  </Td>
                   <Td className="break-all">
                     {p.email ?? <span className="text-ink-muted">{t('noEmail')}</span>}
                   </Td>
@@ -123,6 +127,9 @@ export function PatientsManager() {
               setQuery(phone);
             }}
           />
+        )}
+        {editing !== null && editing !== 'new' && (
+          <PatientDataRights patient={editing} onErased={() => setEditing(null)} />
         )}
       </Dialog>
     </div>

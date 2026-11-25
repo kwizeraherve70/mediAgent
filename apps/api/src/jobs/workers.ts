@@ -13,6 +13,7 @@ import type { Logger } from '@/lib/logger';
 import type { NotificationDelivery } from '@/modules/notifications/delivery.service';
 import type { createNotificationDispatcher } from '@/modules/notifications/dispatch.service';
 import type { OutboxRelay } from '@/modules/notifications/relay.service';
+import type { RetentionService } from '@/modules/retention/service';
 
 import { deleteExpiredHolds } from './expire-holds';
 
@@ -30,6 +31,8 @@ export interface WorkerDeps {
   /** Intervals of the repeatable jobs. Tests shrink them. */
   relayEveryMs?: number;
   sweepEveryMs?: number;
+  /** Nightly data retention (Phase 11). */
+  retention?: RetentionService;
 }
 
 const MAX_BACKOFF_MS = 30 * 60_000;
@@ -74,6 +77,7 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
     MAINTENANCE_QUEUE,
     async (job: Job) => {
       if (job.name === 'relay') return deps.relay.relayPending();
+      if (job.name === 'retention') return deps.retention?.apply() ?? null;
       if (job.name === 'sweep') {
         const holds = await deleteExpiredHolds(deps.prisma, deps.clock());
         const notifications = await deps.dispatcher.sweep();
@@ -104,6 +108,14 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
     { every: deps.relayEveryMs ?? 15_000 },
     { name: 'relay' },
   );
+  if (deps.retention) {
+    // Every night at 02:30 Kigali time, when clinics are quiet.
+    await deps.queues.maintenance.upsertJobScheduler(
+      'retention',
+      { pattern: '30 2 * * *', tz: 'Africa/Kigali' },
+      { name: 'retention' },
+    );
+  }
   await deps.queues.maintenance.upsertJobScheduler(
     'sweep',
     { every: deps.sweepEveryMs ?? 60_000 },

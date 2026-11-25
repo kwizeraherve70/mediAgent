@@ -13,7 +13,7 @@ import { useFieldError } from '@/components/common/useFieldError';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
-import { Input, Select } from '@/components/ui/Input';
+import { Checkbox, Input, Select } from '@/components/ui/Input';
 import { ApiError } from '@/lib/api/client';
 
 import { useCreatePatient, useUpdatePatient } from './api';
@@ -25,6 +25,8 @@ const formSchema = z
     phone: z.union([z.literal(''), phoneE164Schema]),
     locale: z.enum(LOCALES),
     hospitalPatientId: z.string().trim().max(64),
+    /** New patients only: reception confirms they agreed to the privacy notice. */
+    privacyConsent: z.boolean(),
   })
   // Same rule as the API: some way to reach the patient. Email is what messages go to.
   .refine((p) => Boolean(p.email || p.phone), { path: ['email'], message: 'contact' });
@@ -57,12 +59,17 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
       phone: patient?.phone ?? '',
       locale: patient?.locale ?? 'rw',
       hospitalPatientId: patient?.hospitalPatientId ?? '',
+      privacyConsent: false,
     },
   });
   const { errors, isSubmitting } = form.formState;
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const onSubmit = form.handleSubmit(async ({ privacyConsent, ...values }) => {
     setError(null);
+    if (!patient && !privacyConsent) {
+      form.setError('privacyConsent', { message: t('privacyConsentRequired') });
+      return;
+    }
     try {
       const body = {
         ...values,
@@ -70,7 +77,11 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
         phone: values.phone || null,
         hospitalPatientId: values.hospitalPatientId || null,
       };
-      onSaved(patient ? await update.mutateAsync(body) : await create.mutateAsync(body));
+      onSaved(
+        patient
+          ? await update.mutateAsync(body)
+          : await create.mutateAsync({ ...body, privacyConsent: true }),
+      );
     } catch (err) {
       setError(err);
     }
@@ -152,6 +163,15 @@ export function PatientForm({ patient, onSaved, onExists }: PatientFormProps) {
           </Select>
         </Field>
       </div>
+      {!patient && (
+        <Checkbox
+          id="patient-privacyConsent"
+          label={t('privacyConsent')}
+          hint={errors.privacyConsent?.message ?? t('privacyConsentHint')}
+          aria-invalid={errors.privacyConsent ? true : undefined}
+          {...form.register('privacyConsent')}
+        />
+      )}
       <div>
         <Button type="submit" loading={isSubmitting}>
           {patient ? tCommon('actions.save') : t('create')}

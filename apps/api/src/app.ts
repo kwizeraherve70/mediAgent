@@ -4,12 +4,14 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 
-import { errorHandler } from '@/middleware/error-handler';
+import { createErrorHandler } from '@/middleware/error-handler';
 import { notFound } from '@/middleware/not-found';
 import { createApiRouter, type ApiRouterDeps } from '@/routes';
 
 export interface AppDeps extends ApiRouterDeps {
   corsOrigins: string[];
+  /** Unexpected errors (500s) also go here — Sentry when configured. */
+  reportError?: (err: unknown) => void;
 }
 
 /** Builds the Express app from injected dependencies. No I/O happens here. */
@@ -33,7 +35,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/v1', createApiRouter(deps));
 
   app.use(notFound);
-  app.use(errorHandler);
+  app.use(createErrorHandler(deps.reportError));
 
   return app;
 }

@@ -122,39 +122,46 @@ enum MessageRole {
 
 /// A hospital, clinic, or independent practice — the tenant.
 model Hospital {
-  id                    String   @id @default(uuid(7)) @db.Uuid
-  slug                  String   @unique
-  name                  String
-  address               String?
-  phone                 String?
-  email                 String?
-  timezone              String   @default("Africa/Kigali")
-  defaultLocale         Locale   @default(en) @map("default_locale")
+  id                        String   @id @default(uuid(7)) @db.Uuid
+  slug                      String   @unique
+  name                      String
+  address                   String?
+  phone                     String?
+  email                     String?
+  timezone                  String   @default("Africa/Kigali")
+  defaultLocale             Locale   @default(en) @map("default_locale")
   /// The hospital's own WhatsApp Business number (Meta's phone number id); incoming WhatsApp
   /// messages are routed to the hospital by it. Null = no WhatsApp channel.
-  whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id")
+  whatsappPhoneNumberId     String?  @unique @map("whatsapp_phone_number_id")
   /// Vapi's id of the hospital's phone line; incoming calls are routed to the hospital by it.
-  vapiPhoneNumberId     String?  @unique @map("vapi_phone_number_id")
+  vapiPhoneNumberId         String?  @unique @map("vapi_phone_number_id")
   /// Where the voice assistant transfers a caller who needs a person (E.164). Null = callback.
-  voiceTransferNumber   String?  @map("voice_transfer_number")
-  isActive              Boolean  @default(true) @map("is_active")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  voiceTransferNumber       String?  @map("voice_transfer_number")
+  /// Data retention (Law No. 058/2021), applied nightly. Placeholders until legal confirms:
+  /// assistant conversations 12 months after their last message, notification log 12 months,
+  /// audit log 24 months. Appointments and patients are kept until an erasure request.
+  chatRetentionDays         Int      @default(365) @map("chat_retention_days")
+  notificationRetentionDays Int      @default(365) @map("notification_retention_days")
+  auditRetentionDays        Int      @default(730) @map("audit_retention_days")
+  isActive                  Boolean  @default(true) @map("is_active")
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships    Membership[]
-  patients       Patient[]
-  otpCodes       OtpCode[]
-  auditLogs      AuditLog[]
-  departments    Department[]
-  doctors        Doctor[]
-  operatingHours OperatingHours[]
-  holidays       Holiday[]
-  bookingPolicy  BookingPolicy?
-  appointments   Appointment[]
-  outboxEvents   OutboxEvent[]
-  notifications  Notification[]
-  conversations  Conversation[]
-  messages       Message[]
+  memberships     Membership[]
+  patients        Patient[]
+  otpCodes        OtpCode[]
+  auditLogs       AuditLog[]
+  departments     Department[]
+  doctors         Doctor[]
+  operatingHours  OperatingHours[]
+  holidays        Holiday[]
+  bookingPolicy   BookingPolicy?
+  appointments    Appointment[]
+  outboxEvents    OutboxEvent[]
+  notifications   Notification[]
+  conversations   Conversation[]
+  messages        Message[]
+  patientConsents PatientConsent[]
 
   @@map("hospitals")
 }
@@ -231,33 +238,40 @@ model UserToken {
 /// A patient of one hospital. Identified by phone (E.164) within that hospital.
 /// No medical records (Invariant 9). `fullName` is collected before the first booking.
 model Patient {
-  id                String         @id @default(uuid(7)) @db.Uuid
-  hospitalId        String         @map("hospital_id") @db.Uuid
+  id                    String         @id @default(uuid(7)) @db.Uuid
+  hospitalId            String         @map("hospital_id") @db.Uuid
   /// Lowercase. The patient's login and the address all notifications go to. Optional only for
   /// patients registered by reception without an email (they get no messages).
-  email             String?
-  phoneE164         String?        @map("phone_e164")
-  fullName          String?        @map("full_name")
-  dateOfBirth       DateTime?      @map("date_of_birth") @db.Date
+  email                 String?
+  phoneE164             String?        @map("phone_e164")
+  fullName              String?        @map("full_name")
+  dateOfBirth           DateTime?      @map("date_of_birth") @db.Date
   /// WHATSAPP for patients who came through WhatsApp: their notifications go there (templates).
-  preferredChannel  ContactChannel @default(EMAIL) @map("preferred_channel")
+  preferredChannel      ContactChannel @default(EMAIL) @map("preferred_channel")
   /// First time the patient wrote to the hospital on WhatsApp from `phoneE164` (their opt-in for
   /// WhatsApp notifications). Null = never on WhatsApp.
-  whatsappOptInAt   DateTime?      @map("whatsapp_opt_in_at") @db.Timestamptz(3)
+  whatsappOptInAt       DateTime?      @map("whatsapp_opt_in_at") @db.Timestamptz(3)
   /// WhatsApp's business-scoped user id (BSUID) of a patient who wrote with a username and no
   /// visible number; set when reception links the chat. WhatsApp messages can go to it.
-  whatsappUserId    String?        @map("whatsapp_user_id")
-  locale            Locale         @default(en)
-  hospitalPatientId String?        @map("hospital_patient_id")
-  emailVerifiedAt   DateTime?      @map("email_verified_at") @db.Timestamptz(3)
-  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  whatsappUserId        String?        @map("whatsapp_user_id")
+  /// The privacy notice version the patient last agreed to, and when (Law No. 058/2021).
+  /// History in PatientConsent.
+  privacyConsentVersion String?        @map("privacy_consent_version")
+  privacyConsentAt      DateTime?      @map("privacy_consent_at") @db.Timestamptz(3)
+  /// Erased on the patient's request: name and contacts removed; the row stays for statistics.
+  erasedAt              DateTime?      @map("erased_at") @db.Timestamptz(3)
+  locale                Locale         @default(en)
+  hospitalPatientId     String?        @map("hospital_patient_id")
+  emailVerifiedAt       DateTime?      @map("email_verified_at") @db.Timestamptz(3)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  hospital      Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  hospital      Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   refreshTokens RefreshToken[]
   appointments  Appointment[]
   notifications Notification[]
   conversations Conversation[]
+  consents      PatientConsent[]
 
   @@unique([hospitalId, email])
   @@unique([hospitalId, hospitalPatientId])
@@ -617,6 +631,9 @@ model Conversation {
   contactUserId        String?             @map("contact_user_id")
   /// Voice: Vapi's call id. One conversation per call.
   externalCallId       String?             @unique @map("external_call_id")
+  /// WhatsApp: when the privacy notice was sent in this conversation (writing again after it
+  /// counts as consent).
+  privacyNoticeAt      DateTime?           @map("privacy_notice_at") @db.Timestamptz(3)
   /// Last message from the patient. WhatsApp only allows free-form replies within 24 hours of it.
   lastPatientMessageAt DateTime?           @map("last_patient_message_at") @db.Timestamptz(3)
   /// SHA-256 of the secret the visitor's browser holds for a web chat; proves ownership before
@@ -692,4 +709,23 @@ model WhatsAppFailedStatus {
   receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
 
   @@map("whatsapp_failed_statuses")
+}
+
+/// Each time a patient agreed to the privacy notice: version, channel, and who recorded it (a
+/// receptionist for walk-ins). Kept as evidence of consent (Law No. 058/2021).
+model PatientConsent {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  hospitalId       String   @map("hospital_id") @db.Uuid
+  patientId        String   @map("patient_id") @db.Uuid
+  version          String
+  /// WEB, WHATSAPP, VOICE or RECEPTION.
+  channel          String
+  recordedByUserId String?  @map("recorded_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  patient  Patient  @relation(fields: [patientId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+
+  @@index([hospitalId, patientId, createdAt])
+  @@map("patient_consents")
 }

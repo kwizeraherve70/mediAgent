@@ -161,7 +161,16 @@ export function ChatPage() {
           </div>
         </>
       )}
-      <p className="text-xs text-ink-muted">{t('disclaimer')}</p>
+      <p className="text-xs text-ink-muted">
+        {t('disclaimer')}{' '}
+        {t.rich('privacyLine', {
+          link: (chunks) => (
+            <Link href="/privacy" target="_blank" className="underline underline-offset-2">
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
     </div>
   );
 }

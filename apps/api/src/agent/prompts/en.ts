@@ -19,6 +19,8 @@ export const en: LocalePack = {
     transferring: 'I am connecting you to our reception now. Please stay on the line.',
     callback: 'A receptionist will call you back on this number as soon as possible.',
     goodbye: 'Thank you for calling. Goodbye.',
+    privacy:
+      'This call is handled by an automated assistant, and what you say is stored to manage your appointments. By continuing, you agree to our privacy notice, which is on our website.',
   },
   messaging: {
     textOnly: 'Sorry, I can only read text messages. Please write your request.',
@@ -28,5 +30,7 @@ export const en: LocalePack = {
     staffJoined: 'A receptionist has joined this chat.',
     staffLeft: 'The assistant is answering again. Write here if you need anything else.',
     closed: 'This chat is closed. Write again any time to start a new one.',
+    privacyNotice:
+      'You are chatting with an automated appointment assistant. Your messages are stored to manage your appointments. By continuing, you agree to our privacy notice: {url}',
   },
 };

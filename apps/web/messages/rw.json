@@ -104,7 +104,10 @@
     "CONVERSATION_OWNED": "Iki kiganiro ni icy’undi muntu. Mutangire ikindi.",
     "VISITOR_TOKEN_REQUIRED": "Iki kiganiro cyarangiye. Mutangire ikindi.",
     "CHAT_FAILED": "Habaye ikibazo. Mwongere mugerageze.",
-    "MESSAGE_EMPTY": "Mwandike ubutumwa."
+    "MESSAGE_EMPTY": "Mwandike ubutumwa.",
+    "CONSENT_REQUIRED": "Kanda “Nemeye” kuri politiki yo kubungabunga amakuru bwite kugira ngo ukomeze.",
+    "PATIENT_HAS_UPCOMING": "Banza uhagarike gahunda ziri imbere z’uyu murwayi mbere yo gusiba amakuru ye.",
+    "PATIENT_ERASED": "Amakuru y’uyu murwayi yasibwe."
   },
   "weekdays": {
     "1": "Kuwa mbere",
@@ -244,7 +247,15 @@
       "vapiNumberIdHint": "Iboneka ku rubuga rwa Vapi (Phone Numbers). Bireke ubusa kugira ngo uhagarike umufasha wa telefoni.",
       "vapiNumberIdInvalid": "Koresha nimero iranga igaragara muri Vapi.",
       "voiceTransferNumber": "Nimero yo kwakira abarwayi yo kohererezaho",
-      "voiceTransferNumberHint": "Umufasha wa telefoni yohereza hano abahamagaye bakeneye umuntu (urugero +2507…). Nibiba ubusa, abakira abarwayi bazabahamagara."
+      "voiceTransferNumberHint": "Umufasha wa telefoni yohereza hano abahamagaye bakeneye umuntu (urugero +2507…). Nibiba ubusa, abakira abarwayi bazabahamagara.",
+      "retention": {
+        "title": "Igihe amakuru abikwa (iminsi)",
+        "hint": "Asibwa buri joro amaze igihe kirenze iki. Gahunda n’amadosiye y’abarwayi bibikwa kugeza umurwayi asabye ko bisibwa. [Ibihe bigomba kwemezwa n’umunyamategeko]",
+        "chatRetentionDays": "Ibiganiro n’umufasha",
+        "notificationRetentionDays": "Urutonde rw’ubutumwa",
+        "auditRetentionDays": "Igitabo cy’ibikorwa",
+        "invalid": "Hagati y’iminsi 30 na 3.650."
+      }
     },
     "departments": {
       "title": "Serivisi",
@@ -390,7 +401,8 @@
     "saveName": "Bika ukomeze",
     "email": "Aderesi ya imeli",
     "emailHint": "Tuzakoherereza kode y'imibare 6 kuri imeli.",
-    "changeEmail": "Koresha indi imeli"
+    "changeEmail": "Koresha indi imeli",
+    "privacyConsent": "Nemeye <link>politiki yo kubungabunga amakuru bwite</link>: amakuru yanjye n’ubutumwa bwanjye birabikwa kugira ngo hacungwe gahunda zanjye."
   },
   "slots": {
     "none": "Nta saha zihari mu minsi {days} iri imbere. Gerageza undi muganga cyangwa uhamagare ibitaro.",
@@ -547,9 +559,23 @@
       "create": "Andika umurwayi",
       "findExisting": "Mushakishe",
       "emailHint": "Ubutumwa bwemeza gahunda n'ibibutsa byoherezwa hano. Udafite imeli nta butumwa abona.",
-      "contactRequired": "Tanga imeli cyangwa nimero ya telefoni."
+      "contactRequired": "Tanga imeli cyangwa nimero ya telefoni.",
+      "privacyConsent": "Umurwayi yemeye politiki yo kubungabunga amakuru bwite",
+      "privacyConsentHint": "Musomere cyangwa umusobanurire politiki (iri ku rubuga rwo gufata gahunda rw’ibitaro) kandi ukande gusa niba ayemeye.",
+      "privacyConsentRequired": "Umurwayi agomba kwemera politiki yo kubungabunga amakuru bwite mbere yo kwandikwa."
     },
-    "noEmail": "Nta imeli"
+    "noEmail": "Nta imeli",
+    "erased": "Amakuru yasibwe",
+    "rights": {
+      "title": "Amakuru y’umurwayi",
+      "consentGiven": "Yemeye politiki yo kubungabunga amakuru bwite ku wa {when}.",
+      "consentMissing": "Ntaremera politiki yo kubungabunga amakuru bwite iriho.",
+      "download": "Kuramo amakuru",
+      "erase": "Siba amakuru",
+      "eraseWarning": "Ibi bisiba burundu izina, aho umurwayi aboneka n’ibiganiro bye. Gahunda zisigara nta zina, ku mpamvu z’imibare. Gahunda ziri imbere zigomba kubanza guhagarikwa.",
+      "eraseConfirm": "Yego, siba amakuru y’uyu murwayi",
+      "cancel": "Reka"
+    }
   },
   "reception": {
     "board": {
@@ -688,7 +714,8 @@
       "STAFF_JOINED": "Umwakira-bashyitsi yinjiye mu kiganiro.",
       "STAFF_LEFT": "Umufasha arongera gusubiza.",
       "CLOSED": "Iki kiganiro cyafunzwe."
-    }
+    },
+    "privacyLine": "Ubutumwa burabikwa kugira ngo hacungwe gahunda zanyu: reba <link>politiki yo kubungabunga amakuru bwite</link>."
   },
   "inbox": {
     "viewsLabel": "Erekana ibiganiro",
@@ -866,6 +893,35 @@
       "4": "Gan",
       "5": "Gnd",
       "6": "Cyu"
+    }
+  },
+  "privacy": {
+    "title": "Politiki yo kubungabunga amakuru bwite",
+    "version": "Verisiyo 2026-11-25 (umushinga)",
+    "draftNotice": "[Inyandiko igomba kwemezwa n’umunyamategeko hakurikijwe Itegeko n° 058/2021] Uru rupapuro rusobanura ibyo sisitemu ikora; inyandiko ya nyuma iracyategereje kwemezwa.",
+    "who": {
+      "title": "Ushinzwe amakuru",
+      "body": "Ibitaro mufatiraho gahunda ni byo bishinzwe amakuru yanyu. MediAgent AI ikoresha sisitemu yo gufata gahunda mu izina ryabyo.\n[Izina, aderesi n’ushinzwe kurinda amakuru by’ibitaro bigomba kwemezwa]"
+    },
+    "data": {
+      "title": "Ibyo tubika",
+      "body": "Izina ryanyu, imeri, nimero ya telefoni, ururimi mukunda, gahunda zanyu, n’ubutumwa mwandikirana n’umufasha kuri murandasi, WhatsApp cyangwa telefoni. Ntitubika amadosiye y’ubuvuzi."
+    },
+    "why": {
+      "title": "Impamvu",
+      "body": "Kugira ngo dufate, duhindure kandi tubibutse gahunda zanyu, no gufasha abakira abarwayi kubafasha igihe umufasha atabishoboye."
+    },
+    "keep": {
+      "title": "Igihe tubibika",
+      "body": "Ibiganiro n’umufasha bisibwa nyuma y’amezi 12 uhereye ku butumwa bwa nyuma. Urutonde rw’ubutumwa rubikwa amezi 12. Gahunda n’idosiye yanyu bibikwa kugeza musabye ko bisibwa.\n[Igihe cyo kubika kigomba kwemezwa]"
+    },
+    "rights": {
+      "title": "Uburenganzira bwanyu",
+      "body": "Mushobora gusaba kopi y’amakuru yanyu, kuyakosora cyangwa kuyasiba. Mubaze abakira abarwayi cyangwa mukoreshe aho mutwandikira hepfo."
+    },
+    "contact": {
+      "title": "Aho mutwandikira",
+      "body": "[Ushinzwe kurinda amakuru agomba kwemezwa]"
     }
   }
 }

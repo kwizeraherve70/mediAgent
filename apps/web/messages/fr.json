@@ -104,7 +104,10 @@
     "CONVERSATION_OWNED": "Cette discussion appartient à quelqu’un d’autre. Veuillez en commencer une nouvelle.",
     "VISITOR_TOKEN_REQUIRED": "Cette discussion est terminée. Veuillez en commencer une nouvelle.",
     "CHAT_FAILED": "Un problème est survenu. Veuillez réessayer.",
-    "MESSAGE_EMPTY": "Veuillez écrire un message."
+    "MESSAGE_EMPTY": "Veuillez écrire un message.",
+    "CONSENT_REQUIRED": "Cochez « J’accepte » la politique de confidentialité pour continuer.",
+    "PATIENT_HAS_UPCOMING": "Annulez les rendez-vous à venir de ce patient avant d’effacer ses données.",
+    "PATIENT_ERASED": "Les données de ce patient ont été effacées."
   },
   "weekdays": {
     "1": "Lundi",
@@ -244,7 +247,15 @@
       "vapiNumberIdHint": "Dans le tableau de bord Vapi (Phone Numbers). Laissez vide pour désactiver l’assistant téléphonique.",
       "vapiNumberIdInvalid": "Utilisez l’identifiant de numéro affiché dans Vapi.",
       "voiceTransferNumber": "Numéro de l’accueil pour les transferts",
-      "voiceTransferNumberHint": "L’assistant téléphonique transfère ici les appelants qui ont besoin d’une personne (format +2507…). Vide : l’accueil les rappelle."
+      "voiceTransferNumberHint": "L’assistant téléphonique transfère ici les appelants qui ont besoin d’une personne (format +2507…). Vide : l’accueil les rappelle.",
+      "retention": {
+        "title": "Conservation des données (jours)",
+        "hint": "Supprimées chaque nuit au-delà de cette durée. Les rendez-vous et dossiers patients sont conservés jusqu’à une demande d’effacement. [Durées à confirmer avec un juriste]",
+        "chatRetentionDays": "Conversations avec l’assistant",
+        "notificationRetentionDays": "Journal des messages",
+        "auditRetentionDays": "Journal d’audit",
+        "invalid": "Entre 30 et 3 650 jours."
+      }
     },
     "departments": {
       "title": "Services",
@@ -390,7 +401,8 @@
     "saveName": "Enregistrer et continuer",
     "email": "Adresse e-mail",
     "emailHint": "Nous vous enverrons un code à 6 chiffres par e-mail.",
-    "changeEmail": "Utiliser une autre adresse"
+    "changeEmail": "Utiliser une autre adresse",
+    "privacyConsent": "J’accepte la <link>politique de confidentialité</link> : mes informations et messages sont conservés pour gérer mes rendez-vous."
   },
   "slots": {
     "none": "Aucun créneau libre dans les {days} prochains jours. Essayez un autre médecin ou appelez l'hôpital.",
@@ -547,9 +559,23 @@
       "create": "Enregistrer le patient",
       "findExisting": "Le retrouver",
       "emailHint": "Les confirmations et rappels sont envoyés ici. Sans e-mail, le patient ne reçoit aucun message.",
-      "contactRequired": "Indiquez un e-mail ou un numéro de téléphone."
+      "contactRequired": "Indiquez un e-mail ou un numéro de téléphone.",
+      "privacyConsent": "Le patient accepte la politique de confidentialité",
+      "privacyConsentHint": "Lisez ou expliquez la politique au patient (elle est sur la page de réservation de l’hôpital) et cochez seulement s’il l’accepte.",
+      "privacyConsentRequired": "Le patient doit accepter la politique de confidentialité avant d’être enregistré."
     },
-    "noEmail": "Pas d'e-mail"
+    "noEmail": "Pas d'e-mail",
+    "erased": "Données effacées",
+    "rights": {
+      "title": "Données du patient",
+      "consentGiven": "A accepté la politique de confidentialité le {when}.",
+      "consentMissing": "N’a pas encore accepté la politique de confidentialité en vigueur.",
+      "download": "Télécharger les données",
+      "erase": "Effacer les données",
+      "eraseWarning": "Le nom, les coordonnées et les conversations du patient seront supprimés définitivement. Les rendez-vous restent, sans nom, pour les statistiques. Les rendez-vous à venir doivent d’abord être annulés.",
+      "eraseConfirm": "Oui, effacer les données de ce patient",
+      "cancel": "Annuler"
+    }
   },
   "reception": {
     "board": {
@@ -688,7 +714,8 @@
       "STAFF_JOINED": "Un réceptionniste a rejoint la conversation.",
       "STAFF_LEFT": "L'assistant répond de nouveau.",
       "CLOSED": "Cette conversation est fermée."
-    }
+    },
+    "privacyLine": "Les messages sont conservés pour gérer vos rendez-vous : voir la <link>politique de confidentialité</link>."
   },
   "inbox": {
     "viewsLabel": "Afficher les conversations",
@@ -866,6 +893,35 @@
       "4": "Ven",
       "5": "Sam",
       "6": "Dim"
+    }
+  },
+  "privacy": {
+    "title": "Politique de confidentialité",
+    "version": "Version 2026-11-25 (brouillon)",
+    "draftNotice": "[Texte à confirmer avec un juriste au titre de la loi n° 058/2021] Cette page décrit ce que fait le système ; la rédaction finale reste à approuver.",
+    "who": {
+      "title": "Qui est responsable",
+      "body": "L’hôpital auprès duquel vous prenez rendez-vous est responsable de vos données. MediAgent AI fait fonctionner le système de réservation pour son compte.\n[Nom, adresse et contact protection des données de l’hôpital à confirmer]"
+    },
+    "data": {
+      "title": "Ce que nous conservons",
+      "body": "Votre nom, adresse e-mail, numéro de téléphone, langue préférée, vos rendez-vous, et les messages échangés avec l’assistant sur le web, WhatsApp ou par téléphone. Nous ne conservons pas de dossier médical."
+    },
+    "why": {
+      "title": "Pourquoi",
+      "body": "Pour prendre, modifier et vous rappeler vos rendez-vous, et permettre à l’accueil de vous aider lorsque l’assistant ne le peut pas."
+    },
+    "keep": {
+      "title": "Combien de temps",
+      "body": "Les conversations avec l’assistant sont supprimées 12 mois après le dernier message. Les journaux de messages sont conservés 12 mois. Les rendez-vous et votre dossier patient sont conservés jusqu’à ce que vous demandiez leur effacement.\n[Durées de conservation à confirmer]"
+    },
+    "rights": {
+      "title": "Vos droits",
+      "body": "Vous pouvez demander une copie de vos données, leur rectification ou leur effacement. Adressez-vous à l’accueil ou au contact ci-dessous."
+    },
+    "contact": {
+      "title": "Contact",
+      "body": "[Contact protection des données à confirmer]"
     }
   }
 }

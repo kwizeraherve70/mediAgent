@@ -37,6 +37,9 @@ const formSchema = z.object({
       .trim()
       .regex(/^[A-Za-z0-9-]{8,100}$/),
   ]),
+  chatRetentionDays: z.number().int().min(30).max(3650),
+  notificationRetentionDays: z.number().int().min(30).max(3650),
+  auditRetentionDays: z.number().int().min(30).max(3650),
   voiceTransferNumber: z.union([
     z.literal(''),
     z
@@ -66,6 +69,9 @@ export function HospitalProfileForm({ hospital }: { hospital: HospitalDto }) {
       whatsappPhoneNumberId: hospital.whatsappPhoneNumberId ?? '',
       vapiPhoneNumberId: hospital.vapiPhoneNumberId ?? '',
       voiceTransferNumber: hospital.voiceTransferNumber ?? '',
+      chatRetentionDays: hospital.chatRetentionDays,
+      notificationRetentionDays: hospital.notificationRetentionDays,
+      auditRetentionDays: hospital.auditRetentionDays,
     },
   });
   const { errors } = form.formState;
@@ -142,6 +148,30 @@ export function HospitalProfileForm({ hospital }: { hospital: HospitalDto }) {
           >
             <Input type="tel" placeholder="+2507…" {...form.register('voiceTransferNumber')} />
           </Field>
+          <fieldset className="grid min-w-0 gap-4 sm:col-span-2 sm:grid-cols-3">
+            <legend className="mb-1 text-sm font-semibold text-ink sm:col-span-3">
+              {t('retention.title')}
+            </legend>
+            <p className="-mt-2 text-sm text-ink-muted sm:col-span-3">{t('retention.hint')}</p>
+            {(
+              ['chatRetentionDays', 'notificationRetentionDays', 'auditRetentionDays'] as const
+            ).map((name) => (
+              <Field
+                key={name}
+                id={name}
+                label={t(`retention.${name}`)}
+                error={errors[name] ? t('retention.invalid') : undefined}
+              >
+                <Input
+                  type="number"
+                  min={30}
+                  max={3650}
+                  inputMode="numeric"
+                  {...form.register(name, { valueAsNumber: true })}
+                />
+              </Field>
+            ))}
+          </fieldset>
           <dl className="grid gap-1 text-sm">
             <dt className="font-medium">{t('bookingLink')}</dt>
             <dd className="text-ink-muted">/h/{hospital.slug}</dd>

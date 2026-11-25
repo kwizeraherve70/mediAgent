@@ -523,6 +523,11 @@ export function createConversationsService(deps: {
     /** By id alone: for the voice LLM URL, whose signed token names only the conversation. */
     getById: (id: string) => prisma.conversation.findUnique({ where: { id } }),
 
+    /** The privacy notice was sent in this conversation. */
+    async markPrivacyNotice(hospitalId: string, id: string) {
+      await repo.update(hospitalId, id, { privacyNoticeAt: clock() });
+    },
+
     /** Notes the patient's spoken line (voice turns only; the time also counts as their last). */
     async markPatientSpoke(hospitalId: string, id: string) {
       await repo.update(hospitalId, id, { lastPatientMessageAt: clock() });

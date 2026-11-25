@@ -31,6 +31,8 @@ export interface VoiceLookups {
     phoneE164: string,
   ): Promise<{ id: string; fullName: string | null }[]>;
   patientName(hospitalId: string, patientId: string): Promise<string | null>;
+  /** Records the caller's consent to the privacy notice (idempotent). */
+  recordConsent(hospitalId: string, patientId: string): Promise<void>;
 }
 
 export interface VoiceConfig {
@@ -140,7 +142,8 @@ export function createVoiceChannel(deps: {
     const transfer = hospital.voiceTransferNumber;
     return {
       name: `${hospital.name} appointments`.slice(0, 40),
-      firstMessage: pack.voice.greeting.replace('{hospital}', hospital.name),
+      // The privacy notice is part of the greeting; staying on the line means agreeing.
+      firstMessage: `${pack.voice.greeting.replace('{hospital}', hospital.name)} ${pack.voice.privacy}`,
       firstMessageMode: 'assistant-speaks-first',
       endCallMessage: pack.voice.goodbye,
       silenceTimeoutSeconds: 30,
@@ -327,6 +330,8 @@ export function createVoiceChannel(deps: {
       await conversations.flagForReview(hospitalId, conversation.id, result.guardrail);
     }
     conversation = await conversations.getById(conversation.id);
+    // A caller confirmed by name heard the notice in the greeting and stayed: their consent.
+    if (conversation?.patientId) await lookups.recordConsent(hospitalId, conversation.patientId);
     const needsPerson = result.emergency || Boolean(result.ui.handoff);
     let spoken = forSpeech(result.reply);
     if (needsPerson && !transfer && !result.emergency && !/call (you )?back|rappel/i.test(spoken)) {

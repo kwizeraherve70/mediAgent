@@ -18,7 +18,9 @@
     "db:migrate": "pnpm --filter @mediagent/db db:migrate",
     "db:seed": "pnpm --filter @mediagent/db db:seed",
     "infra:up": "docker compose up -d",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "db:backup": "scripts/db-backup.sh",
+    "db:restore-check": "scripts/db-restore-check.sh"
   },
   "devDependencies": {
     "prettier": "^3.10.1",

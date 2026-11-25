@@ -96,6 +96,11 @@ const envSchema = z
     VAPI_TRANSCRIBER_PROVIDER: z.string().min(1).default('deepgram'),
     VAPI_TRANSCRIBER_MODEL: z.string().min(1).default('nova-3'),
     VAPI_TRANSCRIBER_LANGUAGE: z.string().min(1).default('multi'),
+    /** `off` disables every request limit — for local load tests only (refused in production). */
+    RATE_LIMITS: z.enum(['on', 'off']).default('on'),
+    /** Error reporting (Sentry), off without a DSN; personal data is scrubbed before sending. */
+    SENTRY_DSN: optionalSecret,
+    SENTRY_ENVIRONMENT: z.string().min(1).optional(),
     /**
      * Run the BullMQ workers (notifications, reminders, outbox relay, hold sweeper) inside the API
      * process. Set to false when they run separately with `pnpm --filter @mediagent/api worker`.
@@ -115,6 +120,10 @@ const envSchema = z
   .refine((env) => env.EMAIL_PROVIDER !== 'smtp' || env.SMTP_HOST, {
     path: ['SMTP_HOST'],
     message: 'SMTP_HOST is required when EMAIL_PROVIDER=smtp',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.RATE_LIMITS === 'on', {
+    path: ['RATE_LIMITS'],
+    message: 'Request limits cannot be switched off in production',
   })
   .refine((env) => env.WHATSAPP_PROVIDER !== 'cloud' || env.WHATSAPP_ACCESS_TOKEN, {
     path: ['WHATSAPP_ACCESS_TOKEN'],

@@ -61,6 +61,9 @@ export function createHospitalsService(deps: {
       whatsappPhoneNumberId: hospital.whatsappPhoneNumberId,
       vapiPhoneNumberId: hospital.vapiPhoneNumberId,
       voiceTransferNumber: hospital.voiceTransferNumber,
+      chatRetentionDays: hospital.chatRetentionDays,
+      notificationRetentionDays: hospital.notificationRetentionDays,
+      auditRetentionDays: hospital.auditRetentionDays,
     } satisfies HospitalDto;
   }
 
