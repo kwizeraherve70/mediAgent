@@ -52,6 +52,8 @@ import { createPatientsService } from '@/modules/patients/service';
 import { createPublicBookingRepo } from '@/modules/public-booking/repo';
 import { createPublicBookingRouter } from '@/modules/public-booking/routes';
 import { createPublicBookingService } from '@/modules/public-booking/service';
+import { createReportsRouter } from '@/modules/reports/routes';
+import { createReportsService } from '@/modules/reports/service';
 import { createStaffRouter } from '@/modules/staff/routes';
 import { createStaffService } from '@/modules/staff/service';
 import { createWhatsAppStatusesRepo } from '@/modules/whatsapp-statuses/repo';
@@ -183,6 +185,10 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   tenantRouter.use('/appointments', createAppointmentsRouter(appointments));
   tenantRouter.use('/patients', createPatientsRouter(patients));
   tenantRouter.use('/notifications', createNotificationsRouter(notifications));
+  tenantRouter.use(
+    '/reports',
+    createReportsRouter(createReportsService({ prisma: deps.prisma, clock: deps.clock })),
+  );
   tenantRouter.use(
     '/conversations',
     createConversationsRouter({

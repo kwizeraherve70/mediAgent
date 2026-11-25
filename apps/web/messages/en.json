@@ -180,7 +180,8 @@
       "patients": "Patients",
       "mySchedule": "My schedule",
       "notifications": "Messages",
-      "inbox": "Inbox"
+      "inbox": "Inbox",
+      "reports": "Reports"
     },
     "shell": {
       "openMenu": "Open menu",
@@ -355,6 +356,10 @@
       "cancelCutoffHint": "After this, patients must call the hospital to cancel.",
       "holdMinutes": "How long a slot is held while a patient confirms (minutes)",
       "holdHint": "Between 1 and 30."
+    },
+    "reports": {
+      "title": "Reports",
+      "description": "How bookings, the assistant and your doctors’ time are doing. Times are in the hospital’s time zone."
     }
   },
   "status": {
@@ -781,5 +786,86 @@
     "linkPatientTitle": "Who is this patient?",
     "whatsappUser": "WhatsApp user (no number shown)",
     "voiceNote": "This is a phone call. Callers who need a person are transferred to reception, or reception calls them back on their number."
+  },
+  "reports": {
+    "headline": "Key figures",
+    "noData": "Nothing in this period.",
+    "showTable": "Show as a table",
+    "item": "Item",
+    "bookings": "Bookings",
+    "conversations": "Conversations",
+    "appointments": "Appointments",
+    "period": "{from} to {to} ({zone})",
+    "range": {
+      "label": "Report period",
+      "presets": "Quick periods",
+      "lastDays": "Last {count} days",
+      "from": "From",
+      "to": "To",
+      "apply": "Show",
+      "order": "Choose a start date on or before the end date.",
+      "tooLong": "Choose at most {max} days."
+    },
+    "kpi": {
+      "bookings": "Bookings",
+      "cancelled": "{count, plural, =0 {none cancelled since} one {# cancelled since} other {# cancelled since}}",
+      "resolution": "Solved by the assistant",
+      "conversations": "of {count, plural, one {# conversation} other {# conversations}}",
+      "handoff": "Handed to a person",
+      "noShow": "No-show rate",
+      "unmarked": "{count, plural, =0 {all attendance recorded} one {# not recorded yet} other {# not recorded yet}}",
+      "utilization": "Doctor time booked"
+    },
+    "channels": {
+      "title": "Bookings by channel",
+      "definition": "Appointments booked or requested in the period, by where they were made. Reserved times that were never booked are not counted."
+    },
+    "assistant": {
+      "title": "Assistant conversations",
+      "definition": "Conversations started in the period. Solved: the assistant booked, moved or cancelled by itself. Handed over: a person was asked for or joined.",
+      "resolved": "Solved by the assistant",
+      "handedOver": "Handed to a person",
+      "other": "Other",
+      "reasons": "Still waiting for a person:"
+    },
+    "utilization": {
+      "title": "Doctor utilization",
+      "definition": "Booked time against the time each doctor’s schedule offered (working hours minus breaks, time off and holidays).",
+      "rate": "Booked",
+      "detail": "{booked} of {capacity} h"
+    },
+    "reminders": {
+      "title": "Reminders and no-shows",
+      "definition": "No-show rate of appointments in the period, with and without a reminder that reached the patient. Reminders sent: {sent}, failed: {failed}.",
+      "with": "With a reminder",
+      "without": "Without a reminder",
+      "detail": "{noShow} of {total} missed"
+    },
+    "peaks": {
+      "startTitle": "Busiest appointment hours",
+      "startDefinition": "Appointments by the hour they start.",
+      "weekdayTitle": "Busiest days",
+      "weekdayDefinition": "Appointments by weekday.",
+      "bookingTitle": "When patients book",
+      "bookingDefinition": "Bookings by the hour they were made — when patients contact you."
+    },
+    "weekdays": {
+      "0": "Monday",
+      "1": "Tuesday",
+      "2": "Wednesday",
+      "3": "Thursday",
+      "4": "Friday",
+      "5": "Saturday",
+      "6": "Sunday"
+    },
+    "weekdaysShort": {
+      "0": "Mon",
+      "1": "Tue",
+      "2": "Wed",
+      "3": "Thu",
+      "4": "Fri",
+      "5": "Sat",
+      "6": "Sun"
+    }
   }
 }

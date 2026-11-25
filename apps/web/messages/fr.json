@@ -180,7 +180,8 @@
       "patients": "Patients",
       "mySchedule": "Mon planning",
       "notifications": "Messages",
-      "inbox": "Messagerie"
+      "inbox": "Messagerie",
+      "reports": "Rapports"
     },
     "shell": {
       "openMenu": "Ouvrir le menu",
@@ -355,6 +356,10 @@
       "cancelCutoffHint": "Passé ce délai, les patients doivent appeler l'hôpital pour annuler.",
       "holdMinutes": "Durée de réservation temporaire d'un créneau pendant la confirmation (minutes)",
       "holdHint": "Entre 1 et 30."
+    },
+    "reports": {
+      "title": "Rapports",
+      "description": "L’activité des réservations, de l’assistant et du temps de vos médecins. Heures dans le fuseau de l’hôpital."
     }
   },
   "status": {
@@ -781,5 +786,86 @@
     "linkPatientTitle": "Qui est ce patient ?",
     "whatsappUser": "Utilisateur WhatsApp (numéro masqué)",
     "voiceNote": "Ceci est un appel téléphonique. Les appelants qui ont besoin d’une personne sont transférés à l’accueil, ou l’accueil les rappelle."
+  },
+  "reports": {
+    "headline": "Chiffres clés",
+    "noData": "Rien sur cette période.",
+    "showTable": "Afficher en tableau",
+    "item": "Élément",
+    "bookings": "Réservations",
+    "conversations": "Conversations",
+    "appointments": "Rendez-vous",
+    "period": "Du {from} au {to} ({zone})",
+    "range": {
+      "label": "Période du rapport",
+      "presets": "Périodes rapides",
+      "lastDays": "{count} derniers jours",
+      "from": "Du",
+      "to": "Au",
+      "apply": "Afficher",
+      "order": "Choisissez une date de début avant ou égale à la date de fin.",
+      "tooLong": "Choisissez au plus {max} jours."
+    },
+    "kpi": {
+      "bookings": "Réservations",
+      "cancelled": "{count, plural, =0 {aucune annulée depuis} one {# annulée depuis} other {# annulées depuis}}",
+      "resolution": "Résolues par l’assistant",
+      "conversations": "sur {count, plural, one {# conversation} other {# conversations}}",
+      "handoff": "Transmises à une personne",
+      "noShow": "Taux d’absence",
+      "unmarked": "{count, plural, =0 {présences toutes saisies} one {# non saisie} other {# non saisies}}",
+      "utilization": "Temps des médecins réservé"
+    },
+    "channels": {
+      "title": "Réservations par canal",
+      "definition": "Rendez-vous réservés ou demandés sur la période, selon l’endroit où ils ont été pris. Les créneaux réservés jamais confirmés ne comptent pas."
+    },
+    "assistant": {
+      "title": "Conversations avec l’assistant",
+      "definition": "Conversations commencées sur la période. Résolue : l’assistant a réservé, déplacé ou annulé seul. Transmise : une personne a été demandée ou est intervenue.",
+      "resolved": "Résolues par l’assistant",
+      "handedOver": "Transmises à une personne",
+      "other": "Autres",
+      "reasons": "En attente d’une personne :"
+    },
+    "utilization": {
+      "title": "Occupation des médecins",
+      "definition": "Temps réservé par rapport au temps offert par le planning de chaque médecin (heures de travail moins pauses, absences et jours fériés).",
+      "rate": "Réservé",
+      "detail": "{booked} h sur {capacity} h"
+    },
+    "reminders": {
+      "title": "Rappels et absences",
+      "definition": "Taux d’absence des rendez-vous de la période, avec et sans rappel reçu par le patient. Rappels envoyés : {sent}, échoués : {failed}.",
+      "with": "Avec rappel",
+      "without": "Sans rappel",
+      "detail": "{noShow} absences sur {total}"
+    },
+    "peaks": {
+      "startTitle": "Heures les plus chargées",
+      "startDefinition": "Rendez-vous par heure de début.",
+      "weekdayTitle": "Jours les plus chargés",
+      "weekdayDefinition": "Rendez-vous par jour de la semaine.",
+      "bookingTitle": "Quand les patients réservent",
+      "bookingDefinition": "Réservations par heure de prise — quand les patients vous contactent."
+    },
+    "weekdays": {
+      "0": "Lundi",
+      "1": "Mardi",
+      "2": "Mercredi",
+      "3": "Jeudi",
+      "4": "Vendredi",
+      "5": "Samedi",
+      "6": "Dimanche"
+    },
+    "weekdaysShort": {
+      "0": "Lun",
+      "1": "Mar",
+      "2": "Mer",
+      "3": "Jeu",
+      "4": "Ven",
+      "5": "Sam",
+      "6": "Dim"
+    }
   }
 }

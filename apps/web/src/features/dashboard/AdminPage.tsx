@@ -8,7 +8,14 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { RoleGate } from './RoleGate';
 
 type Section =
-  'overview' | 'hospital' | 'departments' | 'doctors' | 'staff' | 'holidays' | 'policies';
+  | 'overview'
+  | 'hospital'
+  | 'departments'
+  | 'doctors'
+  | 'staff'
+  | 'holidays'
+  | 'policies'
+  | 'reports';
 
 /** Admin page frame: role gate + translated title and description for the section. */
 export function AdminPage({ section, children }: { section: Section; children: ReactNode }) {

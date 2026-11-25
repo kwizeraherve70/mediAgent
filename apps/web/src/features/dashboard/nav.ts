@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -33,7 +34,8 @@ export interface NavItem {
     | 'notifications'
     | 'inbox'
     | 'mySchedule'
-    | 'myAvailability';
+    | 'myAvailability'
+    | 'reports';
   icon: LucideIcon;
 }
 
@@ -47,6 +49,7 @@ const desk: NavItem[] = [
 
 const admin: NavItem[] = [
   { href: '/dashboard/admin', labelKey: 'overview', icon: LayoutDashboard },
+  { href: '/dashboard/admin/reports', labelKey: 'reports', icon: BarChart3 },
   ...desk,
   { href: '/dashboard/admin/hospital', labelKey: 'hospital', icon: Building2 },
   { href: '/dashboard/admin/departments', labelKey: 'departments', icon: Layers },

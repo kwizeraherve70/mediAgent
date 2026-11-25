@@ -10,3 +10,4 @@ export * from './hospital';
 export * from './inbox';
 export * from './notifications';
 export * from './patients';
+export * from './reports';

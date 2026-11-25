@@ -72,7 +72,7 @@ apps/
         ├── modules/<module>/    routes.ts, controller.ts, service.ts, repo.ts
         │                        health, audit, auth, hospitals, staff, departments, doctors, availability, appointments,
         │                        patients, public-booking, notifications, conversations (service, repo, staff inbox routes + SSE, events.ts = live-change bus port) (built);
-        │                        reports (planned)
+        │                        reports (built: one admin report per period; repo = scoped aggregate queries, service = definitions + capacity via the availability engine)
         │                        notifications/: events.ts (outbox writes), planner.ts (pure: event → messages + reminders,
         │                        relevance at send time), templates.ts (en/rw/fr), relay / delivery / dispatch services,
         │                        queue.ts (port), plus the staff log routes
@@ -157,20 +157,20 @@ Statuses: `HELD → PENDING → CONFIRMED → COMPLETED | NO_SHOW`, and `CANCELL
 
 ## Routing Model
 
-| Path (under `/[locale]`)                                                                                                                        | Screen                                 | Auth                         |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------- |
-| `/`                                                                                                                                             | Placeholder platform landing (Phase 0) | public                       |
-| `/h/[slug]`                                                                                                                                     | Hospital booking page                  | public                       |
-| `/h/[slug]/chat`                                                                                                                                | AI chat                                | public; code before booking  |
-| `/h/[slug]/book`                                                                                                                                | Manual booking (email code inline)     | public; code before the hold |
-| `/h/[slug]/appointments`                                                                                                                        | My appointments (email sign-in inline) | patient (of that hospital)   |
-| `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/accept-invitation`                                                          | Staff auth                             | public                       |
-| `/dashboard`                                                                                                                                    | Redirects by role                      | staff                        |
-| `/dashboard/admin` (overview), `/dashboard/admin/{hospital,departments,doctors,doctors/[doctorId],staff,holidays,policies}` (reports: Phase 10) | Admin                                  | HOSPITAL_ADMIN               |
-| `/dashboard/reception` (day board), `/dashboard/reception/{inbox,book,patients,notifications}` (built)                                          | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
-| `/dashboard/doctor` (my schedule: requests + day board), `/dashboard/doctor/availability` (built)                                               | Doctor                                 | DOCTOR                       |
-| `/platform/*`                                                                                                                                   | Super admin                            | SUPER_ADMIN                  |
-| `*`                                                                                                                                             | NotFound                               |                              |
+| Path (under `/[locale]`)                                                                                                            | Screen                                 | Auth                         |
+| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------- |
+| `/`                                                                                                                                 | Placeholder platform landing (Phase 0) | public                       |
+| `/h/[slug]`                                                                                                                         | Hospital booking page                  | public                       |
+| `/h/[slug]/chat`                                                                                                                    | AI chat                                | public; code before booking  |
+| `/h/[slug]/book`                                                                                                                    | Manual booking (email code inline)     | public; code before the hold |
+| `/h/[slug]/appointments`                                                                                                            | My appointments (email sign-in inline) | patient (of that hospital)   |
+| `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/accept-invitation`                                              | Staff auth                             | public                       |
+| `/dashboard`                                                                                                                        | Redirects by role                      | staff                        |
+| `/dashboard/admin` (overview), `/dashboard/admin/{reports,hospital,departments,doctors,doctors/[doctorId],staff,holidays,policies}` | Admin                                  | HOSPITAL_ADMIN               |
+| `/dashboard/reception` (day board), `/dashboard/reception/{inbox,book,patients,notifications}` (built)                              | Reception                              | RECEPTIONIST, HOSPITAL_ADMIN |
+| `/dashboard/doctor` (my schedule: requests + day board), `/dashboard/doctor/availability` (built)                                   | Doctor                                 | DOCTOR                       |
+| `/platform/*`                                                                                                                       | Super admin                            | SUPER_ADMIN                  |
+| `*`                                                                                                                                 | NotFound                               |                              |
 
 Built API routes:
 
@@ -255,7 +255,16 @@ Take over, hand back and close write a SYSTEM line (`STAFF_JOINED`, `STAFF_LEFT`
 
 **Voice rules (decided 2026-11-24):** the caller ID points to at most one named patient (candidate); the caller confirms by saying their full name (`confirmCallerName`, voice-only tool: every word of the recorded name, accents/case/order ignored; never reveals the name; 2 tries, then `IDENTITY_UNCLEAR`). Unconfirmed callers can hear departments and free times; personal tools return `VERIFICATION_REQUIRED` with voice wording. A person: transfer when `voiceTransferNumber` is set (emergency, `requestHuman`, Kinyarwanda, assistant off), else a callback promise and the inbox. Voice speaks English and French; Kinyarwanda (detected in the transcript) → `LANGUAGE_UNSUPPORTED` + transfer/callback without the model. Voice conversations cannot be taken over in the inbox (409 `VOICE_TAKEOVER_UNSUPPORTED`). The prompt for VOICE asks for 1–2 short sentences, one question at a time, at most 3 times, read-back before booking.
 
-Planned: `/api/v1/reports`.
+**Reports** (`modules/reports`), `GET /api/v1/hospitals/:id/reports?from=YYYY-MM-DD&to=YYYY-MM-DD`, HOSPITAL_ADMIN (super admins too): hospital-local days, inclusive; default the last 30 days; at most 366 days (400 `INVALID_RANGE` / `RANGE_TOO_LONG`). Definitions (also shown on the page):
+
+- **Bookings:** appointments created in the period, not HELD (expired holds are deleted), by booking channel; `cancelled` = of those, cancelled since.
+- **Assistant:** conversations created in the period with at least one PATIENT line. _Handed over_ = a handoff reason is set or a STAFF_JOINED line exists. _Resolved_ = otherwise, and an ASSISTANT line's tool log has a successful `confirmBooking`, `rescheduleAppointment` or `cancelAppointment`. _Other_ = the rest. Handoff reasons are the ones still set (a hand-back clears the reason, so handed-back chats count as handed over without a reason).
+- **Attendance:** appointments that started in the period (and before now): COMPLETED = attended, NO_SHOW; `unmarked` = still CONFIRMED after the start. No-show rate = no-shows / (attended + no-shows).
+- **Utilization:** per doctor, booked minutes (PENDING, CONFIRMED, COMPLETED, NO_SHOW starting in the period) / capacity minutes = slots `computeSlots` offers with no bookings, notice or horizon (working hours − breaks − time blocks − holidays), capped per day by `maxDailyBookings`.
+- **Peaks:** booked appointments by local start hour and ISO weekday; bookings by the local hour they were made.
+- **Reminders:** REMINDER_24H/1H for appointments that started in the period, by status; attendance split by whether at least one reminder was SENT.
+
+No new tables: aggregates over appointments, conversations/messages, notifications and schedules, at request time.
 
 ## Internationalization Model
 

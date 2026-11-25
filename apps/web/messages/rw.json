@@ -180,7 +180,8 @@
       "patients": "Abarwayi",
       "mySchedule": "Gahunda zanjye",
       "notifications": "Ubutumwa",
-      "inbox": "Ubutumwa"
+      "inbox": "Ubutumwa",
+      "reports": "Raporo"
     },
     "shell": {
       "openMenu": "Fungura menu",
@@ -355,6 +356,10 @@
       "cancelCutoffHint": "Nyuma y'icyo gihe, abarwayi bagomba guhamagara ibitaro kugira ngo bahagarike.",
       "holdMinutes": "Igihe umwanya ubikwa mu gihe umurwayi yemeza (iminota)",
       "holdHint": "Hagati ya 1 na 30."
+    },
+    "reports": {
+      "title": "Raporo",
+      "description": "Uko gufata gahunda, umufasha n’igihe cy’abaganga bihagaze. Amasaha ari mu isaha y’ibitaro."
     }
   },
   "status": {
@@ -781,5 +786,86 @@
     "linkPatientTitle": "Uyu murwayi ni nde?",
     "whatsappUser": "Ukoresha WhatsApp (nimero ntigaragara)",
     "voiceNote": "Iyi ni telefoni. Abahamagaye bakeneye umuntu bohererezwa abakira abarwayi, cyangwa bakabahamagara."
+  },
+  "reports": {
+    "headline": "Imibare y’ingenzi",
+    "noData": "Nta kintu muri iki gihe.",
+    "showTable": "Erekana nk’imbonerahamwe",
+    "item": "Ikintu",
+    "bookings": "Gahunda zafashwe",
+    "conversations": "Ibiganiro",
+    "appointments": "Gahunda",
+    "period": "Kuva {from} kugeza {to} ({zone})",
+    "range": {
+      "label": "Igihe cya raporo",
+      "presets": "Ibihe byihuse",
+      "lastDays": "Iminsi {count} ishize",
+      "from": "Kuva",
+      "to": "Kugeza",
+      "apply": "Erekana",
+      "order": "Hitamo itariki yo gutangira itari nyuma y’iyo kurangiza.",
+      "tooLong": "Hitamo iminsi itarenze {max}."
+    },
+    "kpi": {
+      "bookings": "Gahunda zafashwe",
+      "cancelled": "{count, plural, =0 {nta n’imwe yahagaritswe} other {# zahagaritswe nyuma}}",
+      "resolution": "Zakemuwe n’umufasha",
+      "conversations": "mu biganiro {count}",
+      "handoff": "Zahawe umuntu",
+      "noShow": "Abatitabiriye",
+      "unmarked": "{count, plural, =0 {kwitabira byose byanditswe} other {# ntibiranditswe}}",
+      "utilization": "Igihe cy’abaganga cyafashwe"
+    },
+    "channels": {
+      "title": "Gahunda ukurikije inzira",
+      "definition": "Gahunda zafashwe cyangwa zasabwe muri iki gihe, ukurikije aho zafatiwe. Ibihe byafashwe by’agateganyo ntibibarwa."
+    },
+    "assistant": {
+      "title": "Ibiganiro n’umufasha",
+      "definition": "Ibiganiro byatangiye muri iki gihe. Byakemutse: umufasha yafashe, yimuye cyangwa yahagaritse gahunda wenyine. Byahawe umuntu: hasabwe umuntu cyangwa yinjiyemo.",
+      "resolved": "Byakemuwe n’umufasha",
+      "handedOver": "Byahawe umuntu",
+      "other": "Ibindi",
+      "reasons": "Bitegereje umuntu:"
+    },
+    "utilization": {
+      "title": "Ikoreshwa ry’igihe cy’abaganga",
+      "definition": "Igihe cyafashwe ugereranyije n’igihe gahunda ya buri muganga yatangaga (amasaha y’akazi ukuyemo ikiruhuko, konji n’iminsi mikuru).",
+      "rate": "Cyafashwe",
+      "detail": "Amasaha {booked} kuri {capacity}"
+    },
+    "reminders": {
+      "title": "Kwibutsa no kutitabira",
+      "definition": "Igipimo cy’abatitabiriye, bafite cyangwa badafite ubutumwa bwo kwibutsa bwabagezeho. Bwoherejwe: {sent}, bwanze: {failed}.",
+      "with": "Bibukijwe",
+      "without": "Batibukijwe",
+      "detail": "{noShow} kuri {total} ntibaje"
+    },
+    "peaks": {
+      "startTitle": "Amasaha ahuze cyane",
+      "startDefinition": "Gahunda ukurikije isaha zitangiriraho.",
+      "weekdayTitle": "Iminsi ihuze cyane",
+      "weekdayDefinition": "Gahunda ukurikije umunsi w’icyumweru.",
+      "bookingTitle": "Igihe abarwayi bafatira gahunda",
+      "bookingDefinition": "Gahunda ukurikije isaha zafatiweho — igihe abarwayi babavugisha."
+    },
+    "weekdays": {
+      "0": "Kuwa mbere",
+      "1": "Kuwa kabiri",
+      "2": "Kuwa gatatu",
+      "3": "Kuwa kane",
+      "4": "Kuwa gatanu",
+      "5": "Kuwa gatandatu",
+      "6": "Ku cyumweru"
+    },
+    "weekdaysShort": {
+      "0": "Mbe",
+      "1": "Kab",
+      "2": "Gat",
+      "3": "Kan",
+      "4": "Gan",
+      "5": "Gnd",
+      "6": "Cyu"
+    }
   }
 }

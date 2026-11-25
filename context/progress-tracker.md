@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 9 · Voice (Vapi): built (2026-11-24), verified with simulated Vapi requests and the real model, not committed.** Callers reach the same agent on the hospital's Vapi line; the caller ID plus a spoken name identifies them; a person means a transfer to reception (or a callback); English and French. The first real call waits for a phone number in the Vapi account (`docs/voice-setup.md`).
+- **Phase 10 · Reports: built (2026-11-25), not committed.** Hospital admins see bookings by channel, the assistant's resolution and handoff rates, no-show rate, doctor utilization, peak hours and reminder effectiveness for any period of up to a year.
 
 ## Current Goal
 
-- Developer review and commit of Phase 9. Then: a phone number in Vapi (ideally the pilot clinic's Rwandan line), `PUBLIC_API_URL`, and the test call from `docs/voice-setup.md`; Phase 10 (reports).
+- Developer review and commit of Phase 10. Then Phase 11 (hardening & compliance); the WhatsApp and voice go-lives wait for Meta and a Vapi phone number.
 
 ## Roadmap
 
@@ -26,7 +26,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 | 7 · Handoff & monitoring     | Reception inbox, takeover and hand-back, tool-call audit view                                                               | ✅ Built                      | —                                    |
 | 8 · WhatsApp                 | Cloud API adapter, approved templates, 24h-window handling                                                                  | ✅ Built (fakes)              | Meta Business verification, number   |
 | 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | ✅ Built (simulated calls)    | A Vapi phone number                  |
-| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | —                             | —                                    |
+| 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | ✅ Built                      | —                                    |
 | 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | —                             | Legal texts, DPO contact             |
 | 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | —                             | Pricing, payment provider            |
 
@@ -170,6 +170,11 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Not verified:** a real Pindo or Resend send (no accounts yet); Pindo's error body and insufficient-balance status (undocumented); rw/fr message wording (native review).
 
 - 2026-11-22: Phase 5 pushed as `3622a22`, CI green.
+- 2026-11-25: **Phase 10: reports.** No new tables or migration; definitions in `architecture-context.md` (chosen during implementation and shown on the page: bookings exclude never-confirmed holds; the assistant "resolved" a chat when it completed a booking change itself with no person involved; utilization capacity comes from the availability engine). Peak hours are reported two ways (appointment start hours/weekdays, and when patients book).
+  - API: `modules/reports` (repo: scoped groupBy and raw SQL with `AT TIME ZONE`; service: range rules, assembly, capacity via `computeSlots`); `GET /hospitals/:id/reports` for admins; shared `reportQuerySchema`, `ReportDto`, `REPORT_MAX_DAYS`.
+  - Web: `/dashboard/admin/reports` ("Reports" in the admin nav): period filter, KPI tiles, bar/meter lists, hour and weekday columns, tooltips, table views (see ui-context); en/rw/fr (rw/fr drafts).
+  - **Verified:** API 4 new tests (admins only incl. 403 for reception, doctor and another hospital's admin; default and invalid ranges; every figure from an exact seeded period — holiday and time off out of capacity, hold excluded, other hospital's data excluded, handed-back chat counted as handed over, approval-only tool call not counted as resolved; empty rates are null). Lint, typecheck, format, build; web 7 (incl. the missing-keys check), shared 9. Headless Chrome 19/19 with tagged demo data (100 appointments, 40 conversations) on the dev database: figures shown, Reports in the nav, tooltip on focus, table view, 7-day preset, backwards range refused, custom range, en/rw/fr at 375 px with one h1 and no horizontal scroll, reception refused, no missing keys or console errors. Looked at the renders (dataviz step 7): fixed cut-off labels on mobile by dropping the bar under the name below `sm`, and shortened "Other". Demo data removed afterwards.
+  - The Next.js dev cache (`apps/web/.next`) was corrupted again after the machine restarted (500s with a JSON parse error); clearing it fixed it (see Known Issues). The Docker containers had stopped with the restart; `pnpm infra:up` brought them back.
 - 2026-11-24: **Phase 9: voice channel (Vapi).** Decisions (developer, 2026-11-24): caller ID + spoken name check; transfer to reception (else callback); English + French, Kinyarwanda callers transferred; live test with the developer's Vapi account. Vapi's docs were read the same day (custom LLM = OpenAI-compatible `/chat/completions`, Bearer key; server messages incl. `assistant-request` (7.5 s), `transfer-destination-request`, `end-of-call-report`; server auth `X-Vapi-Secret` or Bearer; transfers via `transferCall`; no transcriber or voice lists Kinyarwanda).
   - **Unit 1:** migration `voice_channel`; env (`VAPI_WEBHOOK_SECRET` — the name already in `.env`, `PUBLIC_API_URL`, optional `VAPI_LLM_API_KEY`, voice/transcriber settings); hospital `vapiPhoneNumberId` + `voiceTransferNumber` (DTO, update schema, admin); conversations: `startVoice`, `findByCall`, `getById`, `markPatientSpoke`, `endCall` (CALL_ENDED line), takeover refused for VOICE.
   - **Unit 2 (agent change):** voice-only tool `confirmCallerName` (matching rule in architecture), session `callerCandidateId` / `nameAttempts` (graph state) / `canTransfer`; `VERIFICATION_REQUIRED` voice wording (name check, else reception; "if the caller already said their name, check it now" — added after eval V1 was flaky); `requestHuman` tells the caller "connecting you" or "we will call you back"; voice prompt note (short, one question, ≤ 3 times, read-back); en/rw/fr voice texts (rw/fr drafts); handoff reason `LANGUAGE_UNSUPPORTED`.
@@ -260,6 +265,9 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 - Turn the scratch browser checks into Playwright specs (`apps/web/e2e/`).
 
 ## Known Issues
+
+- **Next.js dev cache corruption:** twice (2026-11-24, 2026-11-25) every page answered 500 with "Unexpected non-whitespace character after JSON" after the dev server was stopped hard or the machine restarted. Fix: stop `next dev` (and its parent), delete `apps/web/.next`, start again. Production builds are unaffected.
+- **Reports — handoff reasons:** a hand-back clears the conversation's handoff reason, so the reasons breakdown only covers chats still waiting; keeping a reason history would need a column or event.
 
 - **Dev API without Claude fallback:** `pnpm dev` reads `.env` through Node, which stops at line 49 (`WHATSAPP_VERIFY_TOKEN`), so `ANTHROPIC_API_KEY` is ignored and the assistant fails once Groq's daily quota is spent. Fix the line in `.env`. (Workaround used: start the API from a shell with `set -a; . ./.env; set +a`.)
 - **Inbox list size:** each view returns at most 100 conversations, with no paging yet.
