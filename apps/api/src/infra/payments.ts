@@ -1,227 +1,479 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+
+import DodoPayments from 'dodopayments';
+import { Webhook } from 'standardwebhooks';
+import { z } from 'zod';
+
+import {
+  CARD_SUBSCRIPTION_STATUSES,
+  PLANS,
+  PLAN_TIERS,
+  type CardSubscriptionStatus,
+  type PlanTier,
+} from '@mediagent/shared';
 
 import type { Env } from '@/config/env';
-import type { Logger } from '@/lib/logger';
 
 /**
- * Mobile-money collection (MTN MoMo, Airtel Money) through Paypack, the Rwandan aggregator
- * (docs.paypack.rw, read 2026-11-25). The flow: we ask Paypack to "cash in" an
- * amount from a phone number; the payer approves the prompt on their phone; Paypack reports the
- * result with a signed `transaction:processed` webhook, and `find` can be polled.
+ * Card subscriptions through Dodo Payments (docs.dodopayments.com and the `dodopayments` SDK
+ * types, read 2026-11-27). The flow:
+ *
+ * 1. We create a Dodo customer for the hospital, then a Checkout Session for the plan's
+ *    subscription product. The admin pays on Dodo's hosted page and returns to the billing page.
+ * 2. Dodo reports the outcome with signed webhooks (Standard Webhooks): `subscription.*` events
+ *    carry the subscription, `payment.*` events each charge. Webhooks are the source of truth;
+ *    the browser redirect is not.
+ * 3. Plan changes, cancelling at period end and the customer portal (card, invoices) are API
+ *    calls on the subscription.
+ *
+ * The rest of the API sees only the normalised types below, never Dodo's SDK objects.
  */
-export type GatewayStatus = 'pending' | 'successful' | 'failed';
 
-export interface CashinResult {
-  ref: string;
-  status: GatewayStatus;
+/** A subscription as Dodo reports it, normalised. */
+export interface ProviderSubscription {
+  id: string;
+  customerId: string;
+  productId: string;
+  status: CardSubscriptionStatus;
+  /** The next charge, i.e. the end of the period already paid for (or of the trial). */
+  nextBillingAt: Date;
+  cancelAtPeriodEnd: boolean;
+  metadata: Record<string, unknown>;
 }
 
-export interface TransactionResult {
-  ref: string;
-  status: GatewayStatus;
-  /** mtn / airtel, when known. */
-  provider: string | null;
-  fee: number | null;
+export type ProviderPaymentStatus = 'succeeded' | 'failed' | 'processing';
+
+/** A charge as Dodo reports it, normalised. */
+export interface ProviderPayment {
+  id: string;
+  status: ProviderPaymentStatus;
+  subscriptionId: string | null;
+  customerId: string | null;
+  metadata: Record<string, unknown>;
+  /** In the currency's smallest unit, tax included. */
+  totalAmount: number;
+  currency: string;
+  settlementAmount: number | null;
+  settlementCurrency: string | null;
+  cardNetwork: string | null;
+  cardLast4: string | null;
+  failureReason: string | null;
+  /** What this charge paid for (set on success for new, renewal and plan-change charges). */
+  servicePeriod: { startsAt: Date; endsAt: Date } | null;
 }
+
+/** A verified webhook delivery, normalised. Unhandled event types come through as `other`. */
+export type ProviderEvent = { id: string; type: string; timestamp: Date } & (
+  | { kind: 'subscription'; subscription: ProviderSubscription }
+  | { kind: 'payment'; payment: ProviderPayment }
+  | { kind: 'other' }
+);
 
 export interface PaymentGateway {
-  readonly name: 'paypack' | 'fake';
-  /** `phone` is local (07XXXXXXXX); `idempotencyKey` at most 32 characters. */
-  cashin(input: { amount: number; phone: string; idempotencyKey: string }): Promise<CashinResult>;
-  /** Null when the provider does not know the ref (yet). */
-  find(ref: string): Promise<TransactionResult | null>;
+  readonly name: 'dodo' | 'fake';
+  /** The plan a Dodo product stands for; null for a product we do not sell. */
+  planFor(productId: string): PlanTier | null;
+  createCustomer(input: { email: string; name: string; hospitalId: string }): Promise<string>;
+  createCheckout(input: {
+    customerId: string;
+    plan: PlanTier;
+    hospitalId: string;
+    /** Days before the first charge (what is left of the trial or a paid period). */
+    trialDays: number;
+    returnUrl: string;
+  }): Promise<{ sessionId: string; checkoutUrl: string }>;
+  getSubscription(subscriptionId: string): Promise<ProviderSubscription>;
+  /** Prorated, applied now; refused by Dodo (nothing changes) when the charge fails. */
+  changePlan(subscriptionId: string, plan: PlanTier): Promise<void>;
+  setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean): Promise<void>;
+  /** A short-lived link to Dodo's customer portal: card, invoices, cancellation. */
+  customerPortalUrl(customerId: string, returnUrl: string): Promise<string>;
+  /** Development fake only: events it produces by itself (Dodo sends real ones by webhook). */
+  onEvent?(listener: (event: ProviderEvent) => Promise<void>): void;
 }
 
-/** Paypack's status words, normalised ("success" appears once in their docs). */
-export function normaliseStatus(status: unknown): GatewayStatus {
-  if (status === 'successful' || status === 'success') return 'successful';
-  if (status === 'failed') return 'failed';
-  return 'pending';
+// ---------- amounts ----------
+
+/** ISO 4217 currencies without minor units (Dodo amounts are in the smallest unit). */
+const ZERO_DECIMAL = new Set([
+  'BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV',
+  'XAF', 'XOF', 'XPF',
+]); // prettier-ignore
+const THREE_DECIMAL = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND']);
+
+/** A Dodo amount (smallest unit) in whole units of its currency. */
+export function toMajorUnits(amount: number, currency: string) {
+  const code = currency.toUpperCase();
+  const decimals = ZERO_DECIMAL.has(code) ? 0 : THREE_DECIMAL.has(code) ? 3 : 2;
+  return amount / 10 ** decimals;
 }
+
+// ---------- webhook payloads ----------
+
+const metadataSchema = z.record(z.string(), z.unknown()).catch({});
+
+/** The fields we use of Dodo's Subscription object; everything else is ignored. */
+const subscriptionDataSchema = z.object({
+  subscription_id: z.string().min(1),
+  status: z.enum(CARD_SUBSCRIPTION_STATUSES),
+  product_id: z.string().min(1),
+  customer: z.object({ customer_id: z.string().min(1) }),
+  next_billing_date: z.iso.datetime({ offset: true }),
+  cancel_at_next_billing_date: z.boolean().default(false),
+  metadata: metadataSchema.default({}),
+});
+
+/** The fields we use of Dodo's Payment object. */
+const paymentDataSchema = z.object({
+  payment_id: z.string().min(1),
+  status: z.string().nullish(),
+  subscription_id: z.string().nullish(),
+  subscription_ids: z.array(z.string()).nullish(),
+  customer: z.object({ customer_id: z.string() }).partial().nullish(),
+  metadata: metadataSchema.default({}),
+  total_amount: z.number().int(),
+  currency: z.string().min(3),
+  settlement_amount: z.number().int().nullish(),
+  settlement_currency: z.string().nullish(),
+  card_network: z.string().nullish(),
+  card_last_four: z.string().nullish(),
+  error_code: z.string().nullish(),
+  error_message: z.string().nullish(),
+  service_periods: z
+    .array(
+      z.object({
+        subscription_id: z.string(),
+        starts_at: z.iso.datetime({ offset: true }),
+        ends_at: z.iso.datetime({ offset: true }),
+      }),
+    )
+    .nullish(),
+});
+
+const envelopeSchema = z.object({
+  type: z.string().min(1),
+  timestamp: z.iso.datetime({ offset: true }),
+  data: z.record(z.string(), z.unknown()),
+});
+
+export function parseSubscription(data: unknown): ProviderSubscription {
+  const s = subscriptionDataSchema.parse(data);
+  return {
+    id: s.subscription_id,
+    customerId: s.customer.customer_id,
+    productId: s.product_id,
+    status: s.status,
+    nextBillingAt: new Date(s.next_billing_date),
+    cancelAtPeriodEnd: s.cancel_at_next_billing_date,
+    metadata: s.metadata,
+  };
+}
+
+function parsePayment(data: unknown, type: string): ProviderPayment {
+  const p = paymentDataSchema.parse(data);
+  const subscriptionId = p.subscription_id ?? p.subscription_ids?.[0] ?? null;
+  const period =
+    p.service_periods?.find((sp) => sp.subscription_id === subscriptionId) ??
+    p.service_periods?.[0];
+  const status: ProviderPaymentStatus =
+    type === 'payment.succeeded'
+      ? 'succeeded'
+      : type === 'payment.failed' || type === 'payment.cancelled'
+        ? 'failed'
+        : 'processing';
+  return {
+    id: p.payment_id,
+    status,
+    subscriptionId,
+    customerId: p.customer?.customer_id ?? null,
+    metadata: p.metadata,
+    totalAmount: p.total_amount,
+    currency: p.currency.toUpperCase(),
+    settlementAmount: p.settlement_amount ?? null,
+    settlementCurrency: p.settlement_currency?.toUpperCase() ?? null,
+    cardNetwork: p.card_network ?? null,
+    cardLast4: p.card_last_four ?? null,
+    failureReason:
+      status === 'failed'
+        ? (p.error_code ?? (type === 'payment.cancelled' ? 'cancelled' : 'declined'))
+        : null,
+    servicePeriod: period
+      ? { startsAt: new Date(period.starts_at), endsAt: new Date(period.ends_at) }
+      : null,
+  };
+}
+
+export class WebhookSignatureError extends Error {}
 
 /**
- * Checks `X-Paypack-Signature`: base64 HMAC-SHA256 of the raw body with the webhook secret.
- * (The Node.js example in Paypack's docs accepts any non-HEAD request; this does not.)
+ * Verifies a Dodo webhook (Standard Webhooks: HMAC-SHA256 over `id.timestamp.body`, timestamps
+ * within 5 minutes) against the raw body, then parses it. `standardwebhooks` is the library the
+ * SDK's `webhooks.unwrap` uses; it is called directly because `unwrap` skips verification when
+ * no headers are given.
  */
-export function verifyPaypackSignature(
-  rawBody: Buffer,
-  signature: string | undefined,
+export function verifyDodoWebhook(
+  rawBody: string,
+  headers: { id?: string; signature?: string; timestamp?: string },
   secret: string,
-) {
-  if (!signature) return false;
-  const expected = createHmac('sha256', secret).update(rawBody).digest();
-  let given: Buffer;
-  try {
-    given = Buffer.from(signature, 'base64');
-  } catch {
-    return false;
+): ProviderEvent {
+  if (!headers.id || !headers.signature || !headers.timestamp) {
+    throw new WebhookSignatureError('Missing webhook headers');
   }
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  try {
+    new Webhook(secret).verify(rawBody, {
+      'webhook-id': headers.id,
+      'webhook-signature': headers.signature,
+      'webhook-timestamp': headers.timestamp,
+    });
+  } catch {
+    throw new WebhookSignatureError('Invalid webhook signature');
+  }
+  return parseEvent(headers.id, JSON.parse(rawBody));
 }
 
-export const PAYPACK_API = 'https://payments.paypack.rw/api';
+/** A verified payload as a ProviderEvent. Throws (ZodError) on a payload we cannot read. */
+export function parseEvent(id: string, payload: unknown): ProviderEvent {
+  const envelope = envelopeSchema.parse(payload);
+  const base = { id, type: envelope.type, timestamp: new Date(envelope.timestamp) };
+  if (envelope.type.startsWith('subscription.')) {
+    return { ...base, kind: 'subscription', subscription: parseSubscription(envelope.data) };
+  }
+  if (
+    envelope.type === 'payment.succeeded' ||
+    envelope.type === 'payment.failed' ||
+    envelope.type === 'payment.cancelled' ||
+    envelope.type === 'payment.processing'
+  ) {
+    return { ...base, kind: 'payment', payment: parsePayment(envelope.data, envelope.type) };
+  }
+  return { ...base, kind: 'other' };
+}
 
-export function createPaypackGateway(config: {
-  clientId: string;
-  clientSecret: string;
-  /** Must match the webhook's mode on the Paypack dashboard. */
-  webhookMode: 'development' | 'production';
-  baseUrl?: string;
-  fetch?: typeof fetch;
-  logger: Logger;
+// ---------- Dodo ----------
+
+type Products = Record<PlanTier, string>;
+
+function planLookup(products: Products) {
+  return (productId: string) => PLAN_TIERS.find((tier) => products[tier] === productId) ?? null;
+}
+
+export function createDodoGateway(config: {
+  apiKey: string;
+  environment: 'test_mode' | 'live_mode';
+  products: Products;
+  /** Tests point this at a local server. */
+  baseURL?: string;
 }): PaymentGateway {
-  const base = (config.baseUrl ?? PAYPACK_API).replace(/\/+$/, '');
-  const doFetch = config.fetch ?? fetch;
-  let token: { access: string; refresh: string; expiresAt: number } | null = null;
-
-  async function call<T>(
-    path: string,
-    init: RequestInit = {},
-  ): Promise<{ status: number; body: T }> {
-    const res = await doFetch(`${base}${path}`, {
-      ...init,
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init.headers },
-      signal: AbortSignal.timeout(15_000),
-    });
-    const text = await res.text();
-    let body: unknown = null;
-    try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      body = { message: text.slice(0, 200) };
-    }
-    return { status: res.status, body: body as T };
-  }
-
-  type Tokens = { access?: string; refresh?: string };
-  const remember = (t: Tokens) => {
-    if (!t.access || !t.refresh) throw new Error('Paypack did not return tokens');
-    // Access tokens last about 15 minutes; renew a little early. (`expires` is undocumented.)
-    token = { access: t.access, refresh: t.refresh, expiresAt: Date.now() + 12 * 60_000 };
-    return token.access;
-  };
-
-  async function authorize(): Promise<string> {
-    const res = await call<Tokens>('/auth/agents/authorize', {
-      method: 'POST',
-      body: JSON.stringify({ client_id: config.clientId, client_secret: config.clientSecret }),
-    });
-    if (res.status >= 400) throw new Error(`Paypack sign-in failed (${res.status})`);
-    return remember(res.body);
-  }
-
-  async function accessToken(): Promise<string> {
-    if (token && Date.now() < token.expiresAt) return token.access;
-    if (token) {
-      const refreshed = await call<Tokens>(
-        `/auth/agents/refresh/${encodeURIComponent(token.refresh)}`,
-      ).catch(() => null);
-      if (refreshed && refreshed.status < 400) return remember(refreshed.body);
-    }
-    return authorize();
-  }
-
-  /** One retry with a fresh sign-in when the token was refused. */
-  async function authed<T>(path: string, init: RequestInit = {}) {
-    const run = async () =>
-      call<T>(path, {
-        ...init,
-        headers: { Authorization: `Bearer ${await accessToken()}`, ...init.headers },
-      });
-    let res = await run();
-    if (res.status === 401) {
-      token = null;
-      res = await run();
-    }
-    return res;
-  }
+  const client = new DodoPayments({
+    bearerToken: config.apiKey,
+    environment: config.environment,
+    ...(config.baseURL && { baseURL: config.baseURL }),
+    // The SDK retries connection errors, 408/409/429 and 5xx twice with backoff.
+    timeout: 20_000,
+    maxRetries: 2,
+  });
 
   return {
-    name: 'paypack',
+    name: 'dodo',
+    planFor: planLookup(config.products),
 
-    async cashin({ amount, phone, idempotencyKey }) {
-      const res = await authed<{ ref?: string; status?: string; message?: string }>(
-        '/transactions/cashin',
-        {
-          method: 'POST',
-          headers: { 'Idempotency-Key': idempotencyKey, 'X-Webhook-Mode': config.webhookMode },
-          body: JSON.stringify({ amount, number: phone }),
-        },
-      );
-      if (res.status >= 400 || !res.body?.ref) {
-        config.logger.warn(
-          { status: res.status, message: res.body?.message },
-          'paypack cashin refused',
-        );
-        throw new Error(res.body?.message ?? `Paypack refused the request (${res.status})`);
-      }
-      return { ref: res.body.ref, status: normaliseStatus(res.body.status) };
+    async createCustomer({ email, name, hospitalId }) {
+      const customer = await client.customers.create({
+        email,
+        name,
+        metadata: { hospital_id: hospitalId },
+      });
+      return customer.customer_id;
     },
 
-    async find(ref) {
-      const res = await authed<{ ref?: string; status?: string; fee?: number; provider?: string }>(
-        `/transactions/find/${encodeURIComponent(ref)}`,
-      );
-      if (res.status === 404) return null;
-      if (res.status >= 400 || !res.body?.ref) {
-        throw new Error(`Paypack lookup failed (${res.status})`);
-      }
-      return {
-        ref: res.body.ref,
-        status: normaliseStatus(res.body.status),
-        provider: res.body.provider ?? null,
-        fee: typeof res.body.fee === 'number' ? res.body.fee : null,
-      };
+    async createCheckout({ customerId, plan, hospitalId, trialDays, returnUrl }) {
+      const session = await client.checkoutSessions.create({
+        product_cart: [{ product_id: config.products[plan], quantity: 1 }],
+        customer: { customer_id: customerId },
+        // Set explicitly: otherwise the currency follows the payer's IP and is locked at the
+        // first charge. Rwandan clinics, priced in RWF.
+        billing_address: { country: 'RW' },
+        allowed_payment_method_types: ['credit', 'debit'],
+        ...(trialDays > 0 && { subscription_data: { trial_period_days: trialDays } }),
+        metadata: { hospital_id: hospitalId, plan },
+        return_url: returnUrl,
+      });
+      if (!session.checkout_url) throw new Error('Dodo returned no checkout URL');
+      return { sessionId: session.session_id, checkoutUrl: session.checkout_url };
+    },
+
+    async getSubscription(subscriptionId) {
+      return parseSubscription(await client.subscriptions.retrieve(subscriptionId));
+    },
+
+    async changePlan(subscriptionId, plan) {
+      await client.subscriptions.changePlan(subscriptionId, {
+        product_id: config.products[plan],
+        quantity: 1,
+        // Charge (or credit) the difference for the rest of the period, now.
+        proration_billing_mode: 'prorated_immediately',
+        effective_at: 'immediately',
+        // Sent explicitly: the default differs between Dodo's schema and its guide.
+        on_payment_failure: 'prevent_change',
+      });
+    },
+
+    async setCancelAtPeriodEnd(subscriptionId, cancel) {
+      await client.subscriptions.update(subscriptionId, { cancel_at_next_billing_date: cancel });
+    },
+
+    async customerPortalUrl(customerId, returnUrl) {
+      const session = await client.customers.customerPortal.create(customerId, {
+        return_url: returnUrl,
+      });
+      return session.link;
     },
   };
 }
 
+// ---------- fake (development and tests) ----------
+
+export const FAKE_PRODUCTS: Products = {
+  STARTER: 'pdt_fake_starter',
+  STANDARD: 'pdt_fake_standard',
+  PRO: 'pdt_fake_pro',
+};
+
+const DAY_MS = 86_400_000;
+
 /**
- * Development and tests: no money moves. A request settles `settleAfterMs` after it was made —
- * successful, except numbers ending in 0000 (failed) or 9999 (never settles). Tests pass
- * `settleAfterMs: null` and call `settle` themselves.
+ * No money moves. A checkout returns straight to `returnUrl` with `fake_checkout=<session>`;
+ * `settleAfterMs` later the fake activates the subscription and reports a first charge to its
+ * listener, as Dodo's webhooks would. Tests pass `settleAfterMs: null` and drive it with
+ * `complete` and signed webhooks.
  */
 export function createFakePaymentGateway(options: { settleAfterMs?: number | null } = {}) {
-  const settleAfterMs = options.settleAfterMs === undefined ? 5_000 : options.settleAfterMs;
-  const transactions = new Map<
+  const settleAfterMs = options.settleAfterMs === undefined ? 3_000 : options.settleAfterMs;
+  const listeners: ((event: ProviderEvent) => Promise<void>)[] = [];
+  const sessions = new Map<
     string,
-    { phone: string; amount: number; at: number; status: GatewayStatus }
+    { customerId: string; plan: PlanTier; hospitalId: string; trialDays: number }
   >();
-  const byKey = new Map<string, string>();
+  const subscriptions = new Map<string, ProviderSubscription>();
+  const planFor = planLookup(FAKE_PRODUCTS);
+
+  const emit = async (event: ProviderEvent) => {
+    for (const listener of listeners) await listener(event);
+  };
 
   const gateway = {
     name: 'fake' as const,
-    requests: [] as { amount: number; phone: string; idempotencyKey: string }[],
+    planFor,
+    customers: [] as { id: string; email: string; name: string; hospitalId: string }[],
+    checkouts: [] as { sessionId: string; plan: PlanTier; trialDays: number; returnUrl: string }[],
+    planChanges: [] as { subscriptionId: string; plan: PlanTier }[],
+    subscriptions,
 
-    async cashin(input: { amount: number; phone: string; idempotencyKey: string }) {
-      gateway.requests.push(input);
-      const existing = byKey.get(input.idempotencyKey);
-      if (existing) return { ref: existing, status: transactions.get(existing)!.status };
-      const ref = randomUUID();
-      byKey.set(input.idempotencyKey, ref);
-      transactions.set(ref, { ...input, at: Date.now(), status: 'pending' });
-      return { ref, status: 'pending' as GatewayStatus };
+    async createCustomer(input: { email: string; name: string; hospitalId: string }) {
+      const id = `cus_fake_${randomUUID().slice(0, 8)}`;
+      gateway.customers.push({ id, ...input });
+      return id;
     },
 
-    async find(ref: string): Promise<TransactionResult | null> {
-      const t = transactions.get(ref);
-      if (!t) return null;
-      if (
-        t.status === 'pending' &&
-        settleAfterMs !== null &&
-        Date.now() - t.at >= settleAfterMs &&
-        !t.phone.endsWith('9999')
-      ) {
-        t.status = t.phone.endsWith('0000') ? 'failed' : 'successful';
+    async createCheckout(input: Parameters<PaymentGateway['createCheckout']>[0]) {
+      const sessionId = `cks_fake_${randomUUID().slice(0, 8)}`;
+      sessions.set(sessionId, input);
+      gateway.checkouts.push({ sessionId, ...input });
+      const url = new URL(input.returnUrl);
+      url.searchParams.set('fake_checkout', sessionId);
+      if (settleAfterMs !== null) {
+        setTimeout(() => {
+          void gateway.complete(sessionId).then(async ({ subscription, payment }) => {
+            const timestamp = new Date();
+            await emit({
+              id: `evt_${randomUUID()}`,
+              type: 'subscription.active',
+              timestamp,
+              kind: 'subscription',
+              subscription,
+            });
+            if (payment) {
+              await emit({
+                id: `evt_${randomUUID()}`,
+                type: 'payment.succeeded',
+                timestamp,
+                kind: 'payment',
+                payment,
+              });
+            }
+          });
+        }, settleAfterMs).unref();
       }
-      const provider = /^07[89]/.test(t.phone) ? 'mtn' : 'airtel';
-      return { ref, status: t.status, provider, fee: t.status === 'successful' ? 0 : null };
+      return { sessionId, checkoutUrl: url.toString() };
     },
 
-    /** Tests: decide a request's outcome. */
-    settle(ref: string, status: Exclude<GatewayStatus, 'pending'>) {
-      const t = transactions.get(ref);
-      if (t) t.status = status;
+    /**
+     * The payer finished checkout: an active subscription and, without a trial, its first
+     * charge. Returns them for tests to report by webhook.
+     */
+    async complete(sessionId: string, now = new Date()) {
+      const session = sessions.get(sessionId);
+      if (!session) throw new Error(`Unknown fake checkout ${sessionId}`);
+      const trialEnd = new Date(now.getTime() + session.trialDays * DAY_MS);
+      const periodEnd = new Date(now);
+      periodEnd.setUTCMonth(periodEnd.getUTCMonth() + 1);
+      const subscription: ProviderSubscription = {
+        id: `sub_fake_${randomUUID().slice(0, 8)}`,
+        customerId: session.customerId,
+        productId: FAKE_PRODUCTS[session.plan],
+        status: 'active',
+        nextBillingAt: session.trialDays > 0 ? trialEnd : periodEnd,
+        cancelAtPeriodEnd: false,
+        metadata: { hospital_id: session.hospitalId, plan: session.plan },
+      };
+      subscriptions.set(subscription.id, subscription);
+      const payment: ProviderPayment | null =
+        session.trialDays > 0
+          ? null
+          : {
+              id: `pay_fake_${randomUUID().slice(0, 8)}`,
+              status: 'succeeded',
+              subscriptionId: subscription.id,
+              customerId: session.customerId,
+              metadata: subscription.metadata,
+              totalAmount: PLANS[session.plan].monthlyPriceRwf,
+              currency: 'RWF',
+              settlementAmount: null,
+              settlementCurrency: null,
+              cardNetwork: 'VISA',
+              cardLast4: '4242',
+              failureReason: null,
+              servicePeriod: { startsAt: now, endsAt: periodEnd },
+            };
+      return { subscription, payment };
+    },
+
+    async getSubscription(subscriptionId: string) {
+      const subscription = subscriptions.get(subscriptionId);
+      if (!subscription) throw new Error(`Unknown fake subscription ${subscriptionId}`);
+      return { ...subscription };
+    },
+
+    async changePlan(subscriptionId: string, plan: PlanTier) {
+      const subscription = await gateway.getSubscription(subscriptionId);
+      gateway.planChanges.push({ subscriptionId, plan });
+      subscriptions.set(subscriptionId, { ...subscription, productId: FAKE_PRODUCTS[plan] });
+    },
+
+    async setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean) {
+      const subscription = await gateway.getSubscription(subscriptionId);
+      subscriptions.set(subscriptionId, { ...subscription, cancelAtPeriodEnd: cancel });
+    },
+
+    async customerPortalUrl(customerId: string, returnUrl: string) {
+      const url = new URL('https://test.customer.dodopayments.com/fake-portal');
+      url.searchParams.set('customer', customerId);
+      url.searchParams.set('return_url', returnUrl);
+      return url.toString();
+    },
+
+    onEvent(listener: (event: ProviderEvent) => Promise<void>) {
+      listeners.push(listener);
     },
   };
   return gateway satisfies PaymentGateway;
@@ -229,13 +481,16 @@ export function createFakePaymentGateway(options: { settleAfterMs?: number | nul
 export type FakePaymentGateway = ReturnType<typeof createFakePaymentGateway>;
 
 /** The gateway the environment asks for (composition root and worker). */
-export function createPaymentGatewayFromEnv(env: Env, logger: Logger): PaymentGateway {
-  if (env.PAYMENTS_PROVIDER === 'paypack') {
-    return createPaypackGateway({
-      clientId: env.PAYPACK_CLIENT_ID!,
-      clientSecret: env.PAYPACK_CLIENT_SECRET!,
-      webhookMode: env.PAYPACK_WEBHOOK_MODE,
-      logger,
+export function createPaymentGatewayFromEnv(env: Env): PaymentGateway {
+  if (env.PAYMENTS_PROVIDER === 'dodo') {
+    return createDodoGateway({
+      apiKey: env.DODO_PAYMENTS_API_KEY!,
+      environment: env.DODO_PAYMENTS_ENVIRONMENT,
+      products: {
+        STARTER: env.DODO_PRODUCT_STARTER!,
+        STANDARD: env.DODO_PRODUCT_STANDARD!,
+        PRO: env.DODO_PRODUCT_PRO!,
+      },
     });
   }
   return createFakePaymentGateway();

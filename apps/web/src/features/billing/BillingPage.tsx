@@ -1,15 +1,12 @@
 'use client';
 
-import { Check, Smartphone } from 'lucide-react';
+import { Check, CreditCard, ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
-  BILLING_MONTH_OPTIONS,
   PLANS,
   PLAN_TIERS,
-  mobileMoneyPhoneSchema,
-  planPrice,
   type PaymentDto,
   type PlanTier,
   type SubscriptionDto,
@@ -17,29 +14,75 @@ import {
 
 import { ErrorState, LoadingState } from '@/components/common/States';
 import { useErrorMessage } from '@/components/common/useErrorMessage';
+import { useNow } from '@/components/common/useNow';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
-import { Field } from '@/components/ui/Field';
-import { Input, Select } from '@/components/ui/Input';
+import { Dialog } from '@/components/ui/Dialog';
 import { Table, Td, Th } from '@/components/ui/Table';
 import { cn } from '@/lib/cn';
 
-import { useBilling, usePayment, useStartPayment } from './api';
+import {
+  useBilling,
+  useBillingPortal,
+  useChangePlan,
+  useStartCheckout,
+  useUpdateCardSubscription,
+} from './api';
 import { StateBadge, UsageMeter, useBillingFormat } from './parts';
 
-/** Hospital admins: plan, usage, paying with MTN MoMo / Airtel Money, and past payments. */
-export function BillingPage() {
-  const billing = useBilling();
+/** After Dodo's checkout, how long the page waits for the webhook before saying so. */
+const CONFIRM_TIMEOUT_MS = 90_000;
+
+/**
+ * After Dodo's checkout (`?checkout=done`): waits for the webhook to activate the card, for up
+ * to CONFIRM_TIMEOUT_MS. The parameter is removed so a reload does not wait again.
+ */
+function useReturnFromCheckout(returned: boolean) {
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (!returned) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('checkout');
+    url.searchParams.delete('fake_checkout');
+    window.history.replaceState(window.history.state, '', url.toString());
+    const timer = setTimeout(() => setTimedOut(true), CONFIRM_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [returned]);
+  return { returned, timedOut };
+}
+
+/** Hospital admins: plan, usage, the card subscription (Dodo Payments), and past payments. */
+export function BillingPage({ returnedFromCheckout = false }: { returnedFromCheckout?: boolean }) {
+  const checkout = useReturnFromCheckout(returnedFromCheckout);
+  const billing = useBilling({ confirming: checkout.returned && !checkout.timedOut });
+  const t = useTranslations('billing.pay');
   if (billing.isPending) return <LoadingState />;
   if (billing.isError)
     return <ErrorState error={billing.error} onRetry={() => void billing.refetch()} />;
   const { subscription, payments } = billing.data;
+  const live = subscription.card?.live === true;
   return (
     <div className="flex flex-col gap-6">
+      {checkout.returned && (
+        <div aria-live="polite">
+          {live ? (
+            <Alert tone="success">{t('confirmed')}</Alert>
+          ) : checkout.timedOut ? (
+            <Alert tone="info">{t('notConfirmed')}</Alert>
+          ) : (
+            <Alert tone="info">{t('confirming')}</Alert>
+          )}
+        </div>
+      )}
       <SubscriptionCard subscription={subscription} />
-      {!subscription.billingExempt && <PayCard subscription={subscription} />}
+      {!subscription.billingExempt &&
+        (live ? (
+          <CardSubscriptionCard subscription={subscription} />
+        ) : (
+          <SubscribeCard subscription={subscription} />
+        ))}
       {payments && payments.length > 0 && <PaymentsCard payments={payments} />}
     </div>
   );
@@ -83,150 +126,238 @@ export function SubscriptionCard({ subscription: s }: { subscription: Subscripti
   );
 }
 
-function PayCard({ subscription }: { subscription: SubscriptionDto }) {
+/** The three plans as radio cards. */
+function PlanOptions({
+  value,
+  current,
+  onChange,
+}: {
+  value: PlanTier;
+  current: PlanTier;
+  onChange: (plan: PlanTier) => void;
+}) {
   const t = useTranslations('billing');
   const f = useBillingFormat();
-  const errorMessage = useErrorMessage();
-  const start = useStartPayment();
-  const [plan, setPlan] = useState<PlanTier>(subscription.plan);
-  const [months, setMonths] = useState<(typeof BILLING_MONTH_OPTIONS)[number]>(1);
-  const [phone, setPhone] = useState('');
-  const [phoneError, setPhoneError] = useState<string | undefined>();
-  const [paymentId, setPaymentId] = useState<string | null>(null);
-  const payment = usePayment(paymentId);
-  const status = payment.data?.status ?? (paymentId ? 'PENDING' : null);
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-3 text-sm font-medium">{t('pay.plan')}</legend>
+      <div className="grid gap-3 md:grid-cols-3">
+        {PLAN_TIERS.map((tier) => {
+          const def = PLANS[tier];
+          const selected = value === tier;
+          return (
+            <label
+              key={tier}
+              className={cn(
+                'flex cursor-pointer flex-col gap-2 rounded-xl border p-4',
+                selected ? 'border-brand-700 ring-2 ring-brand-700/20' : 'border-line',
+              )}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-semibold">
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={tier}
+                    checked={selected}
+                    onChange={() => onChange(tier)}
+                    className="size-4 accent-brand-700"
+                  />
+                  {t(`plans.${tier}.name`)}
+                </span>
+                {tier === current && <Badge tone="brand">{t('pay.currentPlan')}</Badge>}
+              </span>
+              <span className="font-display text-xl font-bold tabular-nums">
+                {f.rwf(def.monthlyPriceRwf)}
+                <span className="text-sm font-normal text-ink-muted"> {t('pay.perMonth')}</span>
+              </span>
+              <ul className="flex flex-col gap-1 text-sm text-ink-muted">
+                <li>
+                  {def.maxDoctors === null
+                    ? t('plans.unlimitedDoctors')
+                    : t('plans.doctors', { count: def.maxDoctors })}
+                </li>
+                <li>{t('plans.conversations', { count: def.monthlyConversations })}</li>
+                {(['WEB', 'WHATSAPP', 'VOICE'] as const).map((c) => (
+                  <li
+                    key={c}
+                    className={cn(
+                      'flex items-center gap-1',
+                      !def.channels.includes(c) && 'line-through opacity-60',
+                    )}
+                  >
+                    {def.channels.includes(c) && (
+                      <Check aria-hidden="true" className="size-4 text-success" />
+                    )}
+                    {t(`plans.channel.${c}`)}
+                    {!def.channels.includes(c) && (
+                      <span className="sr-only">{t('plans.notIncluded')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = mobileMoneyPhoneSchema.safeParse(phone);
-    if (!parsed.success) {
-      setPhoneError(t('pay.phoneInvalid'));
-      return;
-    }
-    setPhoneError(undefined);
-    start.mutate({ plan, months, phone: parsed.data }, { onSuccess: (p) => setPaymentId(p.id) });
-  };
+/** No live card subscription: pick a plan and go to Dodo's hosted checkout. */
+function SubscribeCard({ subscription }: { subscription: SubscriptionDto }) {
+  const t = useTranslations('billing.pay');
+  const f = useBillingFormat();
+  const errorMessage = useErrorMessage();
+  const start = useStartCheckout();
+  const now = useNow();
+  const [plan, setPlan] = useState<PlanTier>(subscription.plan);
+  // What the API passes to Dodo as a trial: the rest of the current trial or paid period.
+  const firstChargeAt =
+    subscription.periodEnd && new Date(subscription.periodEnd).getTime() > now
+      ? subscription.periodEnd
+      : null;
+  const price = f.rwf(PLANS[plan].monthlyPriceRwf);
 
   return (
     <Card>
-      <CardHeader title={t('pay.title')} description={t('pay.description')} />
+      <CardHeader title={t('title')} description={t('description')} />
       <CardBody className="flex flex-col gap-6">
-        <fieldset>
-          <legend className="mb-3 text-sm font-medium">{t('pay.plan')}</legend>
-          <div className="grid gap-3 md:grid-cols-3">
-            {PLAN_TIERS.map((tier) => {
-              const def = PLANS[tier];
-              const selected = plan === tier;
-              return (
-                <label
-                  key={tier}
-                  className={cn(
-                    'flex cursor-pointer flex-col gap-2 rounded-xl border p-4',
-                    selected ? 'border-brand-700 ring-2 ring-brand-700/20' : 'border-line',
-                  )}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 font-semibold">
-                      <input
-                        type="radio"
-                        name="plan"
-                        value={tier}
-                        checked={selected}
-                        onChange={() => setPlan(tier)}
-                        className="size-4 accent-brand-700"
-                      />
-                      {t(`plans.${tier}.name`)}
-                    </span>
-                    {tier === subscription.plan && (
-                      <Badge tone="brand">{t('pay.currentPlan')}</Badge>
-                    )}
-                  </span>
-                  <span className="font-display text-xl font-bold tabular-nums">
-                    {f.rwf(def.monthlyPriceRwf)}
-                    <span className="text-sm font-normal text-ink-muted"> {t('pay.perMonth')}</span>
-                  </span>
-                  <ul className="flex flex-col gap-1 text-sm text-ink-muted">
-                    <li>
-                      {def.maxDoctors === null
-                        ? t('plans.unlimitedDoctors')
-                        : t('plans.doctors', { count: def.maxDoctors })}
-                    </li>
-                    <li>{t('plans.conversations', { count: def.monthlyConversations })}</li>
-                    {(['WEB', 'WHATSAPP', 'VOICE'] as const).map((c) => (
-                      <li
-                        key={c}
-                        className={cn(
-                          'flex items-center gap-1',
-                          !def.channels.includes(c) && 'line-through opacity-60',
-                        )}
-                      >
-                        {def.channels.includes(c) && (
-                          <Check aria-hidden="true" className="size-4 text-success" />
-                        )}
-                        {t(`plans.channel.${c}`)}
-                        {!def.channels.includes(c) && (
-                          <span className="sr-only">{t('plans.notIncluded')}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-3 sm:items-start">
-          <Field id="months" label={t('pay.months')}>
-            <Select
-              value={months}
-              onChange={(e) => setMonths(Number(e.target.value) as typeof months)}
-            >
-              {BILLING_MONTH_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {t('pay.monthsOption', { count: m })}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            id="phone"
-            label={t('pay.phone')}
-            hint={t('pay.phoneHint')}
-            error={phoneError}
-            required
+        <PlanOptions value={plan} current={subscription.plan} onChange={setPlan} />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-muted">
+            {firstChargeAt
+              ? t('firstChargeLater', { date: f.date(firstChargeAt) })
+              : t('firstChargeNow', { amount: price })}
+          </p>
+          <Button
+            type="button"
+            loading={start.isPending || start.isSuccess}
+            onClick={() => start.mutate({ plan })}
           >
-            <Input
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="078 123 4567"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </Field>
-          <div className="flex flex-col gap-2 sm:pt-7">
-            <Button type="submit" loading={start.isPending} disabled={status === 'PENDING'}>
-              <Smartphone aria-hidden="true" className="size-4" />
-              {t('pay.submit', { amount: f.rwf(planPrice(plan, months)) })}
-            </Button>
-          </div>
-        </form>
-
+            <CreditCard aria-hidden="true" className="size-4" />
+            {t('submit', { amount: price })}
+          </Button>
+        </div>
         {start.isError && <Alert tone="danger">{errorMessage(start.error)}</Alert>}
-        <div aria-live="polite">
-          {status === 'PENDING' && <Alert tone="info">{t('pay.pending')}</Alert>}
-          {status === 'SUCCEEDED' && payment.data?.periodEnd && (
-            <Alert tone="success">
-              {t('pay.succeeded', { date: f.date(payment.data.periodEnd) })}
-            </Alert>
-          )}
-          {(status === 'FAILED' || status === 'EXPIRED') && (
-            <Alert tone="danger">{t(`pay.${status === 'FAILED' ? 'failed' : 'expired'}`)}</Alert>
+        <p className="text-xs text-ink-muted">{t('pricesDraft')}</p>
+      </CardBody>
+    </Card>
+  );
+}
+
+/** A live card subscription: its status, plan changes, the card portal, cancelling. */
+function CardSubscriptionCard({ subscription }: { subscription: SubscriptionDto }) {
+  const t = useTranslations('billing');
+  const f = useBillingFormat();
+  const errorMessage = useErrorMessage();
+  const card = subscription.card!;
+  const portal = useBillingPortal();
+  const changePlan = useChangePlan();
+  const update = useUpdateCardSubscription();
+  const [plan, setPlan] = useState<PlanTier>(subscription.plan);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const failing = card.status === 'on_hold' || card.status === 'past_due';
+  const error = portal.error ?? changePlan.error ?? update.error;
+
+  return (
+    <Card>
+      <CardHeader
+        title={t('card.title')}
+        description={
+          card.nextBillingAt
+            ? card.cancelAtPeriodEnd
+              ? t('card.endsOn', { date: f.date(card.nextBillingAt) })
+              : t('card.nextCharge', { date: f.date(card.nextBillingAt) })
+            : undefined
+        }
+        actions={
+          <Badge tone={failing ? 'danger' : card.cancelAtPeriodEnd ? 'warning' : 'success'}>
+            {t(`card.statuses.${card.status}`)}
+          </Badge>
+        }
+      />
+      <CardBody className="flex flex-col gap-6">
+        {failing && <Alert tone="danger">{t('card.failed')}</Alert>}
+        <div className="flex flex-wrap gap-3">
+          <Button
+            type="button"
+            variant={failing ? 'primary' : 'secondary'}
+            loading={portal.isPending || portal.isSuccess}
+            onClick={() => portal.mutate()}
+          >
+            <ExternalLink aria-hidden="true" className="size-4" />
+            {t('card.manage')}
+          </Button>
+          {card.cancelAtPeriodEnd ? (
+            <Button
+              type="button"
+              variant="secondary"
+              loading={update.isPending}
+              onClick={() => update.mutate({ cancelAtPeriodEnd: false })}
+            >
+              {t('card.resume')}
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" onClick={() => setConfirmCancel(true)}>
+              {t('card.cancel')}
+            </Button>
           )}
         </div>
-        <p className="text-xs text-ink-muted">{t('pay.pricesDraft')}</p>
+
+        {!card.cancelAtPeriodEnd && (
+          <div className="flex flex-col gap-4 border-t border-line pt-6">
+            <h3 className="font-semibold">{t('card.changePlan')}</h3>
+            <PlanOptions value={plan} current={subscription.plan} onChange={setPlan} />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-ink-muted">{t('card.changeNote')}</p>
+              <Button
+                type="button"
+                disabled={plan === subscription.plan}
+                loading={changePlan.isPending}
+                onClick={() => changePlan.mutate({ plan })}
+              >
+                {t('card.changeTo', { plan: t(`plans.${plan}.name`) })}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div aria-live="polite">
+          {error && <Alert tone="danger">{errorMessage(error)}</Alert>}
+          {changePlan.isSuccess && !error && <Alert tone="success">{t('card.changed')}</Alert>}
+        </div>
       </CardBody>
+
+      <Dialog
+        open={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        title={t('card.cancelTitle')}
+        description={
+          card.nextBillingAt
+            ? t('card.cancelText', { date: f.date(card.nextBillingAt) })
+            : undefined
+        }
+      >
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button type="button" variant="secondary" onClick={() => setConfirmCancel(false)}>
+            {t('card.keep')}
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            loading={update.isPending}
+            onClick={() =>
+              update.mutate(
+                { cancelAtPeriodEnd: true },
+                { onSettled: () => setConfirmCancel(false) },
+              )
+            }
+          >
+            {t('card.cancelConfirm')}
+          </Button>
+        </div>
+      </Dialog>
     </Card>
   );
 }
@@ -254,13 +385,13 @@ export function PaymentsCard({ payments }: { payments: PaymentDto[] }) {
               <tr key={p.id}>
                 <Td>{f.date(p.createdAt)}</Td>
                 <Td>
-                  {t(`plans.${p.plan}.name`)} · {t('pay.monthsOption', { count: p.months })}
+                  {t(`plans.${p.plan}.name`)} · {t('history.months', { count: p.months })}
                 </Td>
                 <Td className="text-right tabular-nums">{f.rwf(p.amountRwf)}</Td>
                 <Td>
                   {p.method === 'MANUAL'
                     ? (p.note ?? t('history.manual'))
-                    : [p.network?.toUpperCase(), p.phone].filter(Boolean).join(' ')}
+                    : (p.card ?? t('history.card'))}
                 </Td>
                 <Td>
                   <Badge

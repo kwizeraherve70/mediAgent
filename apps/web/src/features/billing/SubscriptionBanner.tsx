@@ -28,13 +28,23 @@ export function SubscriptionBanner() {
   if (!s || s.state === 'EXEMPT') return null;
   let message: string | null = null;
   let urgent = false;
+  // A card subscription renews by itself: no "ends soon" unless it is being cancelled.
+  const renews = s.card?.status === 'active' && !s.card.cancelAtPeriodEnd;
+  const cardFailing = s.card?.status === 'on_hold' || s.card?.status === 'past_due';
   if (s.state === 'PAUSED') {
     message = t('paused');
+    urgent = true;
+  } else if (cardFailing) {
+    message = t('cardFailed');
     urgent = true;
   } else if (s.state === 'GRACE' && s.pausesAt) {
     message = t('grace', { date: f.date(s.pausesAt) });
     urgent = true;
-  } else if (s.periodEnd && new Date(s.periodEnd).getTime() - now <= ENDING_SOON_DAYS * DAY_MS) {
+  } else if (
+    !renews &&
+    s.periodEnd &&
+    new Date(s.periodEnd).getTime() - now <= ENDING_SOON_DAYS * DAY_MS
+  ) {
     message = t(s.state === 'TRIAL' ? 'trialEnding' : 'ending', { date: f.date(s.periodEnd) });
   }
   if (!message) return null;

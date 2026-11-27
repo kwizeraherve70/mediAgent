@@ -26,7 +26,7 @@ export interface BackgroundDeps {
   clock: Clock;
   logger: Logger;
   webUrl: string;
-  /** Subscription payments: the sweep re-checks pending ones; billing emails go out daily. */
+  /** Card subscriptions: the sweep re-reads them from Dodo; billing emails go out daily. */
   payments?: PaymentGateway;
   tuning?: Pick<WorkerDeps, 'backoffBaseMs' | 'relayEveryMs' | 'sweepEveryMs'>;
 }

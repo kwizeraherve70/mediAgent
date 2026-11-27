@@ -118,10 +118,11 @@
     "PLAN_LIMIT_DOCTORS": "La limite de médecins de votre formule est atteinte. Passez à une formule supérieure pour en ajouter.",
     "PLAN_FEATURE": "Votre formule n’inclut pas ce canal. Passez d’abord à une formule supérieure.",
     "PLAN_TOO_SMALL": "Cette formule a moins de places de médecin que vous n’en utilisez. Désactivez des médecins ou choisissez une formule plus grande.",
-    "PAYMENT_PENDING": "Un paiement attend déjà une validation sur un téléphone. Validez-le ou annulez-le d’abord.",
-    "PAYMENT_PROVIDER_ERROR": "Le service mobile money n’a pas accepté la demande. Réessayez dans un instant.",
+    "PAYMENT_PROVIDER_ERROR": "Le service de paiement n’a pas accepté la demande. Réessayez dans un instant.",
     "BILLING_EXEMPT": "Cet hôpital n’est pas facturé.",
-    "PAYMENT_NOT_FOUND": "Paiement introuvable."
+    "SUBSCRIPTION_EXISTS": "Cet hôpital a déjà un abonnement par carte. Changez plutôt de formule.",
+    "NO_SUBSCRIPTION": "Cet hôpital n’a pas encore d’abonnement par carte.",
+    "PLAN_CHANGE_FAILED": "La formule n’a pas pu être changée : la carte a été refusée. Rien n’a changé."
   },
   "weekdays": {
     "1": "Lundi",
@@ -427,7 +428,7 @@
     },
     "billing": {
       "title": "Formule et paiement",
-      "description": "Votre formule, votre utilisation, et les paiements par MTN MoMo ou Airtel Money."
+      "description": "Votre formule, votre utilisation, et les paiements par carte."
     }
   },
   "status": {
@@ -1050,7 +1051,7 @@
     "current": {
       "title": "Formule {plan}",
       "exempt": "Cet hôpital n’est pas facturé.",
-      "paused": "L’assistant et la réservation en ligne sont suspendus. Payez pour les réactiver immédiatement.",
+      "paused": "L’assistant et la réservation en ligne sont suspendus. Abonnez-vous ou mettez votre carte à jour pour les réactiver immédiatement.",
       "trialUntil": "Essai gratuit jusqu’au {date}.",
       "until": "Payé jusqu’au {date}.",
       "grace": "Votre abonnement est terminé. Tout fonctionne jusqu’au {date} ; ensuite l’assistant et la réservation en ligne sont suspendus."
@@ -1082,46 +1083,72 @@
       "notIncluded": "(non inclus)"
     },
     "pay": {
-      "title": "Payer par mobile money",
-      "description": "Choisissez une formule et une durée. Vous validez le paiement sur votre téléphone avec votre code PIN.",
+      "title": "Payer par carte",
+      "description": "Choisissez une formule. Vous payez sur une page sécurisée de Dodo Payments avec une carte de débit ou de crédit, débitée chaque mois jusqu’à résiliation.",
       "plan": "Formule",
       "currentPlan": "Actuelle",
       "perMonth": "/ mois",
-      "months": "Payer pour",
-      "monthsOption": "{count, plural, one {# mois} other {# mois}}",
-      "phone": "Numéro MTN ou Airtel",
-      "phoneHint": "Le téléphone qui validera le paiement.",
-      "phoneInvalid": "Saisissez un numéro MTN (078, 079) ou Airtel (072, 073).",
-      "submit": "Payer {amount}",
-      "pending": "Regardez le téléphone : validez le paiement avec votre code PIN mobile money. Cette page se met à jour seule.",
-      "succeeded": "Paiement reçu. Votre formule court jusqu’au {date}.",
-      "failed": "Le paiement a été refusé ou annulé. Rien n’a été prélevé ; vous pouvez réessayer.",
-      "expired": "Pas de réponse du téléphone à temps. Si l’argent a été prélevé, il sera compté ; sinon réessayez.",
+      "firstChargeLater": "Votre carte sera débitée pour la première fois le {date}, à la fin de la période en cours. Rien n’est débité aujourd’hui.",
+      "firstChargeNow": "Votre carte est débitée de {amount} aujourd’hui, puis chaque mois.",
+      "submit": "S’abonner pour {amount} / mois",
+      "confirming": "Confirmation du paiement… Cette page se met à jour seule.",
+      "confirmed": "Votre abonnement par carte est actif.",
+      "notConfirmed": "Pas encore de réponse de la page de paiement. Si vous avez payé, cela apparaîtra ici d’ici quelques minutes.",
       "pricesDraft": "Prix en francs rwandais. [Prix à confirmer]"
+    },
+    "card": {
+      "title": "Abonnement par carte",
+      "statuses": {
+        "pending": "En attente de paiement",
+        "active": "Actif",
+        "on_hold": "Paiement refusé",
+        "past_due": "Paiement en retard",
+        "paused": "En pause",
+        "cancelled": "Résilié",
+        "failed": "Non finalisé",
+        "expired": "Terminé"
+      },
+      "nextCharge": "Prochain prélèvement le {date}.",
+      "endsOn": "Résilié : tout fonctionne jusqu’au {date}, puis l’abonnement prend fin.",
+      "failed": "Le dernier paiement par carte a échoué. Mettez la carte à jour dans « Carte et factures » ; le prélèvement sera retenté.",
+      "manage": "Carte et factures",
+      "changePlan": "Changer de formule",
+      "changeTo": "Passer à {plan}",
+      "changeNote": "La différence pour le reste de la période est débitée (ou créditée) sur votre carte maintenant.",
+      "changed": "Formule modifiée.",
+      "cancel": "Résilier l’abonnement",
+      "cancelTitle": "Résilier l’abonnement par carte ?",
+      "cancelText": "Votre carte ne sera plus débitée. Tout fonctionne jusqu’au {date} ; ensuite l’assistant et la réservation en ligne sont suspendus.",
+      "cancelConfirm": "Résilier à la fin de la période",
+      "keep": "Garder l’abonnement",
+      "resume": "Garder l’abonnement"
     },
     "history": {
       "title": "Paiements",
       "date": "Date",
       "plan": "Formule",
+      "months": "{count, plural, one {# mois} other {# mois}}",
       "amount": "Montant",
       "method": "Payé par",
       "status": "Statut",
       "period": "Période",
       "manual": "Enregistré par MediAgent",
       "statuses": {
-        "PENDING": "En attente",
+        "PENDING": "En cours",
         "SUCCEEDED": "Payé",
         "FAILED": "Refusé",
         "EXPIRED": "Sans réponse"
-      }
+      },
+      "card": "Carte"
     },
     "banner": {
       "paused": "L’assistant et la réservation en ligne sont suspendus : l’abonnement n’a pas été renouvelé.",
       "grace": "L’abonnement est terminé. L’assistant et la réservation en ligne seront suspendus le {date}.",
       "trialEnding": "L’essai gratuit se termine le {date}.",
       "ending": "L’abonnement se termine le {date}.",
-      "pay": "Payer maintenant",
-      "askAdmin": "Demandez à un administrateur de le renouveler."
+      "pay": "Voir la facturation",
+      "askAdmin": "Demandez à un administrateur de le renouveler.",
+      "cardFailed": "Le dernier paiement par carte a échoué. Mettez la carte à jour pour garder l’assistant actif."
     }
   },
   "platform": {
@@ -1159,7 +1186,7 @@
     },
     "manual": {
       "title": "Enregistrer un paiement",
-      "description": "Argent reçu hors mobile money (virement, espèces). Prolonge la période payée.",
+      "description": "Argent reçu hors abonnement par carte (virement, espèces). Prolonge la période payée.",
       "plan": "Formule",
       "months": "Mois",
       "amount": "Montant reçu (RWF)",

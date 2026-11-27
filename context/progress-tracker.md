@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 12 · SaaS layer: built (2026-11-25), not committed.** Self-serve sign-up with a setup wizard and "Go live", three plans with enforced limits, MTN MoMo / Airtel Money payments through Paypack (fake gateway in development), grace-then-pause, billing emails, and the super-admin platform console. Prices, terms and a Paypack merchant account are still to come (`docs/billing.md`).
+- **Phase 12 · SaaS layer: built (2026-11-25), not committed.** Self-serve sign-up with a setup wizard and "Go live", three plans with enforced limits, card subscriptions through Dodo Payments (replaced Paypack mobile money on 2026-11-27; fake gateway in development), grace-then-pause, billing emails, and the super-admin platform console. Prices, terms and a Dodo Payments business account are still to come (`docs/billing.md`).
 
 ## Current Goal
 
-- Developer review and commit of Phase 12. Every phase in `docs/PLAN.md` is now built; what remains is go-live work: the launch blockers below, a Paypack merchant account, hosting and a staging deploy.
+- Developer review and commit of Phase 12. Every phase in `docs/PLAN.md` is now built; what remains is go-live work: the launch blockers below, a Dodo Payments account (products + webhook), hosting and a staging deploy.
 
 ## Roadmap
 
@@ -28,7 +28,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 | 9 · Voice                    | Vapi integration, voice prompts, Kinyarwanda STT check                                                                      | ✅ Built (simulated calls)     | A Vapi phone number                  |
 | 10 · Analytics               | Reports: channel mix, AI resolution, no-shows, utilization                                                                  | ✅ Built                       | —                                    |
 | 11 · Hardening & compliance  | Rate limits, backups and restore test, Sentry, load test, privacy/consent, NCSA                                             | ✅ Built (legal texts pending) | Legal texts, DPO contact             |
-| 12 · SaaS layer              | Platform console, onboarding wizard, plans, MoMo/Airtel billing                                                             | ✅ Built (fake payments)       | Prices, terms, Paypack account       |
+| 12 · SaaS layer              | Platform console, onboarding wizard, plans, card billing (Dodo Payments)                                                    | ✅ Built (fake payments)       | Prices, terms, Dodo account          |
 
 ## Completed
 
@@ -177,6 +177,15 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Verified:** `test/billing.test.ts` (16 tests: state machine, sign-up, wizard + go live, payment via webhook and via polling, declined, signature checks, exemption and plan-fit checks, sweep + late success, pause effects, doctor/channel/monthly limits, notices once each, platform console, manual payment, suspension). Full API suite: 490 tests; one `voice-identity` setup timeout while the web typecheck ran in parallel, which passed when re-run alone. Live dev run: sign-up through the browser form, wizard, a fake MoMo payment from pending to paid in the billing page, a declined number, the platform console with totals. Screenshots checked at 1280 px.
   - **Not verified:** a real Paypack transaction (no merchant account; their docs list no sandbox), their webhook delivery and signature in practice, and the open points in `docs/billing.md`.
 
+- 2026-11-27: **Payments: Paypack (MTN MoMo / Airtel Money) replaced by Dodo Payments card subscriptions.** Decision (developer, 2026-11-27): hospitals pay subscriptions by card. Built from Dodo's docs (llms.txt, checkout sessions, subscriptions, webhooks guides) and the `dodopayments` 2.63 SDK types.
+  - Migration `dodo_payments`: Dodo customer/subscription mirror on `hospitals`; card fields on `payments`, phone dropped; `PaymentMethod` = DODO/MANUAL; `billing_webhook_events`.
+  - API: `infra/payments.ts` rewritten (Dodo gateway + fake, Standard Webhooks verification, normalised events); `modules/billing` checkout / plan change / cancel at period end / portal / webhook / reconciliation sweep (every 15 min). Access rules (`access.ts`) unchanged: an active subscription drives `paidUntil`. "Ends soon" emails and banners skip auto-renewing cards. Env: `PAYMENTS_PROVIDER=fake|dodo`, `DODO_PAYMENTS_*`, `DODO_PRODUCT_*`.
+  - Web: Plan & billing page rewritten (subscribe → Dodo checkout, "confirming" after return, status, change plan, card portal, cancel dialog); banner shows "card payment failed"; en/rw/fr copy (rw/fr drafts).
+  - Docs: `docs/billing.md` payments section and Dodo setup; `architecture-context.md`.
+  - **Verified:** `pnpm format`, `lint`, `typecheck`, `build` pass; full test suite green (API 494, shared 9, web 7). `test/billing.test.ts` now 20 tests: Standard Webhooks verification (tampered body, wrong secret, missing header, stale timestamp), amount units, checkout with trial carry-over and customer reuse, activation by signed webhook, replayed delivery applied once, renewal charge + receipt once, declined renewal → on_hold with `paidUntil` kept (grace → paused), out-of-order event ignored, 401/400/404 webhook cases, plan change / cancel at period end / portal, role and plan-fit checks, reconciliation sweep, no "ends soon" email for auto-renewing cards. Live API smoke run (fake gateway): sign-up → checkout → auto-activated with the 30-day trial carried over → second checkout 409 → plan change → cancel → portal; smoke data removed.
+  - **Local setup:** the developer's `.env` still says `PAYMENTS_PROVIDER=paypack` with `PAYPACK_*` keys; the API now refuses to start with that. Set `PAYMENTS_PROVIDER=fake` (or `dodo` + `DODO_*`) and delete the `PAYPACK_*` lines.
+  - **Not verified:** a real Dodo test-mode or live transaction (no account yet); whether checkout metadata propagates to subscriptions/payments (the API does not rely on it); RWF minor units and Rwandan card acceptance (`docs/billing.md` → "Still to confirm").
+
 - 2026-11-25: **Phase 11: hardening & compliance.** Decisions (developer, 2026-11-25): explicit recorded consent; retention chats 12 months, notification log 12, audit 24, rest kept (placeholders until legal confirms); export + erase for admins; Sentry added, off without a DSN.
   - **Limits:** per IP, per account, webhooks (see architecture). Already present before: login/codes/booking/chat limits, Zod validation on every route's input, audit log.
   - **Consent:** migration `privacy_consent`; web sign-in box (links `/privacy`), reception checkbox, WhatsApp notice + consent on the next message, voice notice in the greeting + consent on name confirmation; `/privacy` page (en/fr/rw, legal wording a placeholder); chat page links the notice.
@@ -321,7 +330,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 ### Decisions pending
 
 - **Production bootstrap:** hospitals can now sign up themselves (Phase 12) and a super admin can mark the pilot not billed, but the first super admin still has to be created outside the app (a CLI script or a one-off SQL update of `users.is_super_admin`). Needed before the pilot.
-- **Billing (Phase 12):** prices; discounts for longer periods; the terms of service and data processing agreement shown at sign-up; tax invoices (VAT/EBM) if clinics need them; what to do with sign-ups that never go live; a Paypack merchant account and a first real 100 RWF test payment.
+- **Billing (Phase 12):** prices; discounts for longer periods; the terms of service and data processing agreement shown at sign-up; tax invoices (VAT/EBM) if clinics need them; what to do with sign-ups that never go live; a Dodo Payments business account, the three RWF subscription products, a full test-mode cycle, then one live card payment; confirm Rwandan card acceptance and RWF as zero-decimal with Dodo.
 
 - **Hosting:** where the web app, API, Redis, and workers run (e.g. Vercel + Railway, or a single VPS with Docker).
 - **Doctor approval default:** auto-confirm, or `PENDING` until the doctor approves?

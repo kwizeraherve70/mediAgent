@@ -4,10 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type {
   BillingOverviewDto,
-  CreatePaymentInput,
+  BillingPortalDto,
+  ChangePlanInput,
+  CheckoutSessionDto,
   ManualPaymentInput,
   OnboardingDto,
-  PaymentDto,
+  StartCheckoutInput,
+  UpdateCardSubscriptionInput,
   PlatformHospitalDetailDto,
   PlatformOverviewDto,
   UpdateSubscriptionInput,
@@ -16,41 +19,58 @@ import type {
 import { useHospitalApi } from '@/features/auth/useHospitalApi';
 import { api } from '@/lib/api/client';
 
-/** Subscription, usage and (for admins) payments of the current hospital. */
-export function useBilling() {
+/**
+ * Subscription, usage and (for admins) payments of the current hospital. `confirming` polls
+ * every 3 s: after returning from Dodo's checkout, until the webhook has activated the card.
+ */
+export function useBilling(options: { confirming?: boolean } = {}) {
   const { base, hospitalId } = useHospitalApi();
   return useQuery({
     queryKey: ['billing', hospitalId],
     queryFn: () => api<BillingOverviewDto>(`${base}/billing`),
     staleTime: 60_000,
+    refetchInterval: (query) =>
+      options.confirming && !query.state.data?.subscription.card?.live ? 3_000 : false,
   });
 }
 
-export function useStartPayment() {
+/** Starts a Dodo checkout and sends the browser to its hosted page. */
+export function useStartCheckout() {
+  const { base } = useHospitalApi();
+  return useMutation({
+    mutationFn: (body: StartCheckoutInput) =>
+      api<CheckoutSessionDto>(`${base}/billing/checkout`, { method: 'POST', body }),
+    onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+  });
+}
+
+function useBillingMutation<T>(run: (base: string, body: T) => Promise<BillingOverviewDto>) {
   const { base, hospitalId } = useHospitalApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreatePaymentInput) =>
-      api<PaymentDto>(`${base}/billing/payments`, { method: 'POST', body }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['billing', hospitalId] }),
+    mutationFn: (body: T) => run(base, body),
+    onSuccess: (data) => qc.setQueryData(['billing', hospitalId], data),
   });
 }
 
-/** Polls a payment every 3 s while it waits for approval on the payer's phone. */
-export function usePayment(paymentId: string | null) {
-  const { base, hospitalId } = useHospitalApi();
-  const qc = useQueryClient();
-  return useQuery({
-    queryKey: ['payment', hospitalId, paymentId],
-    enabled: paymentId !== null,
-    queryFn: async () => {
-      const payment = await api<PaymentDto>(`${base}/billing/payments/${paymentId}`);
-      if (payment.status !== 'PENDING') {
-        void qc.invalidateQueries({ queryKey: ['billing', hospitalId] });
-      }
-      return payment;
-    },
-    refetchInterval: (query) => (query.state.data?.status === 'PENDING' ? 3_000 : false),
+export function useChangePlan() {
+  return useBillingMutation((base, body: ChangePlanInput) =>
+    api<BillingOverviewDto>(`${base}/billing/plan`, { method: 'POST', body }),
+  );
+}
+
+export function useUpdateCardSubscription() {
+  return useBillingMutation((base, body: UpdateCardSubscriptionInput) =>
+    api<BillingOverviewDto>(`${base}/billing/subscription`, { method: 'PATCH', body }),
+  );
+}
+
+/** Opens Dodo's customer portal (card, invoices) in the same tab. */
+export function useBillingPortal() {
+  const { base } = useHospitalApi();
+  return useMutation({
+    mutationFn: () => api<BillingPortalDto>(`${base}/billing/portal`, { method: 'POST' }),
+    onSuccess: ({ url }) => window.location.assign(url),
   });
 }
 

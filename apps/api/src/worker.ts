@@ -26,7 +26,7 @@ async function main(): Promise<void> {
     prisma,
     mailer,
     whatsapp: createWhatsAppSender(env, logger),
-    payments: createPaymentGatewayFromEnv(env, logger),
+    payments: createPaymentGatewayFromEnv(env),
     clock: systemClock,
     logger,
     webUrl: env.WEB_URL,

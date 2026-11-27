@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   ConversationChannel,
   HospitalModel as Hospital,
@@ -6,26 +8,37 @@ import type {
 } from '@mediagent/db';
 import {
   ENDING_SOON_DAYS,
+  LIVE_CARD_SUBSCRIPTION_STATUSES,
   PLANS,
-  planPrice,
+  PLAN_TIERS,
   type BillingOverviewDto,
-  type CreatePaymentInput,
+  type BillingPortalDto,
+  type ChangePlanInput,
+  type CheckoutSessionDto,
   type ManualPaymentInput,
   type PaymentDto,
   type PlanChannel,
+  type PlanTier,
   type PlatformHospitalDetailDto,
   type PlatformHospitalDto,
   type PlatformOverviewDto,
+  type StartCheckoutInput,
   type SubscriptionDto,
   type SubscriptionState,
+  type UpdateCardSubscriptionInput,
   type UpdateSubscriptionInput,
-  createPaymentSchema,
 } from '@mediagent/shared';
 
 import type { Mailer } from '@/infra/messaging';
-import { normaliseStatus, type PaymentGateway, type TransactionResult } from '@/infra/payments';
+import {
+  toMajorUnits,
+  type PaymentGateway,
+  type ProviderEvent,
+  type ProviderPayment,
+  type ProviderSubscription,
+} from '@/infra/payments';
 import type { Clock } from '@/lib/clock';
-import { isUniqueViolation, postgresCode } from '@/lib/db-errors';
+import { isUniqueViolation } from '@/lib/db-errors';
 import { AppError } from '@/lib/errors';
 import type { Logger } from '@/lib/logger';
 import { localToUtc, utcToLocalDate } from '@/lib/time';
@@ -35,12 +48,10 @@ import type { TenantContext } from '@/types/auth';
 import { addMonths, planIncludes, servicesOn, subscriptionTimes } from './access';
 import { billingTemplates } from './templates';
 
-const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-/** Mobile-money prompts time out on the phone after a few minutes; give up on ours after this. */
-const PENDING_EXPIRES_MS = 30 * MINUTE_MS;
-/** The sweep asks the provider about a pending payment once it is this old (webhooks may be lost). */
-const SWEEP_AFTER_MS = MINUTE_MS;
+/** Dodo's limit on trial_period_days. */
+const MAX_TRIAL_DAYS = 10_000;
 
 export type AssistantDecision =
   | { allowed: true }
@@ -59,9 +70,11 @@ export interface AssistantAccess {
   ): Promise<AssistantDecision>;
 }
 
-const maskPhone = (phone: string | null) =>
-  phone ? `${phone.slice(0, 3)}•••${phone.slice(-4)}` : null;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const isLive = (status: string | null) =>
+  status !== null && (LIVE_CARD_SUBSCRIPTION_STATUSES as readonly string[]).includes(status);
+const uuidSchema = z.uuid();
+const planSchema = z.enum(PLAN_TIERS);
 
 export function toPaymentDto(p: Payment): PaymentDto {
   return {
@@ -71,8 +84,10 @@ export function toPaymentDto(p: Payment): PaymentDto {
     amountRwf: p.amountRwf,
     method: p.method,
     status: p.status,
-    phone: maskPhone(p.phone),
-    network: p.network,
+    card:
+      p.network || p.cardLast4
+        ? [p.network?.toUpperCase(), p.cardLast4 && `•••• ${p.cardLast4}`].filter(Boolean).join(' ')
+        : null,
     failureReason: p.failureReason,
     note: p.note,
     periodStart: iso(p.periodStart),
@@ -83,11 +98,20 @@ export function toPaymentDto(p: Payment): PaymentDto {
 }
 
 const notFound = () => new AppError('HOSPITAL_NOT_FOUND', 404, 'Hospital not found');
+const providerError = () =>
+  new AppError(
+    'PAYMENT_PROVIDER_ERROR',
+    502,
+    'The payment service did not accept the request. Please try again in a moment.',
+  );
 
 /**
- * Plans, limits and payments (Phase 12). Mobile-money payments go through the PaymentGateway
- * (Paypack); the result arrives by webhook, by the payer's page asking, or by the sweep —
- * whichever comes first applies it, exactly once.
+ * Plans, limits and payments (Phase 12). Hospitals pay by card through a Dodo Payments
+ * subscription (PaymentGateway). Dodo is the source of truth for the subscription: its webhooks,
+ * an API read after each change, and a reconciliation sweep all feed `applySubscription`, which
+ * mirrors it onto the hospital. An active subscription sets `paidUntil` to its next billing date,
+ * so access keeps following the dates (modules/billing/access.ts): a failed renewal leaves
+ * `paidUntil` behind, and the hospital moves to grace, then paused, on its own.
  */
 export function createBillingService(deps: {
   prisma: PrismaClient;
@@ -133,6 +157,7 @@ export function createBillingService(deps: {
       countDoctors(hospital.id),
       countConversations(hospital.id, monthStart(hospital.timezone, now)),
     ]);
+    const status = hospital.dodoSubscriptionStatus as ProviderSubscription['status'] | null;
     return {
       plan: hospital.plan,
       state: times.state,
@@ -141,6 +166,14 @@ export function createBillingService(deps: {
       paidUntil: iso(hospital.paidUntil),
       periodEnd: iso(times.periodEnd),
       pausesAt: iso(times.pausesAt),
+      card: status
+        ? {
+            status,
+            live: isLive(status),
+            cancelAtPeriodEnd: hospital.dodoCancelAtPeriodEnd,
+            nextBillingAt: iso(hospital.dodoNextBillingAt),
+          }
+        : null,
       usage: { doctors, conversationsThisMonth },
     };
   }
@@ -175,113 +208,20 @@ export function createBillingService(deps: {
     }).format(d);
   const formatRwf = (amount: number) => `${new Intl.NumberFormat('en-US').format(amount)} RWF`;
 
-  /**
-   * Applies a provider result to the payment exactly once. A success extends the subscription
-   * from whichever is later: now, the paid period, or the trial (paying early loses nothing).
-   * A success after EXPIRED still applies: the money was taken.
-   */
-  async function settle(
-    paymentId: string,
-    result: Pick<TransactionResult, 'status' | 'provider' | 'fee'>,
-  ) {
-    const now = clock();
-    if (result.status === 'pending') return null;
-    if (result.status === 'failed') {
-      const { count } = await prisma.payment.updateMany({
-        where: { id: paymentId, status: 'PENDING' },
-        data: {
-          status: 'FAILED',
-          failureReason: 'declined',
-          processedAt: now,
-          network: result.provider,
-        },
-      });
-      if (count > 0) {
-        const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
-        await audit.record({
-          action: 'billing.payment_failed',
-          actorType: 'SYSTEM',
-          hospitalId: p.hospitalId,
-          entityType: 'payment',
-          entityId: p.id,
-        });
-      }
-      return null;
-    }
-
-    const applied = await prisma.$transaction(async (tx) => {
-      const payment = await tx.payment.findUnique({ where: { id: paymentId } });
-      if (!payment || (payment.status !== 'PENDING' && payment.status !== 'EXPIRED')) return null;
-      // One payment at a time extends a hospital's period.
-      await tx.$queryRaw`SELECT id FROM hospitals WHERE id = ${payment.hospitalId}::uuid FOR UPDATE`;
-      const hospital = await tx.hospital.findUniqueOrThrow({ where: { id: payment.hospitalId } });
-      const start = new Date(
-        Math.max(
-          now.getTime(),
-          hospital.paidUntil?.getTime() ?? 0,
-          hospital.billingExempt ? 0 : (hospital.trialEndsAt?.getTime() ?? 0),
-        ),
-      );
-      const end = addMonths(start, payment.months);
-      const { count } = await tx.payment.updateMany({
-        where: { id: payment.id, status: { in: ['PENDING', 'EXPIRED'] } },
-        data: {
-          status: 'SUCCEEDED',
-          processedAt: now,
-          periodStart: start,
-          periodEnd: end,
-          failureReason: null,
-          ...(result.provider && { network: result.provider }),
-          ...(result.fee !== null && { feeRwf: Math.round(result.fee) }),
-        },
-      });
-      if (count === 0) return null;
-      const updated = await tx.hospital.update({
-        where: { id: hospital.id },
-        data: { plan: payment.plan, paidUntil: end },
-      });
-      return { payment, hospital: updated, end };
-    });
-    if (!applied) return null;
-
-    await audit.record({
-      action: 'billing.payment_succeeded',
-      actorType: 'SYSTEM',
-      hospitalId: applied.hospital.id,
-      entityType: 'payment',
-      entityId: applied.payment.id,
-      metadata: {
-        plan: applied.payment.plan,
-        months: applied.payment.months,
-        amountRwf: applied.payment.amountRwf,
-      },
-    });
-    const h = applied.hospital;
-    await emailAdmins(h, (t, locale) => ({
-      subject: t.receiptSubject(h.name),
+  async function sendReceipt(hospital: Hospital, payment: Payment) {
+    await emailAdmins(hospital, (t, locale) => ({
+      subject: t.receiptSubject(hospital.name),
       text: t.receiptText(
-        h.name,
-        formatRwf(applied.payment.amountRwf),
-        applied.payment.plan,
-        formatDate(applied.end, locale, h.timezone),
+        hospital.name,
+        formatRwf(payment.amountRwf),
+        payment.plan,
+        formatDate(hospital.paidUntil ?? payment.periodEnd ?? clock(), locale, hospital.timezone),
       ),
     }));
-    return applied;
-  }
-
-  /** Asks the provider about a pending payment and applies the answer. Never throws. */
-  async function refresh(payment: Payment) {
-    if (payment.status !== 'PENDING' || !payment.providerRef) return;
-    try {
-      const result = await gateway.find(payment.providerRef);
-      if (result) await settle(payment.id, result);
-    } catch (error) {
-      logger.warn({ err: error, paymentId: payment.id }, 'payment status check failed');
-    }
   }
 
   /** Throws when the plan has fewer doctor places than the hospital uses. */
-  async function assertFits(hospitalId: string, plan: keyof typeof PLANS) {
+  async function assertFits(hospitalId: string, plan: PlanTier) {
     const max = PLANS[plan].maxDoctors;
     if (max === null) return;
     const doctors = await countDoctors(hospitalId);
@@ -293,6 +233,244 @@ export function createBillingService(deps: {
         { doctors, maxDoctors: max },
       );
     }
+  }
+
+  function assertBilled(hospital: Hospital) {
+    if (hospital.billingExempt) {
+      throw new AppError('BILLING_EXEMPT', 409, 'This hospital is not billed');
+    }
+  }
+
+  function liveSubscriptionId(hospital: Hospital) {
+    if (!hospital.dodoSubscriptionId || !isLive(hospital.dodoSubscriptionStatus)) {
+      throw new AppError('NO_SUBSCRIPTION', 409, 'This hospital has no card subscription yet');
+    }
+    return hospital.dodoSubscriptionId;
+  }
+
+  // ---------- applying what Dodo reports ----------
+
+  /** The hospital a Dodo object belongs to: by subscription, our metadata, or the customer. */
+  async function findHospital(ref: {
+    subscriptionId: string | null;
+    metadata: Record<string, unknown>;
+    customerId: string | null;
+  }) {
+    if (ref.subscriptionId) {
+      const bySubscription = await prisma.hospital.findUnique({
+        where: { dodoSubscriptionId: ref.subscriptionId },
+      });
+      if (bySubscription) return bySubscription;
+    }
+    const fromMetadata = uuidSchema.safeParse(ref.metadata.hospital_id);
+    if (fromMetadata.success) {
+      const byMetadata = await prisma.hospital.findUnique({ where: { id: fromMetadata.data } });
+      if (byMetadata) return byMetadata;
+    }
+    if (ref.customerId) {
+      return prisma.hospital.findUnique({ where: { dodoCustomerId: ref.customerId } });
+    }
+    return null;
+  }
+
+  /**
+   * Mirrors a subscription onto its hospital. `at` is when the state was true (the event's
+   * timestamp, or now for an API read); anything older than what is stored is ignored, since
+   * Dodo may deliver events out of order. Safe to call any number of times with the same input.
+   */
+  async function applySubscription(sub: ProviderSubscription, at: Date) {
+    const found = await findHospital({
+      subscriptionId: sub.id,
+      metadata: sub.metadata,
+      customerId: sub.customerId,
+    });
+    if (!found) {
+      logger.warn({ subscriptionId: sub.id }, 'dodo subscription for an unknown hospital');
+      return;
+    }
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM hospitals WHERE id = ${found.id}::uuid FOR UPDATE`;
+      const before = await tx.hospital.findUniqueOrThrow({ where: { id: found.id } });
+      const same = before.dodoSubscriptionId === sub.id;
+      if (!same && before.dodoSubscriptionId && isLive(before.dodoSubscriptionStatus)) {
+        return { kind: 'duplicate' as const, hospital: before };
+      }
+      if (same && before.dodoSyncedAt && before.dodoSyncedAt > at) {
+        return { kind: 'stale' as const };
+      }
+      const plan = gateway.planFor(sub.productId);
+      const extends_ =
+        sub.status === 'active' && (!before.paidUntil || sub.nextBillingAt > before.paidUntil);
+      const after = await tx.hospital.update({
+        where: { id: before.id },
+        data: {
+          dodoSubscriptionId: sub.id,
+          dodoSubscriptionStatus: sub.status,
+          dodoCancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+          dodoNextBillingAt: sub.nextBillingAt,
+          dodoSyncedAt: at,
+          ...(!before.dodoCustomerId && { dodoCustomerId: sub.customerId }),
+          ...(plan && { plan }),
+          // Never shortened: a manual payment or an earlier period keeps its days.
+          ...(extends_ && { paidUntil: sub.nextBillingAt }),
+        },
+      });
+      return { kind: 'applied' as const, before, after, plan };
+    });
+
+    if (outcome.kind === 'stale') return;
+    if (outcome.kind === 'duplicate') {
+      // Two checkouts finished for one hospital. Keep the first; a super admin refunds the other.
+      logger.error(
+        {
+          hospitalId: outcome.hospital.id,
+          kept: outcome.hospital.dodoSubscriptionId,
+          extra: sub.id,
+        },
+        'second dodo subscription for a hospital',
+      );
+      await audit.record({
+        action: 'billing.duplicate_subscription',
+        actorType: 'SYSTEM',
+        hospitalId: outcome.hospital.id,
+        entityType: 'hospital',
+        entityId: outcome.hospital.id,
+        metadata: { kept: outcome.hospital.dodoSubscriptionId, extra: sub.id, status: sub.status },
+      });
+      return;
+    }
+    const { before, after } = outcome;
+    if (!outcome.plan) {
+      logger.warn({ productId: sub.productId }, 'dodo subscription for a product we do not sell');
+    }
+    if (
+      before.dodoSubscriptionId !== after.dodoSubscriptionId ||
+      before.dodoSubscriptionStatus !== after.dodoSubscriptionStatus ||
+      before.plan !== after.plan ||
+      before.dodoCancelAtPeriodEnd !== after.dodoCancelAtPeriodEnd
+    ) {
+      await audit.record({
+        action: `billing.subscription_${sub.status}`,
+        actorType: 'SYSTEM',
+        hospitalId: after.id,
+        entityType: 'hospital',
+        entityId: after.id,
+        metadata: {
+          subscriptionId: sub.id,
+          plan: after.plan,
+          cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+          nextBillingAt: sub.nextBillingAt.toISOString(),
+        },
+      });
+    }
+  }
+
+  /** The RWF value of a charge (for totals). Checkout pins Rwanda, so it is normally RWF. */
+  function rwfOf(p: ProviderPayment) {
+    if (p.currency === 'RWF') return Math.round(toMajorUnits(p.totalAmount, 'RWF'));
+    if (p.settlementCurrency === 'RWF' && p.settlementAmount !== null) {
+      return Math.round(toMajorUnits(p.settlementAmount, 'RWF'));
+    }
+    logger.warn({ paymentId: p.id, currency: p.currency }, 'dodo charge not in RWF');
+    return 0;
+  }
+
+  /**
+   * Records a charge once per Dodo payment id. A success is final (a late `failed` for the same
+   * id does not undo it) and extends `paidUntil` to the end of the period it paid for, so
+   * either this or the subscription event alone is enough.
+   */
+  async function applyPayment(p: ProviderPayment) {
+    if (p.totalAmount === 0 && !p.servicePeriod) return; // the $0 card check before a trial
+    const found = await findHospital(p);
+    if (!found) {
+      logger.warn({ paymentId: p.id }, 'dodo payment for an unknown hospital');
+      return;
+    }
+    const now = clock();
+    const metadataPlan = planSchema.safeParse(p.metadata.plan);
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM hospitals WHERE id = ${found.id}::uuid FOR UPDATE`;
+      const hospital = await tx.hospital.findUniqueOrThrow({ where: { id: found.id } });
+      const existing = await tx.payment.findUnique({ where: { providerRef: p.id } });
+      if (existing?.status === 'SUCCEEDED') return null;
+      if (existing && existing.status === 'FAILED' && p.status !== 'succeeded') return null;
+
+      const status =
+        p.status === 'succeeded' ? 'SUCCEEDED' : p.status === 'failed' ? 'FAILED' : 'PENDING';
+      const data = {
+        status,
+        currency: p.currency,
+        providerAmount: p.totalAmount,
+        amountRwf: rwfOf(p),
+        network: p.cardNetwork,
+        cardLast4: p.cardLast4,
+        failureReason: p.failureReason,
+        ...(status !== 'PENDING' && { processedAt: now }),
+        ...(status === 'SUCCEEDED' &&
+          p.servicePeriod && {
+            periodStart: p.servicePeriod.startsAt,
+            periodEnd: p.servicePeriod.endsAt,
+          }),
+      } as const;
+      const payment = existing
+        ? await tx.payment.update({ where: { id: existing.id }, data })
+        : await tx.payment.create({
+            data: {
+              ...data,
+              hospitalId: hospital.id,
+              plan: metadataPlan.success ? metadataPlan.data : hospital.plan,
+              months: 1,
+              method: 'DODO',
+              providerRef: p.id,
+            },
+          });
+      const ends = status === 'SUCCEEDED' ? p.servicePeriod?.endsAt : undefined;
+      const updated =
+        ends && (!hospital.paidUntil || ends > hospital.paidUntil)
+          ? await tx.hospital.update({ where: { id: hospital.id }, data: { paidUntil: ends } })
+          : hospital;
+      return { payment, hospital: updated };
+    });
+    if (!outcome || outcome.payment.status === 'PENDING') return;
+
+    const { payment, hospital } = outcome;
+    await audit.record({
+      action:
+        payment.status === 'SUCCEEDED' ? 'billing.payment_succeeded' : 'billing.payment_failed',
+      actorType: 'SYSTEM',
+      hospitalId: hospital.id,
+      entityType: 'payment',
+      entityId: payment.id,
+      metadata: {
+        plan: payment.plan,
+        amountRwf: payment.amountRwf,
+        providerRef: p.id,
+        ...(payment.failureReason && { reason: payment.failureReason }),
+      },
+    });
+    if (payment.status === 'SUCCEEDED') await sendReceipt(hospital, payment);
+  }
+
+  /** Applies a verified Dodo event. Throws only on our own failures (Dodo then retries). */
+  async function handleEvent(event: ProviderEvent) {
+    if (event.kind === 'subscription') {
+      await applySubscription(event.subscription, event.timestamp);
+    } else if (event.kind === 'payment') {
+      await applyPayment(event.payment);
+    } else {
+      logger.info({ type: event.type }, 'dodo event ignored');
+    }
+  }
+  // The development fake reports its own events instead of sending webhooks.
+  gateway.onEvent?.(handleEvent);
+
+  /** Reads the subscription from Dodo and mirrors it (after our own changes, and the sweep). */
+  async function syncFromProvider(subscriptionId: string) {
+    const now = clock();
+    await applySubscription(await gateway.getSubscription(subscriptionId), now);
   }
 
   async function platformRow(hospital: Hospital): Promise<PlatformHospitalDto> {
@@ -341,8 +519,35 @@ export function createBillingService(deps: {
     },
   };
 
+  async function overview(ctx: TenantContext): Promise<BillingOverviewDto> {
+    const hospital = await hospitalOrThrow(ctx.hospitalId);
+    const isAdmin = ctx.role === 'HOSPITAL_ADMIN' || ctx.role === 'SUPER_ADMIN';
+    const payments = isAdmin
+      ? await prisma.payment.findMany({
+          where: { hospitalId: hospital.id },
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        })
+      : null;
+    return {
+      subscription: await subscriptionOf(hospital),
+      payments: payments?.map(toPaymentDto) ?? null,
+    };
+  }
+
+  /** Runs a provider call; its failures become a 502 the admin can retry. */
+  async function provider<T>(what: string, hospitalId: string, run: () => Promise<T>) {
+    try {
+      return await run();
+    } catch (error) {
+      logger.warn({ err: error, hospitalId }, `dodo ${what} failed`);
+      throw providerError();
+    }
+  }
+
   return {
     access,
+    overview,
 
     /** Patients booking online themselves (web pages; the assistant has its own check). */
     async assertOnlineBooking(hospitalId: string) {
@@ -387,143 +592,196 @@ export function createBillingService(deps: {
       return subscriptionOf(await hospitalOrThrow(hospitalId));
     },
 
-    async overview(ctx: TenantContext): Promise<BillingOverviewDto> {
+    /**
+     * Starts a card subscription: a Dodo customer for the hospital (once), then a hosted
+     * checkout. What is left of the trial or a paid period becomes Dodo's trial, so the first
+     * charge falls when that ends and subscribing early loses nothing.
+     */
+    async startCheckout(
+      ctx: TenantContext,
+      input: StartCheckoutInput,
+    ): Promise<CheckoutSessionDto> {
       const hospital = await hospitalOrThrow(ctx.hospitalId);
-      const isAdmin = ctx.role === 'HOSPITAL_ADMIN' || ctx.role === 'SUPER_ADMIN';
-      const payments = isAdmin
-        ? await prisma.payment.findMany({
-            where: { hospitalId: hospital.id },
-            orderBy: { createdAt: 'desc' },
-            take: 20,
-          })
-        : null;
-      return {
-        subscription: await subscriptionOf(hospital),
-        payments: payments?.map(toPaymentDto) ?? null,
-      };
-    },
-
-    async startPayment(ctx: TenantContext, raw: CreatePaymentInput): Promise<PaymentDto> {
-      const input = createPaymentSchema.parse(raw);
-      const hospital = await hospitalOrThrow(ctx.hospitalId);
-      if (hospital.billingExempt) {
-        throw new AppError('BILLING_EXEMPT', 409, 'This hospital is not billed');
-      }
-      await assertFits(hospital.id, input.plan);
-
-      let payment: Payment;
-      try {
-        payment = await prisma.payment.create({
-          data: {
-            hospitalId: hospital.id,
-            plan: input.plan,
-            months: input.months,
-            amountRwf: planPrice(input.plan, input.months),
-            method: 'PAYPACK',
-            phone: input.phone,
-            createdByUserId: ctx.actorId,
-          },
-        });
-      } catch (error) {
-        if (isUniqueViolation(error) || postgresCode(error) === '23505') {
-          throw new AppError(
-            'PAYMENT_PENDING',
-            409,
-            'A payment is already waiting for approval on a phone. Approve or cancel it first.',
-          );
-        }
-        throw error;
-      }
-
-      try {
-        const result = await gateway.cashin({
-          amount: payment.amountRwf,
-          phone: input.phone,
-          // Paypack keys are at most 32 characters: the payment id without dashes.
-          idempotencyKey: payment.id.replace(/-/g, ''),
-        });
-        payment = await prisma.payment.update({
-          where: { id: payment.id },
-          data: { providerRef: result.ref },
-        });
-        if (result.status !== 'pending')
-          await settle(payment.id, { ...result, provider: null, fee: null });
-      } catch (error) {
-        logger.warn({ err: error, paymentId: payment.id }, 'mobile money request failed');
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: { status: 'FAILED', failureReason: 'provider_error', processedAt: clock() },
-        });
+      assertBilled(hospital);
+      if (isLive(hospital.dodoSubscriptionStatus)) {
         throw new AppError(
-          'PAYMENT_PROVIDER_ERROR',
-          502,
-          'The mobile money service did not accept the request. Please try again in a moment.',
+          'SUBSCRIPTION_EXISTS',
+          409,
+          'This hospital already has a card subscription. Change its plan instead.',
         );
       }
+      await assertFits(hospital.id, input.plan);
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: ctx.actorId },
+        select: { email: true, locale: true },
+      });
+
+      let customerId = hospital.dodoCustomerId;
+      if (!customerId) {
+        const created = await provider('customer', hospital.id, () =>
+          gateway.createCustomer({
+            email: user.email,
+            name: hospital.name,
+            hospitalId: hospital.id,
+          }),
+        );
+        // Two admins at once: the first stored customer wins, the other is left unused.
+        await prisma.hospital.updateMany({
+          where: { id: hospital.id, dodoCustomerId: null },
+          data: { dodoCustomerId: created },
+        });
+        customerId = (await hospitalOrThrow(hospital.id)).dodoCustomerId!;
+      }
+
+      const now = clock();
+      const coveredUntil = Math.max(
+        hospital.trialEndsAt?.getTime() ?? 0,
+        hospital.paidUntil?.getTime() ?? 0,
+      );
+      const trialDays = Math.min(
+        MAX_TRIAL_DAYS,
+        Math.max(0, Math.ceil((coveredUntil - now.getTime()) / DAY_MS)),
+      );
+      const session = await provider('checkout', hospital.id, () =>
+        gateway.createCheckout({
+          customerId,
+          plan: input.plan,
+          hospitalId: hospital.id,
+          trialDays,
+          returnUrl: `${billingLink(user.locale)}?checkout=done`,
+        }),
+      );
       await audit.record({
-        action: 'billing.payment_requested',
+        action: 'billing.checkout_started',
         actorType: 'USER',
         actorId: ctx.actorId,
         hospitalId: hospital.id,
-        entityType: 'payment',
-        entityId: payment.id,
-        metadata: { plan: payment.plan, months: payment.months, amountRwf: payment.amountRwf },
+        entityType: 'hospital',
+        entityId: hospital.id,
+        metadata: { plan: input.plan, trialDays, sessionId: session.sessionId },
       });
-      return toPaymentDto(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }));
+      return { checkoutUrl: session.checkoutUrl };
     },
 
-    /** The payer's page polls this; a pending payment is checked with the provider each time. */
-    async getPayment(ctx: TenantContext, paymentId: string): Promise<PaymentDto> {
-      const payment = await prisma.payment.findFirst({
-        where: { id: paymentId, hospitalId: ctx.hospitalId },
-      });
-      if (!payment) throw new AppError('PAYMENT_NOT_FOUND', 404, 'Payment not found');
-      await refresh(payment);
-      return toPaymentDto(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }));
-    },
-
-    /** A verified Paypack webhook (`transaction:processed`). */
-    async providerEvent(event: {
-      ref: string;
-      status: unknown;
-      provider?: unknown;
-      fee?: unknown;
-    }) {
-      const payment = await prisma.payment.findUnique({ where: { providerRef: event.ref } });
-      if (!payment) {
-        logger.info({ ref: event.ref }, 'paypack event for an unknown payment');
-        return;
+    /** Moves the live subscription to another plan, prorated now (Dodo charges the card). */
+    async changePlan(ctx: TenantContext, input: ChangePlanInput): Promise<BillingOverviewDto> {
+      const hospital = await hospitalOrThrow(ctx.hospitalId);
+      assertBilled(hospital);
+      const subscriptionId = liveSubscriptionId(hospital);
+      if (input.plan !== hospital.plan) {
+        await assertFits(hospital.id, input.plan);
+        try {
+          await gateway.changePlan(subscriptionId, input.plan);
+        } catch (error) {
+          logger.warn({ err: error, hospitalId: hospital.id }, 'dodo plan change failed');
+          throw new AppError(
+            'PLAN_CHANGE_FAILED',
+            402,
+            'The plan could not be changed: the card was declined or the payment service refused. Nothing changed.',
+          );
+        }
+        await audit.record({
+          action: 'billing.plan_change_requested',
+          actorType: 'USER',
+          actorId: ctx.actorId,
+          hospitalId: hospital.id,
+          entityType: 'hospital',
+          entityId: hospital.id,
+          metadata: { from: hospital.plan, to: input.plan },
+        });
+        await provider('sync', hospital.id, () => syncFromProvider(subscriptionId));
       }
-      await settle(payment.id, {
-        status: normaliseStatus(event.status),
-        provider: typeof event.provider === 'string' ? event.provider : null,
-        fee: typeof event.fee === 'number' ? event.fee : null,
-      });
+      return overview(ctx);
     },
 
-    /** Background: re-checks pending payments, expires abandoned ones. */
-    async sweepPayments() {
-      const now = clock().getTime();
-      const pending = await prisma.payment.findMany({
-        where: { status: 'PENDING', createdAt: { lt: new Date(now - SWEEP_AFTER_MS) } },
-        take: 100,
+    /** Cancels at the end of the paid period (access runs until then), or undoes that. */
+    async updateCardSubscription(
+      ctx: TenantContext,
+      input: UpdateCardSubscriptionInput,
+    ): Promise<BillingOverviewDto> {
+      const hospital = await hospitalOrThrow(ctx.hospitalId);
+      const subscriptionId = liveSubscriptionId(hospital);
+      await provider('update', hospital.id, async () => {
+        await gateway.setCancelAtPeriodEnd(subscriptionId, input.cancelAtPeriodEnd);
+        await syncFromProvider(subscriptionId);
       });
-      let expired = 0;
-      for (const payment of pending) {
-        await refresh(payment);
-        if (now - payment.createdAt.getTime() > PENDING_EXPIRES_MS) {
-          const { count } = await prisma.payment.updateMany({
-            where: { id: payment.id, status: 'PENDING' },
-            data: {
-              status: 'EXPIRED',
-              failureReason: payment.providerRef ? 'no_answer' : 'provider_error',
-              processedAt: new Date(now),
+      await audit.record({
+        action: input.cancelAtPeriodEnd ? 'billing.cancel_requested' : 'billing.cancel_withdrawn',
+        actorType: 'USER',
+        actorId: ctx.actorId,
+        hospitalId: hospital.id,
+        entityType: 'hospital',
+        entityId: hospital.id,
+      });
+      return overview(ctx);
+    },
+
+    /** A link to Dodo's customer portal: change the card, download invoices. */
+    async portal(ctx: TenantContext): Promise<BillingPortalDto> {
+      const hospital = await hospitalOrThrow(ctx.hospitalId);
+      if (!hospital.dodoCustomerId) {
+        throw new AppError('NO_SUBSCRIPTION', 409, 'This hospital has no card subscription yet');
+      }
+      const customerId = hospital.dodoCustomerId;
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: ctx.actorId },
+        select: { locale: true },
+      });
+      const url = await provider('portal', hospital.id, () =>
+        gateway.customerPortalUrl(customerId, billingLink(user.locale)),
+      );
+      return { url };
+    },
+
+    /**
+     * A verified Dodo webhook. Deliveries are de-duplicated by `webhook-id` (Dodo retries up to
+     * 8 times); the id is stored only after the event was applied, so a failure is retried.
+     */
+    async processWebhook(event: ProviderEvent) {
+      const seen = await prisma.billingWebhookEvent.findUnique({ where: { id: event.id } });
+      if (seen) return { duplicate: true };
+      await handleEvent(event);
+      try {
+        await prisma.billingWebhookEvent.create({ data: { id: event.id, type: event.type } });
+      } catch (error) {
+        // A concurrent delivery of the same event finished first; applying is idempotent.
+        if (!isUniqueViolation(error)) throw error;
+      }
+      return { duplicate: false };
+    },
+
+    /**
+     * Background, in case webhooks were lost: re-reads live subscriptions from Dodo once a day,
+     * and hourly around their billing date (when renewals happen).
+     */
+    async reconcileSubscriptions() {
+      const now = clock().getTime();
+      const hospitals = await prisma.hospital.findMany({
+        where: {
+          dodoSubscriptionId: { not: null },
+          dodoSubscriptionStatus: { in: [...LIVE_CARD_SUBSCRIPTION_STATUSES] },
+          OR: [
+            { dodoSyncedAt: null },
+            { dodoSyncedAt: { lt: new Date(now - DAY_MS) } },
+            {
+              dodoNextBillingAt: { lt: new Date(now + HOUR_MS) },
+              dodoSyncedAt: { lt: new Date(now - HOUR_MS) },
             },
-          });
-          expired += count;
+          ],
+        },
+        select: { id: true, dodoSubscriptionId: true },
+        take: 50,
+      });
+      let failed = 0;
+      for (const h of hospitals) {
+        try {
+          await syncFromProvider(h.dodoSubscriptionId!);
+        } catch (error) {
+          failed += 1;
+          logger.warn({ err: error, hospitalId: h.id }, 'dodo subscription sync failed');
         }
       }
-      return { checked: pending.length, expired };
+      return { checked: hospitals.length, failed };
     },
 
     /** Daily: warns admins before the period ends, when it ended, and when the assistant paused. */
@@ -536,6 +794,9 @@ export function createBillingService(deps: {
       for (const hospital of hospitals) {
         const { state, periodEnd, pausesAt } = subscriptionTimes(hospital, now);
         if (!periodEnd || !pausesAt) continue;
+        // A card subscription renews by itself: no "ends soon" unless it is being cancelled.
+        const renews =
+          hospital.dodoSubscriptionStatus === 'active' && !hospital.dodoCancelAtPeriodEnd;
         const kind =
           state === 'PAUSED'
             ? // Not for sign-ups abandoned long ago.
@@ -544,7 +805,7 @@ export function createBillingService(deps: {
               : null
             : state === 'GRACE'
               ? 'GRACE'
-              : periodEnd.getTime() - now.getTime() <= ENDING_SOON_DAYS * DAY_MS
+              : !renews && periodEnd.getTime() - now.getTime() <= ENDING_SOON_DAYS * DAY_MS
                 ? 'ENDING_SOON'
                 : null;
         if (!kind) continue;
@@ -648,7 +909,8 @@ export function createBillingService(deps: {
         },
       });
       // Suspension needs nothing else: sign-in, refresh, tenant access, public pages and the
-      // channels all check `isActive`.
+      // channels all check `isActive`. A card subscription is not touched: Dodo stays the source
+      // of truth for it, and its next event overwrites a hand-set plan.
       await audit.record({
         action:
           input.isActive === false
@@ -664,33 +926,57 @@ export function createBillingService(deps: {
       return this.platformHospital(hospitalId);
     },
 
-    /** Money received outside mobile money (bank transfer, cash): extends like a payment. */
+    /**
+     * Money received outside the card subscription (bank transfer, cash). Extends the period from
+     * whichever is later: now, the paid period, or the trial (paying early loses nothing).
+     */
     async recordManualPayment(actorId: string, hospitalId: string, input: ManualPaymentInput) {
       await hospitalOrThrow(hospitalId);
       await assertFits(hospitalId, input.plan);
-      const payment = await prisma.payment.create({
-        data: {
-          hospitalId,
-          plan: input.plan,
-          months: input.months,
-          amountRwf: input.amountRwf,
-          method: 'MANUAL',
-          // Created settled-to-be: a manual payment is never "waiting".
-          status: 'EXPIRED',
-          note: input.note,
-          createdByUserId: actorId,
-        },
+      const now = clock();
+      const applied = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM hospitals WHERE id = ${hospitalId}::uuid FOR UPDATE`;
+        const hospital = await tx.hospital.findUniqueOrThrow({ where: { id: hospitalId } });
+        const start = new Date(
+          Math.max(
+            now.getTime(),
+            hospital.paidUntil?.getTime() ?? 0,
+            hospital.billingExempt ? 0 : (hospital.trialEndsAt?.getTime() ?? 0),
+          ),
+        );
+        const end = addMonths(start, input.months);
+        const payment = await tx.payment.create({
+          data: {
+            hospitalId,
+            plan: input.plan,
+            months: input.months,
+            amountRwf: input.amountRwf,
+            currency: 'RWF',
+            method: 'MANUAL',
+            status: 'SUCCEEDED',
+            note: input.note,
+            createdByUserId: actorId,
+            periodStart: start,
+            periodEnd: end,
+            processedAt: now,
+          },
+        });
+        const updated = await tx.hospital.update({
+          where: { id: hospitalId },
+          data: { plan: input.plan, paidUntil: end },
+        });
+        return { payment, hospital: updated };
       });
-      await settle(payment.id, { status: 'successful', provider: null, fee: null });
       await audit.record({
         action: 'platform.payment_recorded',
         actorType: 'USER',
         actorId,
         hospitalId,
         entityType: 'payment',
-        entityId: payment.id,
+        entityId: applied.payment.id,
         metadata: { plan: input.plan, months: input.months, amountRwf: input.amountRwf },
       });
+      await sendReceipt(applied.hospital, applied.payment);
       return this.platformHospital(hospitalId);
     },
   };

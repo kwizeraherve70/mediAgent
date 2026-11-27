@@ -125,10 +125,10 @@ enum PaymentStatus {
   EXPIRED
 }
 
-/// PAYPACK: MTN MoMo / Airtel Money through Paypack (or the fake gateway in development).
-/// MANUAL: recorded by a super admin (bank transfer, cash).
+/// DODO: a card charge of the hospital's Dodo Payments subscription (or the fake gateway in
+/// development). MANUAL: recorded by a super admin (bank transfer, cash).
 enum PaymentMethod {
-  PAYPACK
+  DODO
   MANUAL
 }
 
@@ -173,6 +173,17 @@ model Hospital {
   billingExempt             Boolean   @default(true) @map("billing_exempt")
   trialEndsAt               DateTime? @map("trial_ends_at") @db.Timestamptz(3)
   paidUntil                 DateTime? @map("paid_until") @db.Timestamptz(3)
+  /// Card subscription with Dodo Payments. Dodo is the source of truth: these mirror the last
+  /// state it reported (webhook or API read). An active subscription sets `paidUntil` to its
+  /// next billing date, so access still follows the dates above.
+  dodoCustomerId            String?   @unique @map("dodo_customer_id")
+  dodoSubscriptionId        String?   @unique @map("dodo_subscription_id")
+  /// Dodo's status word: pending, active, on_hold, past_due, paused, cancelled, failed, expired.
+  dodoSubscriptionStatus    String?   @map("dodo_subscription_status")
+  dodoCancelAtPeriodEnd     Boolean   @default(false) @map("dodo_cancel_at_period_end")
+  dodoNextBillingAt         DateTime? @map("dodo_next_billing_at") @db.Timestamptz(3)
+  /// When the state above was true (the event's timestamp); older events are ignored.
+  dodoSyncedAt              DateTime? @map("dodo_synced_at") @db.Timestamptz(3)
   /// When patients can find the hospital (public pages, chat, WhatsApp, phone). Self-serve
   /// sign-ups start unpublished and go live at the end of the setup wizard.
   publishedAt               DateTime? @default(now()) @map("published_at") @db.Timestamptz(3)
@@ -766,24 +777,25 @@ model PatientConsent {
   @@map("patient_consents")
 }
 
-/// A subscription payment: a MoMo / Airtel request through Paypack, or one recorded by a super
-/// admin. On success the hospital's plan is set and `paidUntil` extended by `months`.
+/// A subscription payment: a card charge reported by Dodo Payments, or money a super admin
+/// recorded. A succeeded charge extends `paidUntil` to the end of the period it paid for.
 model Payment {
   id              String        @id @default(uuid(7)) @db.Uuid
   hospitalId      String        @map("hospital_id") @db.Uuid
   plan            PlanTier
   months          Int
-  /// Whole Rwandan francs.
+  /// Whole Rwandan francs (for totals). See `currency` / `providerAmount` for what was charged.
   amountRwf       Int           @map("amount_rwf")
   method          PaymentMethod
   status          PaymentStatus @default(PENDING)
-  /// The payer's number, local format (07XXXXXXXX). Null for manual payments.
-  phone           String?
-  /// Paypack's transaction ref.
+  /// Dodo's payment id.
   providerRef     String?       @unique @map("provider_ref")
-  /// mtn / airtel, as reported by Paypack.
+  /// ISO 4217 code and amount in its smallest unit, exactly as Dodo reported the charge.
+  currency        String?
+  providerAmount  Int?          @map("provider_amount")
+  /// Card network (VISA, MASTERCARD…) and last four digits, as reported by Dodo.
   network         String?
-  feeRwf          Int?          @map("fee_rwf")
+  cardLast4       String?       @map("card_last4")
   failureReason   String?       @map("failure_reason")
   note            String?
   createdByUserId String?       @map("created_by_user_id") @db.Uuid
@@ -798,6 +810,15 @@ model Payment {
   @@index([hospitalId, createdAt])
   @@index([status, createdAt])
   @@map("payments")
+}
+
+/// Dodo webhook deliveries already processed, by their `webhook-id` (Dodo retries up to 8 times).
+model BillingWebhookEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+
+  @@map("billing_webhook_events")
 }
 
 /// Billing emails sent to a hospital's admins, once per kind and subscription end date.

@@ -45,8 +45,27 @@ export const TRIAL_DAYS = 30;
 export const GRACE_DAYS = 7;
 /** Admins are warned this many days before the period ends. */
 export const ENDING_SOON_DAYS = 7;
-/** Months a mobile-money payment can cover. */
-export const BILLING_MONTH_OPTIONS = [1, 3, 6] as const;
+/**
+ * Dodo Payments subscription statuses (the provider's words). "Live" ones belong to a hospital
+ * that is subscribed: it changes plan or card instead of starting a second subscription.
+ */
+export const CARD_SUBSCRIPTION_STATUSES = [
+  'pending',
+  'active',
+  'on_hold',
+  'past_due',
+  'paused',
+  'cancelled',
+  'failed',
+  'expired',
+] as const;
+export type CardSubscriptionStatus = (typeof CARD_SUBSCRIPTION_STATUSES)[number];
+export const LIVE_CARD_SUBSCRIPTION_STATUSES: readonly CardSubscriptionStatus[] = [
+  'active',
+  'on_hold',
+  'past_due',
+  'paused',
+];
 
 /**
  * - TRIAL / ACTIVE: everything on.

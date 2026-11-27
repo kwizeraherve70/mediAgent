@@ -2,12 +2,14 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 
 import {
-  createPaymentSchema,
+  changePlanSchema,
   manualPaymentSchema,
+  startCheckoutSchema,
+  updateCardSubscriptionSchema,
   updateSubscriptionSchema,
 } from '@mediagent/shared';
 
-import { verifyPaypackSignature } from '@/infra/payments';
+import { verifyDodoWebhook, WebhookSignatureError, type ProviderEvent } from '@/infra/payments';
 import { AppError } from '@/lib/errors';
 import type { Logger } from '@/lib/logger';
 import { getStaffAuth, getTenant, requireRole, STAFF_ROLES_ALL } from '@/middleware/guards';
@@ -23,29 +25,42 @@ const idParam = (value: unknown, code: string) => {
 
 /**
  * Mounted at /hospitals/:hospitalId/billing.
- *   GET  /                       subscription and usage (staff); payments too (admins)
- *   POST /payments               admin: request a MoMo / Airtel payment { plan, months, phone }
- *   GET  /payments/:paymentId    admin: one payment (asks the provider while pending)
+ *   GET   /               subscription and usage (staff); payments too (admins)
+ *   POST  /checkout       admin: start a card subscription { plan } → { checkoutUrl }
+ *   POST  /plan           admin: change the subscription's plan { plan } (prorated)
+ *   PATCH /subscription   admin: { cancelAtPeriodEnd } — cancel at period end, or undo
+ *   POST  /portal         admin: Dodo's customer portal (card, invoices) → { url }
  */
 export function createBillingRouter(service: BillingService): Router {
   const overview: RequestHandler = async (req, res) => {
     res.json(await service.overview(getTenant(req)));
   };
-  const pay: RequestHandler = async (req, res) => {
+  const checkout: RequestHandler = async (req, res) => {
     res
       .status(201)
-      .json(await service.startPayment(getTenant(req), createPaymentSchema.parse(req.body)));
+      .json(await service.startCheckout(getTenant(req), startCheckoutSchema.parse(req.body)));
   };
-  const payment: RequestHandler = async (req, res) => {
+  const plan: RequestHandler = async (req, res) => {
+    res.json(await service.changePlan(getTenant(req), changePlanSchema.parse(req.body)));
+  };
+  const subscription: RequestHandler = async (req, res) => {
     res.json(
-      await service.getPayment(getTenant(req), idParam(req.params.paymentId, 'PAYMENT_NOT_FOUND')),
+      await service.updateCardSubscription(
+        getTenant(req),
+        updateCardSubscriptionSchema.parse(req.body),
+      ),
     );
+  };
+  const portal: RequestHandler = async (req, res) => {
+    res.json(await service.portal(getTenant(req)));
   };
 
   const router = Router({ mergeParams: true });
   router.get('/', requireRole(...STAFF_ROLES_ALL), overview);
-  router.post('/payments', requireRole('HOSPITAL_ADMIN'), pay);
-  router.get('/payments/:paymentId', requireRole('HOSPITAL_ADMIN'), payment);
+  router.post('/checkout', requireRole('HOSPITAL_ADMIN'), checkout);
+  router.post('/plan', requireRole('HOSPITAL_ADMIN'), plan);
+  router.patch('/subscription', requireRole('HOSPITAL_ADMIN'), subscription);
+  router.post('/portal', requireRole('HOSPITAL_ADMIN'), portal);
   return router;
 }
 
@@ -54,7 +69,7 @@ export function createBillingRouter(service: BillingService): Router {
  *   GET   /hospitals                      every hospital with its subscription, and totals
  *   GET   /hospitals/:id                  one hospital and its payments
  *   PATCH /hospitals/:id                  change plan, dates, exemption, suspension
- *   POST  /hospitals/:id/payments         record money received outside mobile money
+ *   POST  /hospitals/:id/payments         record money received outside the card subscription
  */
 export function createPlatformRouter(service: BillingService): Router {
   const hospitalId = (req: Parameters<RequestHandler>[0]) =>
@@ -90,52 +105,45 @@ export function createPlatformRouter(service: BillingService): Router {
   return router;
 }
 
-interface PaypackEvent {
-  kind?: string;
-  data?: { ref?: string; kind?: string; status?: string; provider?: string; fee?: number };
-}
-
 /**
- * Paypack's webhook, mounted at /webhooks/paypack (raw body). Paypack first sends a HEAD to check
- * the URL is reachable. Each POST is signed: `X-Paypack-Signature` = base64 HMAC-SHA256 of the
- * raw body with the webhook secret. Without a secret the webhook is off (404) and payments are
- * settled by polling.
+ * Dodo Payments' webhook, mounted at /webhooks/dodo with the raw body (the signature covers its
+ * exact bytes). Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature`.
+ * Answers 2xx once the event is applied (or ignored); 401 on a bad signature; 400 on a payload
+ * it cannot read; a 5xx from our side makes Dodo retry. Without a secret it is off (404).
  */
-export function createPaypackWebhookRouter(deps: {
-  service: BillingService;
+export function createDodoWebhookRouter(deps: {
+  service: Pick<BillingService, 'processWebhook'>;
   secret: string | undefined;
   logger: Logger;
 }): Router {
   const router = Router();
-  router.head('/', (_req, res) => {
-    res.status(deps.secret ? 200 : 404).end();
-  });
   router.post('/', async (req, res) => {
     if (!deps.secret) throw new AppError('NOT_FOUND', 404, 'Payments webhook is not configured');
-    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    if (!verifyPaypackSignature(raw, req.get('x-paypack-signature'), deps.secret)) {
-      throw new AppError('UNAUTHORIZED', 401, 'Invalid signature');
-    }
-    let event: PaypackEvent;
+    const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
+    let event: ProviderEvent;
     try {
-      event = JSON.parse(raw.toString('utf8')) as PaypackEvent;
-    } catch {
-      throw new AppError('VALIDATION_ERROR', 400, 'Invalid JSON');
+      event = verifyDodoWebhook(
+        raw,
+        {
+          id: req.get('webhook-id'),
+          signature: req.get('webhook-signature'),
+          timestamp: req.get('webhook-timestamp'),
+        },
+        deps.secret,
+      );
+    } catch (error) {
+      if (error instanceof WebhookSignatureError) {
+        throw new AppError('UNAUTHORIZED', 401, 'Invalid signature');
+      }
+      // Signed by Dodo but not in the shape we expect: log it, and do not ask for retries.
+      deps.logger.error(
+        { err: error, webhookId: req.get('webhook-id') },
+        'dodo payload unreadable',
+      );
+      throw new AppError('VALIDATION_ERROR', 400, 'Unreadable payload');
     }
-    if (
-      event.kind === 'transaction:processed' &&
-      event.data?.ref &&
-      event.data.kind !== 'CASHOUT'
-    ) {
-      await deps.service.providerEvent({
-        ref: event.data.ref,
-        status: event.data.status,
-        provider: event.data.provider,
-        fee: event.data.fee,
-      });
-    } else {
-      deps.logger.info({ kind: event.kind }, 'paypack event ignored');
-    }
+    const { duplicate } = await deps.service.processWebhook(event);
+    deps.logger.info({ type: event.type, webhookId: event.id, duplicate }, 'dodo webhook');
     res.status(200).json({ received: true });
   });
   return router;
