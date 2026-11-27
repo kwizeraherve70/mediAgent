@@ -32,7 +32,7 @@ import { createAvailabilityRouter } from '@/modules/availability/routes';
 import { createAvailabilityService } from '@/modules/availability/service';
 import {
   createBillingRouter,
-  createPaypackWebhookRouter,
+  createDodoWebhookRouter,
   createPlatformRouter,
 } from '@/modules/billing/routes';
 import { createBillingService } from '@/modules/billing/service';
@@ -106,8 +106,8 @@ export interface ApiRouterDeps {
   /** The phone channel (Vapi). Without it the voice endpoints answer 404. */
   voice?: VoiceConfig;
   /**
-   * Subscription payments (Phase 12): Paypack, or the fake gateway. Without a webhook secret the
-   * Paypack webhook answers 404 and payments settle by polling. Default: a fake that never settles.
+   * Subscription payments (Phase 12): Dodo Payments card subscriptions, or the fake gateway.
+   * Without a webhook secret the Dodo webhook answers 404. Default: a fake that never settles.
    */
   payments?: { gateway: PaymentGateway; webhookSecret?: string | undefined };
   whatsapp?: {
@@ -316,8 +316,8 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     createPlatformRouter(billing),
   );
   router.use(
-    '/webhooks/paypack',
-    createPaypackWebhookRouter({
+    '/webhooks/dodo',
+    createDodoWebhookRouter({
       service: billing,
       secret: deps.payments?.webhookSecret,
       logger: deps.logger,

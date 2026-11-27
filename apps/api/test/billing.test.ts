@@ -1,14 +1,17 @@
-import { createHmac } from 'node:crypto';
-
 import { pino } from 'pino';
+import { Webhook } from 'standardwebhooks';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Agent } from '@/agent/graph';
 import {
   createFakePaymentGateway,
-  verifyPaypackSignature,
+  toMajorUnits,
+  verifyDodoWebhook,
+  WebhookSignatureError,
   type FakePaymentGateway,
+  type ProviderPayment,
+  type ProviderSubscription,
 } from '@/infra/payments';
 import { createAuditRepo } from '@/modules/audit/repo';
 import { createAuditLogger } from '@/modules/audit/service';
@@ -27,8 +30,80 @@ import {
 } from './helpers';
 
 const DAY = 86_400_000;
-const WEBHOOK_SECRET = 'paypack-webhook-secret';
-const sign = (body: string) => createHmac('sha256', WEBHOOK_SECRET).update(body).digest('base64');
+/** Dodo signing secrets are `whsec_` + base64 (Standard Webhooks). */
+const WEBHOOK_SECRET = `whsec_${Buffer.from('dodo-test-webhook-signing-secret!').toString('base64')}`;
+const signer = new Webhook(WEBHOOK_SECRET);
+
+/** A Dodo webhook delivery: the JSON body and its Standard Webhooks headers. */
+function signedDelivery(
+  type: string,
+  data: object,
+  opts: { id?: string; timestamp?: Date; secret?: string } = {},
+) {
+  const id = opts.id ?? `msg_${Math.random().toString(36).slice(2)}`;
+  const body = JSON.stringify({
+    business_id: 'bus_test',
+    type,
+    timestamp: (opts.timestamp ?? new Date()).toISOString(),
+    data,
+  });
+  const sentAt = new Date();
+  const signature = (opts.secret ? new Webhook(opts.secret) : signer).sign(id, sentAt, body);
+  return {
+    body,
+    headers: {
+      'webhook-id': id,
+      'webhook-timestamp': String(Math.floor(sentAt.getTime() / 1000)),
+      'webhook-signature': signature,
+    },
+  };
+}
+
+/** Dodo's Subscription object (the fields we read, plus a few we ignore). */
+const subscriptionData = (s: ProviderSubscription, over: object = {}) => ({
+  payload_type: 'Subscription',
+  subscription_id: s.id,
+  status: s.status,
+  product_id: s.productId,
+  quantity: 1,
+  customer: { customer_id: s.customerId, email: 'admin@a.test', name: 'Hospital A' },
+  next_billing_date: s.nextBillingAt.toISOString(),
+  previous_billing_date: new Date().toISOString(),
+  cancel_at_next_billing_date: s.cancelAtPeriodEnd,
+  metadata: s.metadata,
+  currency: 'RWF',
+  recurring_pre_tax_amount: 250_000,
+  ...over,
+});
+
+/** Dodo's Payment object. */
+const paymentData = (p: ProviderPayment, over: object = {}) => ({
+  payload_type: 'Payment',
+  payment_id: p.id,
+  status: 'succeeded',
+  subscription_id: p.subscriptionId,
+  subscription_ids: p.subscriptionId ? [p.subscriptionId] : [],
+  customer: { customer_id: p.customerId, email: 'admin@a.test', name: 'Hospital A' },
+  metadata: p.metadata,
+  total_amount: p.totalAmount,
+  currency: p.currency,
+  settlement_amount: p.totalAmount,
+  settlement_currency: 'RWF',
+  card_network: p.cardNetwork,
+  card_last_four: p.cardLast4,
+  charge_type: 'renewal',
+  service_periods: p.servicePeriod
+    ? [
+        {
+          subscription_id: p.subscriptionId,
+          starts_at: p.servicePeriod.startsAt.toISOString(),
+          ends_at: p.servicePeriod.endsAt.toISOString(),
+          proration_factor: '1',
+        },
+      ]
+    : [],
+  ...over,
+});
 
 describe('subscription state (computed from dates)', () => {
   const now = new Date('2026-12-15T10:00:00Z');
@@ -62,12 +137,32 @@ describe('subscription state (computed from dates)', () => {
     );
   });
 
-  it('verifies Paypack signatures over the raw body', () => {
-    const body = Buffer.from('{"kind":"transaction:processed"}');
-    expect(verifyPaypackSignature(body, sign(body.toString()), WEBHOOK_SECRET)).toBe(true);
-    expect(verifyPaypackSignature(body, sign('{}'), WEBHOOK_SECRET)).toBe(false);
-    expect(verifyPaypackSignature(body, undefined, WEBHOOK_SECRET)).toBe(false);
-    expect(verifyPaypackSignature(body, 'not base64!!', WEBHOOK_SECRET)).toBe(false);
+  it('verifies Dodo webhooks (Standard Webhooks) over the raw body', () => {
+    const d = signedDelivery('dispute.opened', { dispute_id: 'dsp_1' });
+    const headers = {
+      id: d.headers['webhook-id'],
+      signature: d.headers['webhook-signature'],
+      timestamp: d.headers['webhook-timestamp'],
+    };
+    expect(verifyDodoWebhook(d.body, headers, WEBHOOK_SECRET)).toMatchObject({
+      id: headers.id,
+      type: 'dispute.opened',
+      kind: 'other',
+    });
+    // One changed byte, another secret, a missing header, or a replay from long ago: refused.
+    const refused = [
+      () => verifyDodoWebhook(d.body.replace('dsp_1', 'dsp_2'), headers, WEBHOOK_SECRET),
+      () => verifyDodoWebhook(d.body, headers, `whsec_${Buffer.from('other').toString('base64')}`),
+      () => verifyDodoWebhook(d.body, { ...headers, signature: undefined }, WEBHOOK_SECRET),
+      () => verifyDodoWebhook(d.body, { ...headers, timestamp: '1700000000' }, WEBHOOK_SECRET),
+    ];
+    for (const attempt of refused) expect(attempt).toThrow(WebhookSignatureError);
+  });
+
+  it('reads Dodo amounts in the currency’s smallest unit', () => {
+    expect(toMajorUnits(250_000, 'RWF')).toBe(250_000); // no minor unit
+    expect(toMajorUnits(1999, 'usd')).toBe(19.99);
+    expect(toMajorUnits(1500, 'KWD')).toBe(1.5);
   });
 });
 
@@ -194,7 +289,7 @@ describe('self-serve sign-up and the setup wizard', () => {
   });
 });
 
-describe('mobile-money payments (Paypack)', () => {
+describe('card subscriptions (Dodo Payments)', () => {
   let f: BookingFixture;
   let gateway: FakePaymentGateway;
   let ctx: ReturnType<typeof createTestApp>;
@@ -215,115 +310,252 @@ describe('mobile-money payments (Paypack)', () => {
     });
   });
 
-  const webhook = (body: object, signature?: string) => {
-    const raw = JSON.stringify(body);
-    return request(ctx.app)
-      .post('/api/v1/webhooks/paypack')
+  const webhook = (
+    type: string,
+    data: object,
+    opts?: Parameters<typeof signedDelivery>[2],
+    app = ctx.app,
+  ) => {
+    const d = signedDelivery(type, data, opts);
+    return request(app)
+      .post('/api/v1/webhooks/dodo')
       .set('Content-Type', 'application/json')
-      .set('X-Paypack-Signature', signature ?? sign(raw))
-      .send(raw);
+      .set(d.headers)
+      .send(d.body);
   };
+  const hospital = () => testPrisma.hospital.findUniqueOrThrow({ where: { id: f.hospitalId } });
 
-  it('requests the payment, then applies it once when the provider confirms', async () => {
-    const overview = await admin.get(path).expect(200);
-    expect(overview.body.subscription).toMatchObject({
-      plan: 'STANDARD',
-      state: 'TRIAL',
-      usage: { doctors: 1, conversationsThisMonth: 0 },
-    });
+  /** Checkout → the payer completes it on Dodo → `subscription.active` arrives. */
+  async function subscribe(plan: 'STARTER' | 'STANDARD' | 'PRO' = 'PRO') {
+    await admin.post(`${path}/checkout`, { plan }).expect(201);
+    const { subscription, payment } = await gateway.complete(gateway.checkouts.at(-1)!.sessionId);
+    await webhook('subscription.active', subscriptionData(subscription)).expect(200);
+    return { subscription, payment };
+  }
 
-    const started = await admin
-      .post(`${path}/payments`, { plan: 'PRO', months: 3, phone: '+250 788 123 456' })
-      .expect(201);
-    expect(started.body).toMatchObject({
-      status: 'PENDING',
-      amountRwf: 750_000,
-      phone: '078•••3456',
-      method: 'PAYPACK',
-    });
-    expect(gateway.requests).toEqual([
-      { amount: 750_000, phone: '0788123456', idempotencyKey: started.body.id.replace(/-/g, '') },
+  it('starts a hosted card checkout that carries the rest of the trial over', async () => {
+    const before = await admin.get(path).expect(200);
+    expect(before.body.subscription).toMatchObject({ state: 'TRIAL', card: null });
+
+    const res = await admin.post(`${path}/checkout`, { plan: 'PRO' }).expect(201);
+    const url = new URL(res.body.checkoutUrl);
+    expect(url.pathname).toBe('/en/dashboard/admin/billing');
+    expect(url.searchParams.get('checkout')).toBe('done');
+
+    expect(gateway.customers).toMatchObject([
+      { email: 'admin@a.test', name: 'Hospital A', hospitalId: f.hospitalId },
     ]);
-    // One request waiting on a phone at a time.
-    const second = await admin
-      .post(`${path}/payments`, { plan: 'PRO', months: 1, phone: '0788123456' })
-      .expect(409);
-    expect(second.body.error.code).toBe('PAYMENT_PENDING');
+    // 10 days of trial left: Dodo charges the card when they end, not now.
+    expect(gateway.checkouts).toMatchObject([{ plan: 'PRO', trialDays: 10 }]);
+    expect((await hospital()).dodoCustomerId).toBe(gateway.customers[0]!.id);
 
-    // Still pending while the payer has not approved.
-    await admin.get(`${path}/payments/${started.body.id}`).expect(200, /"PENDING"/);
+    // Abandoned and started again: the same Dodo customer.
+    await admin.post(`${path}/checkout`, { plan: 'STANDARD' }).expect(201);
+    expect(gateway.customers).toHaveLength(1);
+    expect(await testPrisma.auditLog.count({ where: { action: 'billing.checkout_started' } })).toBe(
+      2,
+    );
+  });
 
-    const ref = (await testPrisma.payment.findUniqueOrThrow({ where: { id: started.body.id } }))
-      .providerRef!;
-    gateway.settle(ref, 'successful');
-    const event = {
-      event_id: 'evt-1',
-      kind: 'transaction:processed',
-      data: {
-        ref,
-        kind: 'CASHIN',
-        status: 'successful',
-        provider: 'mtn',
-        fee: 2.3,
-        amount: 750_000,
-      },
+  it('activates from signed webhooks, applies each delivery once, and records charges', async () => {
+    const { subscription } = await subscribe('PRO');
+    let h = await hospital();
+    expect(h).toMatchObject({
+      plan: 'PRO',
+      dodoSubscriptionId: subscription.id,
+      dodoSubscriptionStatus: 'active',
+      paidUntil: subscription.nextBillingAt,
+    });
+    const overview = (await admin.get(path).expect(200)).body;
+    expect(overview.subscription).toMatchObject({
+      state: 'ACTIVE',
+      card: { status: 'active', live: true, cancelAtPeriodEnd: false },
+    });
+    // A trial start is a card check, not a charge: nothing in the history yet.
+    expect(overview.payments).toEqual([]);
+
+    // Dodo retries the same delivery: applied once.
+    const replay = signedDelivery('subscription.active', subscriptionData(subscription));
+    for (let i = 0; i < 2; i += 1) {
+      await request(ctx.app)
+        .post('/api/v1/webhooks/dodo')
+        .set('Content-Type', 'application/json')
+        .set(replay.headers)
+        .send(replay.body)
+        .expect(200);
+    }
+    expect(
+      await testPrisma.billingWebhookEvent.count({ where: { id: replay.headers['webhook-id'] } }),
+    ).toBe(1);
+
+    // The trial ends: the first charge, then the renewed subscription.
+    const periodEnd = addMonths(subscription.nextBillingAt, 1);
+    const charge: ProviderPayment = {
+      id: 'pay_renewal_1',
+      status: 'succeeded',
+      subscriptionId: subscription.id,
+      customerId: subscription.customerId,
+      metadata: subscription.metadata,
+      totalAmount: 250_000,
+      currency: 'RWF',
+      settlementAmount: 250_000,
+      settlementCurrency: 'RWF',
+      cardNetwork: 'VISA',
+      cardLast4: '4242',
+      failureReason: null,
+      servicePeriod: { startsAt: subscription.nextBillingAt, endsAt: periodEnd },
     };
-    await webhook(event).expect(200);
-    await webhook(event).expect(200); // Paypack retries: applied once
+    await webhook('payment.succeeded', paymentData(charge)).expect(200);
+    // The same charge again under another delivery id: still one payment, one receipt.
+    await webhook('payment.succeeded', paymentData(charge)).expect(200);
+    await webhook(
+      'subscription.renewed',
+      subscriptionData({ ...subscription, nextBillingAt: periodEnd }),
+    ).expect(200);
 
-    const done = await admin.get(`${path}/payments/${started.body.id}`).expect(200);
-    expect(done.body).toMatchObject({ status: 'SUCCEEDED', network: 'mtn' });
-    // Paying during the trial starts after it: nothing is lost.
-    expect(done.body.periodStart).toBe(trialEndsAt.toISOString());
-    expect(done.body.periodEnd).toBe(addMonths(trialEndsAt, 3).toISOString());
-    const hospital = await testPrisma.hospital.findUniqueOrThrow({ where: { id: f.hospitalId } });
-    expect(hospital).toMatchObject({ plan: 'PRO', paidUntil: addMonths(trialEndsAt, 3) });
-    expect((await admin.get(path)).body.subscription.state).toBe('ACTIVE');
+    h = await hospital();
+    expect(h.paidUntil).toEqual(periodEnd);
+    const payments = (await admin.get(path)).body.payments;
+    expect(payments).toMatchObject([
+      {
+        method: 'DODO',
+        status: 'SUCCEEDED',
+        plan: 'PRO',
+        amountRwf: 250_000,
+        card: 'VISA •••• 4242',
+        periodStart: subscription.nextBillingAt.toISOString(),
+        periodEnd: periodEnd.toISOString(),
+      },
+    ]);
     expect(ctx.mailer.sent.filter((m) => m.subject.includes('payment received'))).toHaveLength(1);
     expect(
       await testPrisma.auditLog.count({ where: { action: 'billing.payment_succeeded' } }),
     ).toBe(1);
+
+    // Subscribed: change the plan instead of a second subscription.
+    const again = await admin.post(`${path}/checkout`, { plan: 'STARTER' }).expect(409);
+    expect(again.body.error.code).toBe('SUBSCRIPTION_EXISTS');
   });
 
-  it('settles by polling when no webhook comes, and records a declined payment', async () => {
-    const started = await admin
-      .post(`${path}/payments`, { plan: 'STANDARD', months: 1, phone: '0722000000' })
-      .expect(201);
-    const ref = (await testPrisma.payment.findUniqueOrThrow({ where: { id: started.body.id } }))
-      .providerRef!;
-    gateway.settle(ref, 'failed');
-    const failed = await admin.get(`${path}/payments/${started.body.id}`).expect(200);
-    expect(failed.body).toMatchObject({ status: 'FAILED', failureReason: 'declined' });
-    expect(
-      (await testPrisma.hospital.findUniqueOrThrow({ where: { id: f.hospitalId } })).paidUntil,
-    ).toBeNull();
-    // The next attempt is allowed.
-    await admin
-      .post(`${path}/payments`, { plan: 'STANDARD', months: 1, phone: '0722000001' })
-      .expect(201);
+  it('a declined renewal leaves the period behind (grace, then paused); old events are ignored', async () => {
+    const { subscription } = await subscribe('STANDARD');
+    const paidUntil = (await hospital()).paidUntil;
+    const sentAt = new Date();
+
+    const declined: ProviderPayment = {
+      id: 'pay_declined',
+      status: 'failed',
+      subscriptionId: subscription.id,
+      customerId: subscription.customerId,
+      metadata: {},
+      totalAmount: 90_000,
+      currency: 'RWF',
+      settlementAmount: null,
+      settlementCurrency: null,
+      cardNetwork: 'MASTERCARD',
+      cardLast4: '0002',
+      failureReason: 'card_declined',
+      servicePeriod: null,
+    };
+    await webhook(
+      'payment.failed',
+      paymentData(declined, { status: 'failed', error_code: 'card_declined', service_periods: [] }),
+    ).expect(200);
+    await webhook(
+      'subscription.on_hold',
+      subscriptionData({ ...subscription, status: 'on_hold' }),
+      {
+        timestamp: sentAt,
+      },
+    ).expect(200);
+    // An earlier "active" delivered late must not undo the hold.
+    await webhook('subscription.active', subscriptionData(subscription), {
+      timestamp: new Date(sentAt.getTime() - 60_000),
+    }).expect(200);
+
+    const h = await hospital();
+    expect(h).toMatchObject({ dodoSubscriptionStatus: 'on_hold', paidUntil });
+    expect(subscriptionTimes(h, new Date(paidUntil!.getTime() + 3 * DAY)).state).toBe('GRACE');
+    expect(subscriptionTimes(h, new Date(paidUntil!.getTime() + 8 * DAY)).state).toBe('PAUSED');
+    const [payment] = (await admin.get(path)).body.payments;
+    expect(payment).toMatchObject({
+      status: 'FAILED',
+      failureReason: 'card_declined',
+      card: 'MASTERCARD •••• 0002',
+    });
+    // A held subscription is still the hospital's: fixed through the portal, not a new checkout.
+    expect((await admin.get(path)).body.subscription.card).toMatchObject({ live: true });
+    await admin.post(`${path}/checkout`, { plan: 'STANDARD' }).expect(409);
   });
 
-  it('rejects unsigned webhooks and answers Paypack’s HEAD check', async () => {
-    await request(ctx.app).head('/api/v1/webhooks/paypack').expect(200);
-    const res = await webhook({ kind: 'transaction:processed', data: { ref: 'x' } }, sign('other'));
-    expect(res.status).toBe(401);
+  it('rejects unsigned or tampered webhooks, refuses unreadable ones, and is off without a secret', async () => {
+    const forged = signedDelivery(
+      'subscription.active',
+      { subscription_id: 'sub_x' },
+      { secret: `whsec_${Buffer.from('not-the-secret').toString('base64')}` },
+    );
+    await request(ctx.app)
+      .post('/api/v1/webhooks/dodo')
+      .set('Content-Type', 'application/json')
+      .set(forged.headers)
+      .send(forged.body)
+      .expect(401);
+    await request(ctx.app)
+      .post('/api/v1/webhooks/dodo')
+      .set('Content-Type', 'application/json')
+      .send('{}')
+      .expect(401);
+    // Signed, but not a subscription we can read: 400, nothing stored.
+    await webhook('subscription.active', { subscription_id: 'sub_x' }).expect(400);
+    expect(await testPrisma.billingWebhookEvent.count()).toBe(0);
+    // Unhandled event types are acknowledged.
+    await webhook('dispute.opened', { dispute_id: 'dsp_1' }).expect(200);
+
     const off = createTestApp();
-    await request(off.app).head('/api/v1/webhooks/paypack').expect(404);
+    await webhook('subscription.active', {}, undefined, off.app).expect(404);
   });
 
-  it('checks who pays, the number, exemption, and that the plan fits', async () => {
-    await f.reception
-      .post(`${path}/payments`, { plan: 'PRO', months: 1, phone: '0788123456' })
-      .expect(403);
-    await admin
-      .post(`${path}/payments`, { plan: 'PRO', months: 1, phone: '0711111111' })
-      .expect(400);
-    await admin
-      .post(`${path}/payments`, { plan: 'PRO', months: 2, phone: '0788123456' })
-      .expect(400);
+  it('changes the plan, cancels at period end and back, and opens the card portal', async () => {
+    const { subscription } = await subscribe('PRO');
+
+    const changed = await admin.post(`${path}/plan`, { plan: 'STARTER' }).expect(200);
+    expect(gateway.planChanges).toEqual([{ subscriptionId: subscription.id, plan: 'STARTER' }]);
+    // Read back from Dodo straight away; the plan_changed webhook then finds nothing new.
+    expect(changed.body.subscription.plan).toBe('STARTER');
+
+    const cancelling = await admin
+      .patch(`${path}/subscription`, { cancelAtPeriodEnd: true })
+      .expect(200);
+    expect(cancelling.body.subscription.card).toMatchObject({
+      cancelAtPeriodEnd: true,
+      nextBillingAt: subscription.nextBillingAt.toISOString(),
+    });
+    const kept = await admin
+      .patch(`${path}/subscription`, { cancelAtPeriodEnd: false })
+      .expect(200);
+    expect(kept.body.subscription.card.cancelAtPeriodEnd).toBe(false);
+
+    const portal = await admin.post(`${path}/portal`).expect(200);
+    expect(new URL(portal.body.url).searchParams.get('customer')).toBe(subscription.customerId);
+
+    for (const call of [
+      f.reception.post(`${path}/plan`, { plan: 'PRO' }),
+      f.reception.patch(`${path}/subscription`, { cancelAtPeriodEnd: true }),
+      f.reception.post(`${path}/portal`),
+    ]) {
+      await call.expect(403);
+    }
+  });
+
+  it('checks who subscribes, exemption, a subscription to change, and that the plan fits', async () => {
+    await f.reception.post(`${path}/checkout`, { plan: 'PRO' }).expect(403);
+    await admin.post(`${path}/checkout`, { plan: 'GOLD' }).expect(400);
     // Reception sees the state (for the banner), not the payments.
     const seen = await f.reception.get(path).expect(200);
     expect(seen.body.payments).toBeNull();
+    const none = await admin.post(`${path}/plan`, { plan: 'PRO' }).expect(409);
+    expect(none.body.error.code).toBe('NO_SUBSCRIPTION');
+    await admin.post(`${path}/portal`).expect(409);
 
     for (let i = 0; i < 5; i += 1) {
       const user = await testPrisma.user.create({
@@ -337,53 +569,75 @@ describe('mobile-money payments (Paypack)', () => {
         data: { hospitalId: f.hospitalId, userId: user.id, title: 'GP' },
       });
     }
-    const small = await admin
-      .post(`${path}/payments`, { plan: 'STARTER', months: 1, phone: '0788123456' })
-      .expect(409);
+    const small = await admin.post(`${path}/checkout`, { plan: 'STARTER' }).expect(409);
     expect(small.body.error).toMatchObject({
       code: 'PLAN_TOO_SMALL',
       details: { doctors: 6, maxDoctors: 5 },
     });
+    expect(gateway.checkouts).toHaveLength(0);
 
     await testPrisma.hospital.update({
       where: { id: f.hospitalId },
       data: { billingExempt: true },
     });
-    const exempt = await admin
-      .post(`${path}/payments`, { plan: 'PRO', months: 1, phone: '0788123456' })
-      .expect(409);
+    const exempt = await admin.post(`${path}/checkout`, { plan: 'PRO' }).expect(409);
     expect(exempt.body.error.code).toBe('BILLING_EXEMPT');
   });
 
-  it('the sweep asks about pending payments and expires abandoned ones', async () => {
+  it('the sweep re-reads live subscriptions from Dodo when webhooks are lost', async () => {
+    const { subscription } = await subscribe('STANDARD');
+    const logger = pino({ level: 'silent' });
+    const billing = createBillingService({
+      prisma: testPrisma,
+      gateway,
+      audit: createAuditLogger(createAuditRepo(testPrisma), logger),
+      mailer: new FakeMailer(),
+      clock: () => new Date(),
+      logger,
+      webUrl: 'http://localhost:3000',
+    });
+    // Just synced: nothing to do.
+    expect(await billing.reconcileSubscriptions()).toEqual({ checked: 0, failed: 0 });
+
+    // The renewal failed at Dodo and the webhook never arrived.
+    gateway.subscriptions.set(subscription.id, { ...subscription, status: 'on_hold' });
+    await testPrisma.hospital.update({
+      where: { id: f.hospitalId },
+      data: { dodoSyncedAt: new Date(Date.now() - 2 * DAY) },
+    });
+    expect(await billing.reconcileSubscriptions()).toEqual({ checked: 1, failed: 0 });
+    expect((await hospital()).dodoSubscriptionStatus).toBe('on_hold');
+  });
+
+  it('an auto-renewing card gets no “ends soon” email; one being cancelled does', async () => {
+    const { subscription } = await subscribe('STANDARD');
     const mailer = new FakeMailer();
     const logger = pino({ level: 'silent' });
-    let now = new Date();
     const billing = createBillingService({
       prisma: testPrisma,
       gateway,
       audit: createAuditLogger(createAuditRepo(testPrisma), logger),
       mailer,
-      clock: () => now,
+      clock: () => new Date(),
       logger,
       webUrl: 'http://localhost:3000',
     });
-    const a = await admin
-      .post(`${path}/payments`, { plan: 'STANDARD', months: 1, phone: '0788123456' })
-      .expect(201);
-    now = new Date(Date.now() + 31 * 60_000);
-    expect(await billing.sweepPayments()).toEqual({ checked: 1, expired: 1 });
-    expect((await testPrisma.payment.findUniqueOrThrow({ where: { id: a.body.id } })).status).toBe(
-      'EXPIRED',
-    );
+    // The trial (now Dodo's) ends in 10 days; move the next charge into the warning window.
+    const soon = new Date(Date.now() + 5 * DAY);
+    gateway.subscriptions.set(subscription.id, { ...subscription, nextBillingAt: soon });
+    await webhook(
+      'subscription.updated',
+      subscriptionData({ ...subscription, nextBillingAt: soon }),
+    ).expect(200);
+    await testPrisma.hospital.update({
+      where: { id: f.hospitalId },
+      data: { paidUntil: soon, trialEndsAt: null },
+    });
+    expect(await billing.sendNotices()).toEqual({ sent: 0 });
 
-    // A late success still applies: the money was taken.
-    const ref = (await testPrisma.payment.findUniqueOrThrow({ where: { id: a.body.id } }))
-      .providerRef!;
-    await billing.providerEvent({ ref, status: 'successful' });
-    expect((await testPrisma.payment.findUniqueOrThrow({ where: { id: a.body.id } })).status).toBe(
-      'SUCCEEDED',
-    );
+    await admin.patch(`${path}/subscription`, { cancelAtPeriodEnd: true }).expect(200);
+    expect(await billing.sendNotices()).toEqual({ sent: 1 });
+    expect(mailer.sent[0]?.subject).toBe('Hospital A: your MediAgent subscription ends soon');
   });
 });
 

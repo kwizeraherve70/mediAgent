@@ -97,17 +97,21 @@ const envSchema = z
     VAPI_TRANSCRIBER_MODEL: z.string().min(1).default('nova-3'),
     VAPI_TRANSCRIBER_LANGUAGE: z.string().min(1).default('multi'),
     /**
-     * Subscription payments (MTN MoMo / Airtel Money). `fake` settles requests by itself after a
-     * few seconds and moves no money (development; numbers ending 0000 fail). `paypack` uses the
-     * Paypack API with an application's client id and secret.
+     * Subscription payments: card subscriptions through Dodo Payments (docs/billing.md). `fake`
+     * moves no money: checkout returns straight to the billing page and the subscription turns
+     * active a few seconds later (development). `dodo` uses the Dodo Payments API.
      */
-    PAYMENTS_PROVIDER: z.enum(['fake', 'paypack']).default('fake'),
-    PAYPACK_CLIENT_ID: optionalSecret,
-    PAYPACK_CLIENT_SECRET: optionalSecret,
-    /** The webhook's secret ("copy webhook secret" on the Paypack dashboard). Without it: polling. */
-    PAYPACK_WEBHOOK_SECRET: optionalSecret,
-    /** Must match the webhook's mode on the Paypack dashboard. */
-    PAYPACK_WEBHOOK_MODE: z.enum(['development', 'production']).default('development'),
+    PAYMENTS_PROVIDER: z.enum(['fake', 'dodo']).default('fake'),
+    /** API key (Developer → API Keys). Test keys start dodo_test_, live keys dodo_live_. */
+    DODO_PAYMENTS_API_KEY: optionalSecret,
+    /** The webhook endpoint's signing secret (whsec_…, Developer → Webhooks). */
+    DODO_PAYMENTS_WEBHOOK_KEY: optionalSecret,
+    /** test_mode → test.dodopayments.com, live_mode → live.dodopayments.com. Must match the key. */
+    DODO_PAYMENTS_ENVIRONMENT: z.enum(['test_mode', 'live_mode']).default('test_mode'),
+    /** Dodo product ids (pdt_…) of the three monthly subscription products, priced in RWF. */
+    DODO_PRODUCT_STARTER: optionalSecret,
+    DODO_PRODUCT_STANDARD: optionalSecret,
+    DODO_PRODUCT_PRO: optionalSecret,
     /** `off` disables every request limit — for local load tests only (refused in production). */
     RATE_LIMITS: z.enum(['on', 'off']).default('on'),
     /** Error reporting (Sentry), off without a DSN; personal data is scrubbed before sending. */
@@ -139,14 +143,31 @@ const envSchema = z
   })
   .refine(
     (env) =>
-      env.PAYMENTS_PROVIDER !== 'paypack' || (env.PAYPACK_CLIENT_ID && env.PAYPACK_CLIENT_SECRET),
+      env.PAYMENTS_PROVIDER !== 'dodo' ||
+      (env.DODO_PAYMENTS_API_KEY &&
+        env.DODO_PAYMENTS_WEBHOOK_KEY &&
+        env.DODO_PRODUCT_STARTER &&
+        env.DODO_PRODUCT_STANDARD &&
+        env.DODO_PRODUCT_PRO),
     {
-      path: ['PAYPACK_CLIENT_ID'],
+      path: ['DODO_PAYMENTS_API_KEY'],
+      // Webhooks are how subscriptions activate and renew, so the signing secret is required.
       message:
-        'PAYPACK_CLIENT_ID and PAYPACK_CLIENT_SECRET are required when PAYMENTS_PROVIDER=paypack',
+        'PAYMENTS_PROVIDER=dodo needs DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY and the three DODO_PRODUCT_* ids',
     },
   )
-  .refine((env) => env.NODE_ENV !== 'production' || env.PAYMENTS_PROVIDER === 'paypack', {
+  .refine(
+    (env) => {
+      // A test key only works against test mode and a live key against live mode.
+      const mode = /^dodo_(test|live)_/.exec(env.DODO_PAYMENTS_API_KEY ?? '')?.[1];
+      return !mode || `${mode}_mode` === env.DODO_PAYMENTS_ENVIRONMENT;
+    },
+    {
+      path: ['DODO_PAYMENTS_ENVIRONMENT'],
+      message: 'DODO_PAYMENTS_ENVIRONMENT does not match the API key (dodo_test_… / dodo_live_…)',
+    },
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || env.PAYMENTS_PROVIDER === 'dodo', {
     path: ['PAYMENTS_PROVIDER'],
     message: 'The fake payment gateway cannot run in production',
   })

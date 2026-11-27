@@ -32,8 +32,8 @@ export interface WorkerDeps {
   /** Intervals of the repeatable jobs. Tests shrink them. */
   relayEveryMs?: number;
   sweepEveryMs?: number;
-  /** Pending payment checks and billing emails (Phase 12). */
-  billing?: Pick<BillingService, 'sweepPayments' | 'sendNotices'>;
+  /** Card subscription reconciliation and billing emails (Phase 12). */
+  billing?: Pick<BillingService, 'reconcileSubscriptions' | 'sendNotices'>;
   /** Nightly data retention (Phase 11). */
   retention?: RetentionService;
 }
@@ -81,7 +81,7 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
     async (job: Job) => {
       if (job.name === 'relay') return deps.relay.relayPending();
       if (job.name === 'retention') return deps.retention?.apply() ?? null;
-      if (job.name === 'billing-sweep') return deps.billing?.sweepPayments() ?? null;
+      if (job.name === 'billing-sweep') return deps.billing?.reconcileSubscriptions() ?? null;
       if (job.name === 'billing-notices') return deps.billing?.sendNotices() ?? null;
       if (job.name === 'sweep') {
         const holds = await deleteExpiredHolds(deps.prisma, deps.clock());
@@ -122,10 +122,10 @@ export async function startWorkers(deps: WorkerDeps): Promise<() => Promise<void
     );
   }
   if (deps.billing) {
-    // Mobile-money results the webhook did not bring; billing emails each morning.
+    // Subscription changes a lost webhook did not bring; billing emails each morning.
     await deps.queues.maintenance.upsertJobScheduler(
       'billing-sweep',
-      { every: 2 * 60_000 },
+      { every: 15 * 60_000 },
       { name: 'billing-sweep' },
     );
     await deps.queues.maintenance.upsertJobScheduler(

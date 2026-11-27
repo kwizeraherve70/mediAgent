@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   // Live chat and inbox updates, shared by every API process over Redis pub/sub.
   const conversationEvents = createRedisConversationEvents(redis, logger);
   const whatsappSender = createWhatsAppSender(env, logger);
-  const payments = createPaymentGatewayFromEnv(env, logger);
+  const payments = createPaymentGatewayFromEnv(env);
   let whatsapp: WhatsAppChannel | null = null;
 
   // The booking assistant runs with a Groq and/or Anthropic key (Groq first, Claude as the
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
         language: env.VAPI_TRANSCRIBER_LANGUAGE,
       },
     },
-    payments: { gateway: payments, webhookSecret: env.PAYPACK_WEBHOOK_SECRET },
+    payments: { gateway: payments, webhookSecret: env.DODO_PAYMENTS_WEBHOOK_KEY },
     whatsapp: {
       sender: whatsappSender,
       appSecret: env.WHATSAPP_APP_SECRET,
@@ -155,7 +155,8 @@ async function main(): Promise<void> {
         fallback: models?.fallback ? modelName(models.fallback) : 'none',
         tracing: tracing ? 'langfuse' : 'off',
         errors: sentry ? 'sentry' : 'logs only',
-        payments: `${env.PAYMENTS_PROVIDER}${env.PAYMENTS_PROVIDER === 'paypack' && !env.PAYPACK_WEBHOOK_SECRET ? ' (webhook off: polling)' : ''}`,
+        payments:
+          env.PAYMENTS_PROVIDER === 'dodo' ? `dodo (${env.DODO_PAYMENTS_ENVIRONMENT})` : 'fake',
         voice: env.VAPI_WEBHOOK_SECRET && env.PUBLIC_API_URL ? 'vapi' : 'off',
         whatsapp: `${env.WHATSAPP_PROVIDER}${env.WHATSAPP_APP_SECRET ? '' : ' (webhook off: no app secret)'}`,
       },

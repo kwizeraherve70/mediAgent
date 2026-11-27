@@ -118,10 +118,11 @@
     "PLAN_LIMIT_DOCTORS": "Umubare w’abaganga wemerewe n’ifatabuguzi ryawe wuzuye. Zamura ifatabuguzi kugira ngo wongeremo abandi.",
     "PLAN_FEATURE": "Ifatabuguzi ryawe ntirikubiyemo uyu murongo. Banza uzamure ifatabuguzi.",
     "PLAN_TOO_SMALL": "Iri fatabuguzi rifite imyanya y’abaganga mike kurusha iyo ukoresha. Hagarika abaganga bamwe cyangwa uhitemo irinini.",
-    "PAYMENT_PENDING": "Hari ubwishyu bugitegereje kwemezwa kuri telefoni. Banza ubwemeze cyangwa ubuhagarike.",
-    "PAYMENT_PROVIDER_ERROR": "Serivisi ya mobile money ntiyakiriye icyifuzo. Ongera ugerageze mu kanya.",
+    "PAYMENT_PROVIDER_ERROR": "Serivisi yo kwishyura ntiyakiriye icyifuzo. Ongera ugerageze mu kanya.",
     "BILLING_EXEMPT": "Ibi bitaro ntibishyura.",
-    "PAYMENT_NOT_FOUND": "Ubwishyu ntibwabonetse."
+    "SUBSCRIPTION_EXISTS": "Ibi bitaro bisanzwe bifite ifatabuguzi ry’ikarita. Hindura ifatabuguzi aho kwiyandikisha bundi bushya.",
+    "NO_SUBSCRIPTION": "Ibi bitaro ntibiragira ifatabuguzi ry’ikarita.",
+    "PLAN_CHANGE_FAILED": "Ifatabuguzi ntiryahinduwe: ikarita yanzwe. Nta cyahindutse."
   },
   "weekdays": {
     "1": "Kuwa mbere",
@@ -427,7 +428,7 @@
     },
     "billing": {
       "title": "Ifatabuguzi n’ubwishyu",
-      "description": "Ifatabuguzi ryawe, ibyo ukoresha, n’ubwishyu bwa MTN MoMo cyangwa Airtel Money."
+      "description": "Ifatabuguzi ryawe, ibyo ukoresha, n’ubwishyu bw’ikarita."
     }
   },
   "status": {
@@ -1050,7 +1051,7 @@
     "current": {
       "title": "Ifatabuguzi rya {plan}",
       "exempt": "Ibi bitaro ntibishyura.",
-      "paused": "Umufasha no gufata gahunda kuri internet byahagaritswe. Ishyura kugira ngo bisubire gukora ako kanya.",
+      "paused": "Umufasha no gufata gahunda kuri internet byahagaritswe. Iyandikishe cyangwa uvugurure ikarita kugira ngo bisubire gukora ako kanya.",
       "trialUntil": "Igerageza ry’ubuntu kugeza ku wa {date}.",
       "until": "Ryishyuwe kugeza ku wa {date}.",
       "grace": "Ifatabuguzi ryawe ryarangiye. Byose birakomeza gukora kugeza ku wa {date}; nyuma umufasha no gufata gahunda kuri internet birahagarara."
@@ -1082,46 +1083,72 @@
       "notIncluded": "(ntibirimo)"
     },
     "pay": {
-      "title": "Ishyura ukoresheje mobile money",
-      "description": "Hitamo ifatabuguzi n’amezi. Wemeza ubwishyu kuri telefoni yawe ukoresheje PIN.",
+      "title": "Ishyura n’ikarita",
+      "description": "Hitamo ifatabuguzi. Wishyura ku rupapuro rwizewe rwa Dodo Payments ukoresheje ikarita ya banki (debit cyangwa credit), ikurwaho buri kwezi kugeza urihagaritse.",
       "plan": "Ifatabuguzi",
       "currentPlan": "Iriho",
       "perMonth": "/ ukwezi",
-      "months": "Ishyura amezi",
-      "monthsOption": "{count, plural, one {Ukwezi #} other {Amezi #}}",
-      "phone": "Nimero ya MTN cyangwa Airtel",
-      "phoneHint": "Telefoni izemeza ubwishyu.",
-      "phoneInvalid": "Andika nimero ya MTN (078, 079) cyangwa Airtel (072, 073).",
-      "submit": "Ishyura {amount}",
-      "pending": "Reba kuri telefoni: emeza ubwishyu ukoresheje PIN ya mobile money. Uru rupapuro ruhinduka rwonyine.",
-      "succeeded": "Ubwishyu bwakiriwe. Ifatabuguzi ryawe rizageza ku wa {date}.",
-      "failed": "Ubwishyu bwanzwe cyangwa bwahagaritswe. Nta mafaranga yakuweho; ushobora kongera ugerageza.",
-      "expired": "Telefoni ntiyasubije ku gihe. Niba amafaranga yakuweho azabarwa; bitabaye ibyo ongera ugerageze.",
+      "firstChargeLater": "Ikarita yawe izakurwaho bwa mbere ku wa {date}, igihe kiriho nikirangira. Nta kintu kikurwaho uyu munsi.",
+      "firstChargeNow": "Ikarita yawe ikurwaho {amount} uyu munsi, hanyuma buri kwezi.",
+      "submit": "Iyandikishe kuri {amount} / ukwezi",
+      "confirming": "Turimo kwemeza ubwishyu… Uru rupapuro ruhinduka rwonyine.",
+      "confirmed": "Ifatabuguzi ryawe ry’ikarita rirakora.",
+      "notConfirmed": "Urupapuro rwo kwishyura ntirurasubiza. Niba warishyuye, birigaragaza hano mu minota mike.",
       "pricesDraft": "Ibiciro mu mafaranga y’u Rwanda. [Ibiciro bizemezwa]"
+    },
+    "card": {
+      "title": "Ifatabuguzi ry’ikarita",
+      "statuses": {
+        "pending": "Ritegereje ubwishyu",
+        "active": "Rirakora",
+        "on_hold": "Ubwishyu bwanzwe",
+        "past_due": "Ubwishyu bwatinze",
+        "paused": "Ryahagaritswe by’agateganyo",
+        "cancelled": "Ryasheshwe",
+        "failed": "Ntiryarangiye",
+        "expired": "Ryarangiye"
+      },
+      "nextCharge": "Ubutaha bizakurwaho ku wa {date}.",
+      "endsOn": "Ryasheshwe: byose birakomeza gukora kugeza ku wa {date}, hanyuma ifatabuguzi rikarangira.",
+      "failed": "Ubwishyu bwa nyuma bw’ikarita bwanze. Vugurura ikarita muri “Ikarita n’inyemezabwishyu”; bazongera bagerageze.",
+      "manage": "Ikarita n’inyemezabwishyu",
+      "changePlan": "Hindura ifatabuguzi",
+      "changeTo": "Jya kuri {plan}",
+      "changeNote": "Itandukaniro ry’igihe gisigaye rikurwaho (cyangwa rigasubizwa) ku ikarita yawe ubu.",
+      "changed": "Ifatabuguzi ryahinduwe.",
+      "cancel": "Sesa ifatabuguzi",
+      "cancelTitle": "Sesa ifatabuguzi ry’ikarita?",
+      "cancelText": "Ikarita yawe ntizongera gukurwaho. Byose birakomeza gukora kugeza ku wa {date}; nyuma umufasha no gufata gahunda kuri internet birahagarara.",
+      "cancelConfirm": "Sesa igihe kirangiye",
+      "keep": "Komeza ifatabuguzi",
+      "resume": "Komeza ifatabuguzi"
     },
     "history": {
       "title": "Ubwishyu",
       "date": "Itariki",
       "plan": "Ifatabuguzi",
+      "months": "{count, plural, one {Ukwezi #} other {Amezi #}}",
       "amount": "Amafaranga",
       "method": "Byishyuwe na",
       "status": "Uko bihagaze",
       "period": "Igihe",
       "manual": "Byanditswe na MediAgent",
       "statuses": {
-        "PENDING": "Birategereje",
+        "PENDING": "Biracyakorwa",
         "SUCCEEDED": "Byishyuwe",
         "FAILED": "Byanzwe",
         "EXPIRED": "Nta gisubizo"
-      }
+      },
+      "card": "Ikarita"
     },
     "banner": {
       "paused": "Umufasha no gufata gahunda kuri internet byahagaritswe: ifatabuguzi ntiryavuguruwe.",
       "grace": "Ifatabuguzi ryarangiye. Umufasha no gufata gahunda kuri internet bizahagarara ku wa {date}.",
       "trialEnding": "Igerageza ry’ubuntu rirangira ku wa {date}.",
       "ending": "Ifatabuguzi rirangira ku wa {date}.",
-      "pay": "Ishyura ubu",
-      "askAdmin": "Saba umuyobozi w’ibitaro kurivugurura."
+      "pay": "Jya ku bwishyu",
+      "askAdmin": "Saba umuyobozi w’ibitaro kurivugurura.",
+      "cardFailed": "Ubwishyu bwa nyuma bw’ikarita bwanze. Vugurura ikarita kugira ngo umufasha akomeze gukora."
     }
   },
   "platform": {
@@ -1159,7 +1186,7 @@
     },
     "manual": {
       "title": "Andika ubwishyu",
-      "description": "Amafaranga yakiriwe atari mobile money (banki, amafaranga mu ntoki). Byongera igihe cyishyuwe.",
+      "description": "Amafaranga yakiriwe atanyuze ku ikarita (banki, amafaranga mu ntoki). Byongera igihe cyishyuwe.",
       "plan": "Ubwoko",
       "months": "Amezi",
       "amount": "Amafaranga yakiriwe (RWF)",

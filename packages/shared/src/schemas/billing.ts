@@ -1,21 +1,13 @@
 import { z } from 'zod';
 
-import { BILLING_MONTH_OPTIONS, PLAN_TIERS, SUBSCRIPTION_STATES } from '../constants/plans';
+import { CARD_SUBSCRIPTION_STATUSES, PLAN_TIERS, SUBSCRIPTION_STATES } from '../constants/plans';
 
 import { emailSchema, hospitalSlugSchema, localeSchema, newPasswordSchema } from './auth';
 
 export const planTierSchema = z.enum(PLAN_TIERS);
 export const subscriptionStateSchema = z.enum(SUBSCRIPTION_STATES);
 
-/** Rwandan mobile-money numbers: MTN (078, 079) and Airtel (072, 073), local or +250. */
-export const mobileMoneyPhoneSchema = z
-  .string()
-  .trim()
-  .transform((v) => v.replace(/[\s-]/g, ''))
-  .transform((v) =>
-    v.startsWith('+250') ? `0${v.slice(4)}` : v.startsWith('250') ? `0${v.slice(3)}` : v,
-  )
-  .pipe(z.string().regex(/^07[2389]\d{7}$/, 'Enter an MTN or Airtel number, e.g. 078 123 4567'));
+export const cardSubscriptionStatusSchema = z.enum(CARD_SUBSCRIPTION_STATUSES);
 
 export const paymentStatusSchema = z.enum(['PENDING', 'SUCCEEDED', 'FAILED', 'EXPIRED']);
 
@@ -24,11 +16,10 @@ export const paymentSchema = z.object({
   plan: planTierSchema,
   months: z.number().int(),
   amountRwf: z.number().int(),
-  method: z.enum(['PAYPACK', 'MANUAL']),
+  method: z.enum(['DODO', 'MANUAL']),
   status: paymentStatusSchema,
-  /** Masked: 078•••4567. */
-  phone: z.string().nullable(),
-  network: z.string().nullable(),
+  /** The card that paid, e.g. "VISA •••• 4242". Null for manual payments. */
+  card: z.string().nullable(),
   failureReason: z.string().nullable(),
   note: z.string().nullable(),
   periodStart: z.string().nullable(),
@@ -48,6 +39,17 @@ export const subscriptionSchema = z.object({
   periodEnd: z.string().nullable(),
   /** When the assistant pauses if nothing is paid; null when exempt. */
   pausesAt: z.string().nullable(),
+  /** The hospital's card subscription with Dodo Payments; null before the first checkout. */
+  card: z
+    .object({
+      status: cardSubscriptionStatusSchema,
+      /** Whether it is live: the hospital changes plan or card instead of subscribing again. */
+      live: z.boolean(),
+      cancelAtPeriodEnd: z.boolean(),
+      /** The next charge (or, when cancelling, the end of access). */
+      nextBillingAt: z.string().nullable(),
+    })
+    .nullable(),
   usage: z.object({
     doctors: z.number().int(),
     /** Conversations started this calendar month (hospital time). */
@@ -63,12 +65,26 @@ export const billingOverviewSchema = z.object({
 });
 export type BillingOverviewDto = z.infer<typeof billingOverviewSchema>;
 
-export const createPaymentSchema = z.object({
-  plan: planTierSchema,
-  months: z.literal(BILLING_MONTH_OPTIONS),
-  phone: mobileMoneyPhoneSchema,
+/** POST /hospitals/:id/billing/checkout: start a card subscription to this plan. */
+export const startCheckoutSchema = z.object({ plan: planTierSchema });
+export type StartCheckoutInput = z.infer<typeof startCheckoutSchema>;
+export const checkoutSessionSchema = z.object({
+  /** Dodo's hosted checkout page; the browser goes there. Single use, valid 24 hours. */
+  checkoutUrl: z.string(),
 });
-export type CreatePaymentInput = z.input<typeof createPaymentSchema>;
+export type CheckoutSessionDto = z.infer<typeof checkoutSessionSchema>;
+
+/** POST /hospitals/:id/billing/plan: move the live subscription to another plan (prorated). */
+export const changePlanSchema = z.object({ plan: planTierSchema });
+export type ChangePlanInput = z.infer<typeof changePlanSchema>;
+
+/** PATCH /hospitals/:id/billing/subscription: cancel at the end of the period, or undo that. */
+export const updateCardSubscriptionSchema = z.object({ cancelAtPeriodEnd: z.boolean() });
+export type UpdateCardSubscriptionInput = z.infer<typeof updateCardSubscriptionSchema>;
+
+/** POST /hospitals/:id/billing/portal: Dodo's customer portal (card, invoices). */
+export const billingPortalSchema = z.object({ url: z.string() });
+export type BillingPortalDto = z.infer<typeof billingPortalSchema>;
 
 // ---------- self-serve sign-up ----------
 
@@ -166,7 +182,7 @@ export const updateSubscriptionSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 export type UpdateSubscriptionInput = z.infer<typeof updateSubscriptionSchema>;
 
-/** POST /platform/hospitals/:id/payments — money received outside mobile money. */
+/** POST /platform/hospitals/:id/payments — money received outside the card subscription. */
 export const manualPaymentSchema = z.object({
   plan: planTierSchema,
   months: z.number().int().min(1).max(24),

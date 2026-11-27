@@ -27,8 +27,8 @@ export function createApp(deps: AppDeps): Express {
   // The WhatsApp webhook is verified against its raw bytes (X-Hub-Signature-256), so it is read
   // raw before the JSON parser; Meta sends batches of up to 3 MB.
   app.use('/api/v1/webhooks/whatsapp', express.raw({ type: '*/*', limit: '3mb' }));
-  // Paypack signs the raw body too (X-Paypack-Signature).
-  app.use('/api/v1/webhooks/paypack', express.raw({ type: '*/*', limit: '100kb' }));
+  // Dodo Payments signs the raw body too (Standard Webhooks: webhook-signature).
+  app.use('/api/v1/webhooks/dodo', express.raw({ type: '*/*', limit: '1mb' }));
   // Vapi sends whole call transcripts (each LLM turn, the end-of-call report).
   app.use(['/api/v1/webhooks/vapi', '/api/v1/voice'], express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '100kb' }));

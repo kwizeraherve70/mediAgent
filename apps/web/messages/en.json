@@ -118,10 +118,11 @@
     "PLAN_LIMIT_DOCTORS": "Your plan's doctor limit is reached. Upgrade the plan to add more doctors.",
     "PLAN_FEATURE": "Your plan doesn't include this channel. Upgrade the plan first.",
     "PLAN_TOO_SMALL": "This plan has fewer doctor places than you use. Deactivate some doctors or choose a larger plan.",
-    "PAYMENT_PENDING": "A payment is already waiting for approval on a phone. Approve or cancel it first.",
-    "PAYMENT_PROVIDER_ERROR": "The mobile money service didn't accept the request. Please try again in a moment.",
+    "PAYMENT_PROVIDER_ERROR": "The payment service didn't accept the request. Please try again in a moment.",
     "BILLING_EXEMPT": "This hospital is not billed.",
-    "PAYMENT_NOT_FOUND": "Payment not found."
+    "SUBSCRIPTION_EXISTS": "This hospital already has a card subscription. Change its plan instead.",
+    "NO_SUBSCRIPTION": "This hospital has no card subscription yet.",
+    "PLAN_CHANGE_FAILED": "The plan could not be changed: the card was declined. Nothing changed."
   },
   "weekdays": {
     "1": "Monday",
@@ -427,7 +428,7 @@
     },
     "billing": {
       "title": "Plan & billing",
-      "description": "Your plan, what you use, and payments by MTN MoMo or Airtel Money."
+      "description": "Your plan, what you use, and card payments."
     }
   },
   "status": {
@@ -1050,7 +1051,7 @@
     "current": {
       "title": "{plan} plan",
       "exempt": "This hospital is not billed.",
-      "paused": "The booking assistant and online booking are paused. Pay to switch them back on straight away.",
+      "paused": "The booking assistant and online booking are paused. Subscribe or update your card to switch them back on straight away.",
       "trialUntil": "Free trial until {date}.",
       "until": "Paid until {date}.",
       "grace": "Your subscription has ended. Everything keeps working until {date}; then the assistant and online booking pause."
@@ -1082,46 +1083,72 @@
       "notIncluded": "(not included)"
     },
     "pay": {
-      "title": "Pay with mobile money",
-      "description": "Choose a plan and how many months. You approve the payment on your phone with your PIN.",
+      "title": "Pay by card",
+      "description": "Choose a plan. You pay on a secure Dodo Payments page with a debit or credit card, and the card is charged each month until you cancel.",
       "plan": "Plan",
       "currentPlan": "Current",
       "perMonth": "/ month",
-      "months": "Pay for",
-      "monthsOption": "{count, plural, one {# month} other {# months}}",
-      "phone": "MTN or Airtel number",
-      "phoneHint": "The phone that will approve the payment.",
-      "phoneInvalid": "Enter an MTN (078, 079) or Airtel (072, 073) number.",
-      "submit": "Pay {amount}",
-      "pending": "Check the phone: approve the payment with your mobile money PIN. This page updates by itself.",
-      "succeeded": "Payment received. Your plan runs until {date}.",
-      "failed": "The payment was declined or cancelled. Nothing was charged; you can try again.",
-      "expired": "No answer from the phone in time. If money was taken it will still count; otherwise try again.",
+      "firstChargeLater": "Your card is first charged on {date}, when your current period ends. Nothing is charged today.",
+      "firstChargeNow": "Your card is charged {amount} today, then every month.",
+      "submit": "Subscribe for {amount} / month",
+      "confirming": "Confirming your payment… This page updates by itself.",
+      "confirmed": "Your card subscription is active.",
+      "notConfirmed": "No answer from the payment page yet. If you completed the payment, it will show here within a few minutes.",
       "pricesDraft": "Prices in Rwandan francs. [Prices to confirm]"
+    },
+    "card": {
+      "title": "Card subscription",
+      "statuses": {
+        "pending": "Waiting for payment",
+        "active": "Active",
+        "on_hold": "Payment failed",
+        "past_due": "Payment overdue",
+        "paused": "Paused",
+        "cancelled": "Cancelled",
+        "failed": "Not completed",
+        "expired": "Ended"
+      },
+      "nextCharge": "Next charge on {date}.",
+      "endsOn": "Cancelled: everything keeps working until {date}, then the subscription ends.",
+      "failed": "The last card payment failed. Update the card under “Card and invoices”; the charge is retried.",
+      "manage": "Card and invoices",
+      "changePlan": "Change plan",
+      "changeTo": "Switch to {plan}",
+      "changeNote": "The difference for the rest of the period is charged to (or credited on) your card now.",
+      "changed": "Plan changed.",
+      "cancel": "Cancel subscription",
+      "cancelTitle": "Cancel the card subscription?",
+      "cancelText": "Your card won’t be charged again. Everything keeps working until {date}; after that the booking assistant and online booking pause.",
+      "cancelConfirm": "Cancel at the end of the period",
+      "keep": "Keep the subscription",
+      "resume": "Keep subscription"
     },
     "history": {
       "title": "Payments",
       "date": "Date",
       "plan": "Plan",
+      "months": "{count, plural, one {# month} other {# months}}",
       "amount": "Amount",
       "method": "Paid with",
       "status": "Status",
       "period": "Covers",
       "manual": "Recorded by MediAgent",
       "statuses": {
-        "PENDING": "Waiting",
+        "PENDING": "Processing",
         "SUCCEEDED": "Paid",
         "FAILED": "Declined",
         "EXPIRED": "No answer"
-      }
+      },
+      "card": "Card"
     },
     "banner": {
       "paused": "The booking assistant and online booking are paused: the subscription was not renewed.",
       "grace": "The subscription has ended. The assistant and online booking pause on {date}.",
       "trialEnding": "The free trial ends on {date}.",
       "ending": "The subscription ends on {date}.",
-      "pay": "Pay now",
-      "askAdmin": "Ask a hospital admin to renew it."
+      "pay": "Go to billing",
+      "askAdmin": "Ask a hospital admin to renew it.",
+      "cardFailed": "The last card payment failed. Update the card to keep the assistant running."
     }
   },
   "platform": {
@@ -1159,7 +1186,7 @@
     },
     "manual": {
       "title": "Record a payment",
-      "description": "Money received outside mobile money (bank transfer, cash). Extends the paid period.",
+      "description": "Money received outside the card subscription (bank transfer, cash). Extends the paid period.",
       "plan": "Plan",
       "months": "Months",
       "amount": "Amount received (RWF)",
