@@ -1094,7 +1094,7 @@
       "confirming": "Confirming your payment… This page updates by itself.",
       "confirmed": "Your card subscription is active.",
       "notConfirmed": "No answer from the payment page yet. If you completed the payment, it will show here within a few minutes.",
-      "pricesDraft": "Prices in Rwandan francs. [Prices to confirm]"
+      "pricesCurrency": "Prices in US dollars, charged monthly to the card."
     },
     "card": {
       "title": "Card subscription",
@@ -1189,7 +1189,7 @@
       "description": "Money received outside the card subscription (bank transfer, cash). Extends the paid period.",
       "plan": "Plan",
       "months": "Months",
-      "amount": "Amount received (RWF)",
+      "amount": "Amount received (USD)",
       "note": "Reference",
       "noteHint": "For example the bank transfer reference.",
       "saved": "Payment recorded.",

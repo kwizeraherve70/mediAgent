@@ -108,7 +108,7 @@ const envSchema = z
     DODO_PAYMENTS_WEBHOOK_KEY: optionalSecret,
     /** test_mode → test.dodopayments.com, live_mode → live.dodopayments.com. Must match the key. */
     DODO_PAYMENTS_ENVIRONMENT: z.enum(['test_mode', 'live_mode']).default('test_mode'),
-    /** Dodo product ids (pdt_…) of the three monthly subscription products, priced in RWF. */
+    /** Dodo product ids (pdt_…) of the three monthly subscription products, priced in USD. */
     DODO_PRODUCT_STARTER: optionalSecret,
     DODO_PRODUCT_STANDARD: optionalSecret,
     DODO_PRODUCT_PRO: optionalSecret,

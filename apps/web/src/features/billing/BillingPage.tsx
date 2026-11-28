@@ -168,7 +168,7 @@ function PlanOptions({
                 {tier === current && <Badge tone="brand">{t('pay.currentPlan')}</Badge>}
               </span>
               <span className="font-display text-xl font-bold tabular-nums">
-                {f.rwf(def.monthlyPriceRwf)}
+                {f.money(def.monthlyPriceCents)}
                 <span className="text-sm font-normal text-ink-muted"> {t('pay.perMonth')}</span>
               </span>
               <ul className="flex flex-col gap-1 text-sm text-ink-muted">
@@ -217,7 +217,7 @@ function SubscribeCard({ subscription }: { subscription: SubscriptionDto }) {
     subscription.periodEnd && new Date(subscription.periodEnd).getTime() > now
       ? subscription.periodEnd
       : null;
-  const price = f.rwf(PLANS[plan].monthlyPriceRwf);
+  const price = f.money(PLANS[plan].monthlyPriceCents);
 
   return (
     <Card>
@@ -240,7 +240,7 @@ function SubscribeCard({ subscription }: { subscription: SubscriptionDto }) {
           </Button>
         </div>
         {start.isError && <Alert tone="danger">{errorMessage(start.error)}</Alert>}
-        <p className="text-xs text-ink-muted">{t('pricesDraft')}</p>
+        <p className="text-xs text-ink-muted">{t('pricesCurrency')}</p>
       </CardBody>
     </Card>
   );
@@ -387,7 +387,7 @@ export function PaymentsCard({ payments }: { payments: PaymentDto[] }) {
                 <Td>
                   {t(`plans.${p.plan}.name`)} · {t('history.months', { count: p.months })}
                 </Td>
-                <Td className="text-right tabular-nums">{f.rwf(p.amountRwf)}</Td>
+                <Td className="text-right tabular-nums">{f.money(p.amount, p.currency)}</Td>
                 <Td>
                   {p.method === 'MANUAL'
                     ? (p.note ?? t('history.manual'))

@@ -1,18 +1,19 @@
 # Plans, sign-up and billing
 
-How hospitals join MediAgent, what each plan includes, and how payments work. Written 2026-11-25 (Phase 12); payments moved from Paypack (mobile money) to Dodo Payments (card subscriptions) on 2026-11-27. Prices are placeholders until the business confirms them.
+How hospitals join MediAgent, what each plan includes, and how payments work. Written 2026-11-25 (Phase 12); payments moved from Paypack (mobile money) to Dodo Payments (card subscriptions) on 2026-11-27. Prices moved to US dollars on 2026-11-28, matching the Dodo products.
 
 ## Plans
 
-| Plan     | Price / month (draft) | Doctors   | Assistant conversations / month | Channels                  |
-| -------- | --------------------- | --------- | ------------------------------- | ------------------------- |
-| Starter  | 30,000 RWF            | 5         | 500                             | Web chat                  |
-| Standard | 90,000 RWF            | 20        | 2,000                           | Web chat, WhatsApp        |
-| Pro      | 250,000 RWF           | Unlimited | 10,000                          | Web chat, WhatsApp, phone |
+| Plan     | Price / month | Doctors   | Assistant conversations / month | Channels                  |
+| -------- | ------------- | --------- | ------------------------------- | ------------------------- |
+| Starter  | $10.99        | 5         | 500                             | Web chat                  |
+| Standard | $30           | 20        | 2,000                           | Web chat, WhatsApp        |
+| Pro      | $80           | Unlimited | 10,000                          | Web chat, WhatsApp, phone |
 
 - Reception booking, the dashboards, email notifications and reports are in every plan.
 - A conversation counts in the month it started, in the hospital's time zone. Conversations past the month's allowance go to reception: the web chat asks the patient to call, and WhatsApp messages land in the inbox. Conversations from earlier months carry on.
 - The values are in `packages/shared/src/constants/plans.ts`. They are what the app **shows**; what Dodo **charges** is the price of each plan's product in the Dodo dashboard. Change both together.
+- **Amounts** are stored as integers in the currency's smallest unit (cents: `1099` = $10.99) with an ISO 4217 code (`payments.amount` + `payments.currency`). Card charges are recorded in USD: the price, or Dodo's USD settlement if the card paid in another currency (adaptive pricing). The platform totals count USD payments only; franc payments recorded before 2026-11-28 keep their RWF amount.
 
 ## Subscription states
 
@@ -112,7 +113,7 @@ admin ──pays on Dodo's page──▶ Dodo ──signed webhooks──▶ POS
 
 1. Create a Dodo Payments business and complete verification. Start in **Test mode**: it is a full sandbox with test cards (for example `4242 4242 4242 4242`).
 2. **Products:** create three **subscription** products, Starter, Standard and Pro:
-   - recurring price in **RWF**, matching `PLANS`;
+   - recurring price in **USD**, matching `PLANS` ($10.99, $30, $80);
    - **billed monthly**.
 
    Dodo's guide warns that a subscription period equal to the payment frequency expires after one charge, so set the subscription period long (for example 20 years). Copy each `pdt_…` id.
@@ -155,8 +156,8 @@ admin ──pays on Dodo's page──▶ Dodo ──signed webhooks──▶ POS
 
 ### Still to confirm with Dodo
 
-- That cards issued in Rwanda (Visa, Mastercard) are accepted when billing in RWF, and the fees. RWF is in Dodo's currency list; card coverage per country is not documented.
-- That Dodo treats RWF as a zero-decimal currency (ISO 4217; Dodo amounts are in the "smallest unit"). Check the first test charge: `provider_amount` should equal the plan price.
+- That cards issued in Rwanda (Visa, Mastercard) are accepted for USD charges, and the fees (including the bank's foreign-currency fee for the clinic). Card coverage per country is not documented.
+- Whether to turn on Dodo's adaptive pricing (shows clinics a local-currency price). The API records such charges at their USD settlement; check the first one.
 - Whether checkout metadata (`hospital_id`, `plan`) is copied onto the subscription and its payments. The API also finds the hospital by subscription id and by Dodo customer id, so it does not depend on this.
 - Tax: Dodo is merchant of record and adds tax where it applies. Check what Rwandan clinics see on their invoices (VAT/EBM).
 

@@ -1094,7 +1094,7 @@
       "confirming": "Turimo kwemeza ubwishyu… Uru rupapuro ruhinduka rwonyine.",
       "confirmed": "Ifatabuguzi ryawe ry’ikarita rirakora.",
       "notConfirmed": "Urupapuro rwo kwishyura ntirurasubiza. Niba warishyuye, birigaragaza hano mu minota mike.",
-      "pricesDraft": "Ibiciro mu mafaranga y’u Rwanda. [Ibiciro bizemezwa]"
+      "pricesCurrency": "Ibiciro biri mu madolari y’Amerika, byishyurwa buri kwezi ku ikarita."
     },
     "card": {
       "title": "Ifatabuguzi ry’ikarita",
@@ -1189,7 +1189,7 @@
       "description": "Amafaranga yakiriwe atanyuze ku ikarita (banki, amafaranga mu ntoki). Byongera igihe cyishyuwe.",
       "plan": "Ubwoko",
       "months": "Amezi",
-      "amount": "Amafaranga yakiriwe (RWF)",
+      "amount": "Amafaranga yakiriwe (USD)",
       "note": "Indangamuntu y’ubwishyu",
       "noteHint": "Urugero: nimero y’ihererekanya rya banki.",
       "saved": "Ubwishyu bwanditswe.",

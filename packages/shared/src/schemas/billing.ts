@@ -15,7 +15,9 @@ export const paymentSchema = z.object({
   id: z.string(),
   plan: planTierSchema,
   months: z.number().int(),
-  amountRwf: z.number().int(),
+  /** In the smallest unit of `currency` (cents for USD). */
+  amount: z.number().int(),
+  currency: z.string(),
   method: z.enum(['DODO', 'MANUAL']),
   status: paymentStatusSchema,
   /** The card that paid, e.g. "VISA •••• 4242". Null for manual payments. */
@@ -154,10 +156,10 @@ export const platformOverviewSchema = z.object({
   hospitals: z.array(platformHospitalSchema),
   totals: z.object({
     byState: z.record(subscriptionStateSchema, z.number().int()),
-    /** Monthly price of every paying (ACTIVE or GRACE) hospital's plan. */
-    monthlyRecurringRwf: z.number().int(),
-    /** Succeeded payments in the last 30 days. */
-    collectedLast30DaysRwf: z.number().int(),
+    /** Monthly price of every paying (ACTIVE or GRACE) hospital's plan, in USD cents. */
+    monthlyRecurringCents: z.number().int(),
+    /** Succeeded USD payments in the last 30 days, in cents. */
+    collectedLast30DaysCents: z.number().int(),
   }),
 });
 export type PlatformOverviewDto = z.infer<typeof platformOverviewSchema>;
@@ -186,7 +188,8 @@ export type UpdateSubscriptionInput = z.infer<typeof updateSubscriptionSchema>;
 export const manualPaymentSchema = z.object({
   plan: planTierSchema,
   months: z.number().int().min(1).max(24),
-  amountRwf: z.number().int().min(0),
+  /** In US dollar cents. */
+  amountCents: z.number().int().min(0),
   note: z.string().trim().min(2).max(300),
 });
 export type ManualPaymentInput = z.infer<typeof manualPaymentSchema>;

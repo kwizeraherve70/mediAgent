@@ -1094,7 +1094,7 @@
       "confirming": "Confirmation du paiement… Cette page se met à jour seule.",
       "confirmed": "Votre abonnement par carte est actif.",
       "notConfirmed": "Pas encore de réponse de la page de paiement. Si vous avez payé, cela apparaîtra ici d’ici quelques minutes.",
-      "pricesDraft": "Prix en francs rwandais. [Prix à confirmer]"
+      "pricesCurrency": "Prix en dollars américains, prélevés chaque mois sur la carte."
     },
     "card": {
       "title": "Abonnement par carte",
@@ -1189,7 +1189,7 @@
       "description": "Argent reçu hors abonnement par carte (virement, espèces). Prolonge la période payée.",
       "plan": "Formule",
       "months": "Mois",
-      "amount": "Montant reçu (RWF)",
+      "amount": "Montant reçu (USD)",
       "note": "Référence",
       "noteHint": "Par exemple la référence du virement.",
       "saved": "Paiement enregistré.",

@@ -784,15 +784,15 @@ model Payment {
   hospitalId      String        @map("hospital_id") @db.Uuid
   plan            PlanTier
   months          Int
-  /// Whole Rwandan francs (for totals). See `currency` / `providerAmount` for what was charged.
-  amountRwf       Int           @map("amount_rwf")
+  /// In the smallest unit of `currency` (cents for USD). Card charges are recorded in USD (the
+  /// price, or Dodo's USD settlement when the card paid in another currency).
+  amount          Int
+  /// ISO 4217 code. Totals count USD payments only.
+  currency        String
   method          PaymentMethod
   status          PaymentStatus @default(PENDING)
   /// Dodo's payment id.
   providerRef     String?       @unique @map("provider_ref")
-  /// ISO 4217 code and amount in its smallest unit, exactly as Dodo reported the charge.
-  currency        String?
-  providerAmount  Int?          @map("provider_amount")
   /// Card network (VISA, MASTERCARD…) and last four digits, as reported by Dodo.
   network         String?
   cardLast4       String?       @map("card_last4")

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 
-import type { SubscriptionState } from '@mediagent/shared';
+import { BILLING_CURRENCY, formatMoney, type SubscriptionState } from '@mediagent/shared';
 
 import { Badge } from '@/components/ui/Badge';
 
@@ -19,19 +19,16 @@ export function StateBadge({ state }: { state: SubscriptionState }) {
   return <Badge tone={STATE_TONES[state]}>{t(state)}</Badge>;
 }
 
-/** Dates and Rwandan francs in the page's language (Kinyarwanda falls back to English digits). */
+/** Dates and amounts in the page's language (Kinyarwanda falls back to English formats). */
 export function useBillingFormat() {
   const locale = useLocale();
   const intl = locale === 'rw' ? 'en-GB' : locale;
   return {
     date: (iso: string) =>
       new Intl.DateTimeFormat(intl, { dateStyle: 'medium' }).format(new Date(iso)),
-    rwf: (amount: number) =>
-      new Intl.NumberFormat(intl, {
-        style: 'currency',
-        currency: 'RWF',
-        maximumFractionDigits: 0,
-      }).format(amount),
+    /** An amount in the currency's smallest unit (cents for USD): 1099 → "$10.99". */
+    money: (amount: number, currency: string = BILLING_CURRENCY) =>
+      formatMoney(amount, currency, locale === 'rw' ? 'en' : locale),
     number: (n: number) => new Intl.NumberFormat(intl).format(n),
   };
 }

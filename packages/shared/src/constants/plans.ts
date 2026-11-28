@@ -1,6 +1,6 @@
 /**
- * Subscription plans (Phase 12). Prices are placeholders in Rwandan francs until the business
- * confirms them ([Prices to confirm]). `null` = no limit.
+ * Subscription plans (Phase 12). Prices are in US dollars and must match the three Dodo Payments
+ * products (DODO_PRODUCT_*), which charge them. `null` = no limit.
  */
 export const PLAN_TIERS = ['STARTER', 'STANDARD', 'PRO'] as const;
 export type PlanTier = (typeof PLAN_TIERS)[number];
@@ -8,8 +8,12 @@ export type PlanTier = (typeof PLAN_TIERS)[number];
 /** Patient channels a plan includes (reception booking and email are always included). */
 export type PlanChannel = 'WEB' | 'WHATSAPP' | 'VOICE';
 
+/** The currency plans are priced and charged in. */
+export const BILLING_CURRENCY = 'USD';
+
 export interface PlanDefinition {
-  monthlyPriceRwf: number;
+  /** In cents of BILLING_CURRENCY (1099 = $10.99). */
+  monthlyPriceCents: number;
   /** Doctors with an active account. */
   maxDoctors: number | null;
   /** Assistant conversations started per calendar month (hospital time), all channels. */
@@ -19,19 +23,19 @@ export interface PlanDefinition {
 
 export const PLANS: Record<PlanTier, PlanDefinition> = {
   STARTER: {
-    monthlyPriceRwf: 30_000,
+    monthlyPriceCents: 1_099,
     maxDoctors: 5,
     monthlyConversations: 500,
     channels: ['WEB'],
   },
   STANDARD: {
-    monthlyPriceRwf: 90_000,
+    monthlyPriceCents: 3_000,
     maxDoctors: 20,
     monthlyConversations: 2_000,
     channels: ['WEB', 'WHATSAPP'],
   },
   PRO: {
-    monthlyPriceRwf: 250_000,
+    monthlyPriceCents: 8_000,
     maxDoctors: null,
     monthlyConversations: 10_000,
     channels: ['WEB', 'WHATSAPP', 'VOICE'],
@@ -76,4 +80,5 @@ export const LIVE_CARD_SUBSCRIPTION_STATUSES: readonly CardSubscriptionStatus[] 
 export const SUBSCRIPTION_STATES = ['EXEMPT', 'TRIAL', 'ACTIVE', 'GRACE', 'PAUSED'] as const;
 export type SubscriptionState = (typeof SUBSCRIPTION_STATES)[number];
 
-export const planPrice = (plan: PlanTier, months: number) => PLANS[plan].monthlyPriceRwf * months;
+/** Price of `months` of a plan, in cents of BILLING_CURRENCY. */
+export const planPrice = (plan: PlanTier, months: number) => PLANS[plan].monthlyPriceCents * months;
