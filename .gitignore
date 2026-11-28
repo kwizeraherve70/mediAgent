@@ -30,3 +30,9 @@ test-results/
 
 # Database backups (scripts/db-backup.sh) — never commit
 /backups/
+
+# Vercel CLI project link
+.vercel
+
+# Vercel CLI project link (vercel link)
+.vercel

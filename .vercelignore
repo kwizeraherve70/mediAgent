@@ -1,0 +1,12 @@
+# Vercel installs and builds from source; never upload caches, build output or secrets.
+node_modules
+**/node_modules
+.turbo
+**/.turbo
+**/.next
+**/dist
+backups
+.env
+.env.*
+!.env.example
+graphify-out
