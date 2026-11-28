@@ -4,7 +4,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- **Phase 12 · SaaS layer: built (2026-11-25), not committed.** Self-serve sign-up with a setup wizard and "Go live", three plans with enforced limits, card subscriptions through Dodo Payments (replaced Paypack mobile money on 2026-11-27; fake gateway in development), grace-then-pause, billing emails, and the super-admin platform console. Prices, terms and a Dodo Payments business account are still to come (`docs/billing.md`).
+- **Phase 12 · SaaS layer: built (2026-11-25), not committed.** Self-serve sign-up with a setup wizard and "Go live", three plans with enforced limits, card subscriptions through Dodo Payments (replaced Paypack mobile money on 2026-11-27; fake gateway in development), grace-then-pause, billing emails, and the super-admin platform console. Prices are set in USD (2026-11-28); terms and a verified Dodo Payments business are still to come (`docs/billing.md`).
 
 ## Current Goal
 
@@ -186,6 +186,13 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Local setup:** the developer's `.env` still says `PAYMENTS_PROVIDER=paypack` with `PAYPACK_*` keys; the API now refuses to start with that. Set `PAYMENTS_PROVIDER=fake` (or `dodo` + `DODO_*`) and delete the `PAYPACK_*` lines.
   - **Not verified:** a real Dodo test-mode or live transaction (no account yet); whether checkout metadata propagates to subscriptions/payments (the API does not rely on it); RWF minor units and Rwandan card acceptance (`docs/billing.md` → "Still to confirm").
 
+- 2026-11-28: **Plans priced in US dollars.** Decision (developer, 2026-11-28): Starter $10.99, Standard $30, Pro $80 a month, matching the three USD products created in Dodo test mode.
+  - Shared: `PLANS[*].monthlyPriceCents` + `BILLING_CURRENCY = 'USD'`; `lib/money.ts` (`currencyDecimals`, `toMajorUnits`, `toMinorUnits`, `formatMoney`), used by the API and the web app.
+  - Migration `usd_pricing`: `payments.amount_rwf` → `amount` (smallest unit of `currency`), `currency` NOT NULL (old rows `RWF`, Dodo rows keep what Dodo reported), `provider_amount` dropped.
+  - API: card charges recorded in USD (the price, or Dodo's USD settlement when a card paid in another currency; otherwise kept as charged with a warning). Platform totals `monthlyRecurringCents` / `collectedLast30DaysCents` count USD only. Manual payments take `amountCents`. Receipts show e.g. "$80".
+  - Web: prices, payment history and platform totals in dollars; the manual-payment form takes dollars (sent as cents); "Prices in US dollars" note replaces the draft-price note (en/fr/rw).
+  - **Verified:** migration applied locally, no schema drift; `billing.test.ts` 21 tests (new: a card that paid in francs is recorded at its USD settlement); `money.test.ts`; format, lint, typecheck.
+
 - 2026-11-25: **Phase 11: hardening & compliance.** Decisions (developer, 2026-11-25): explicit recorded consent; retention chats 12 months, notification log 12, audit 24, rest kept (placeholders until legal confirms); export + erase for admins; Sentry added, off without a DSN.
   - **Limits:** per IP, per account, webhooks (see architecture). Already present before: login/codes/booking/chat limits, Zod validation on every route's input, audit log.
   - **Consent:** migration `privacy_consent`; web sign-in box (links `/privacy`), reception checkbox, WhatsApp notice + consent on the next message, voice notice in the greeting + consent on name confirmation; `/privacy` page (en/fr/rw, legal wording a placeholder); chat page links the notice.
@@ -274,6 +281,11 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Verified:** 244 tests (API 228, shared 9, web 7), lint, typecheck, format, build. Live run with real SMTP into Mailpit (19/19): a patient at 375 px books with an email code read from Mailpit, gets the "Appointment confirmed" email (manage link, no department), reminders queued; reception registers a phone-only walk-in ("No email" in the list, warning on booking), her confirmation shows "No email" on the Messages page, and the patient's sent email shows masked; no console errors, no horizontal scroll at 375 / 1280 px.
   - **Note:** `pnpm dev` runs through Turbo, which drops variables set on the command line; put `EMAIL_PROVIDER` / `SMTP_*` in `.env` (see `.env.example`).
 
+- 2026-11-28: **Home page redesigned** (`/`, `features/home/`). Installed the `frontend-design` skill (anthropics/skills, global) and followed its plan → review → build → critique method within the existing theme. Hero with an animated clinic schedule (CSS only; final state under reduced motion), booking timeline, channel × language table, staff roles, the no-medical-advice commitment, plans table from `PLANS` (USD), closing call, footer. New `home.*` copy in en/fr/rw (fr/rw drafts; `home.status` removed). Spec in `ui-context.md` → "Home page".
+  - **Verified:** web format, lint, typecheck, tests (message keys match in all three locales); headless Chrome screenshots at 1280 px and at a true 375 px in en, rw and fr (fixed: grid columns overflowing on phones, plans table → stacked blocks below `md`, short language codes below `sm`); reduced-motion final state checked.
+  - **Polish pass (impeccable):** detector flagged the side-tab accent bars on schedule entries (and the patient note's 2 px bar breaks its floor): replaced with 1 px tinted borders / a hairline. Also: line length of the commitments, staff text size, app-wide `::selection`, footer underline offset. Detector clean afterwards; re-checked at 1280 px and 375 px in en/rw/fr.
+  - **Not verified:** `pnpm build` (dev server was running), a real phone, native-speaker review of the new rw/fr copy.
+
 ## In Progress
 
 - None.
@@ -330,7 +342,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
 ### Decisions pending
 
 - **Production bootstrap:** hospitals can now sign up themselves (Phase 12) and a super admin can mark the pilot not billed, but the first super admin still has to be created outside the app (a CLI script or a one-off SQL update of `users.is_super_admin`). Needed before the pilot.
-- **Billing (Phase 12):** prices; discounts for longer periods; the terms of service and data processing agreement shown at sign-up; tax invoices (VAT/EBM) if clinics need them; what to do with sign-ups that never go live; a Dodo Payments business account, the three RWF subscription products, a full test-mode cycle, then one live card payment; confirm Rwandan card acceptance and RWF as zero-decimal with Dodo.
+- **Billing (Phase 12):** discounts for longer periods; the terms of service and data processing agreement shown at sign-up; tax invoices (VAT/EBM) if clinics need them; what to do with sign-ups that never go live; the three USD products exist in Dodo test mode (2026-11-28); still a full test-mode cycle, then business verification and one live card payment; confirm Rwandan card acceptance of USD charges and whether to use adaptive pricing.
 
 - **Hosting:** where the web app, API, Redis, and workers run (e.g. Vercel + Railway, or a single VPS with Docker).
 - **Doctor approval default:** auto-confirm, or `PENDING` until the doctor approves?

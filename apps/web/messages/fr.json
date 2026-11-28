@@ -39,11 +39,102 @@
     "description": "Prenez, déplacez et gérez vos rendez-vous à l'hôpital avec un assistant IA — sur le web, WhatsApp ou par téléphone."
   },
   "home": {
-    "status": "En développement",
-    "title": "Vos rendez-vous à l'hôpital, sans attente au téléphone",
-    "description": "MediAgent AI aide les patients à prendre, déplacer et annuler leurs rendez-vous à tout moment — sur le web, WhatsApp ou par téléphone.",
-    "signup": "Créer le compte de votre clinique",
-    "signIn": "Connexion du personnel"
+    "title": "Les rendez-vous à l’hôpital, sans attendre au téléphone",
+    "description": "Les patients prennent, déplacent et annulent leurs rendez-vous avec un assistant sur la page web de votre clinique, son numéro WhatsApp ou sa ligne téléphonique, en kinyarwanda, en anglais ou en français. Votre accueil voit chaque conversation et peut reprendre la main à tout moment.",
+    "signup": "Essayer gratuitement 30 jours",
+    "signIn": "Connexion du personnel",
+    "trialNote": "Aucune carte pour commencer. Votre page de réservation est publiée une fois vos médecins et vos horaires configurés.",
+    "patientNote": "Vous voulez prendre rendez-vous ? Passez par la page de réservation ou le numéro WhatsApp de votre hôpital.",
+    "schedule": {
+      "caption": "Tous les canaux réservent dans le même planning, et un créneau ne peut jamais être pris deux fois.",
+      "department": "Cardiologie",
+      "day": "Mardi matin",
+      "free": "Libre",
+      "phoneFr": "Réservé par téléphone, en français",
+      "frontDesk": "Réservé à l’accueil",
+      "whatsappEn": "Réservé sur WhatsApp, en anglais",
+      "held": "Bloqué pendant que le patient confirme",
+      "webRw": "Réservé par chat web, en kinyarwanda",
+      "conflict": "Au même moment, quelqu’un sur WhatsApp a demandé 10:00. On lui a proposé 10:30, qu’il a pris.",
+      "whatsappRw": "Réservé sur WhatsApp, en kinyarwanda"
+    },
+    "how": {
+      "title": "Comment se passe une réservation",
+      "steps": {
+        "ask": {
+          "title": "Le patient dit ce dont il a besoin",
+          "body": "« Un cardiologue, demain matin. » L’assistant relie la demande à l’un de vos services, d’après les descriptions que vous rédigez."
+        },
+        "offer": {
+          "title": "Il propose des créneaux vraiment libres",
+          "body": "Les créneaux viennent des horaires, pauses et congés de chaque médecin : l’assistant ne propose jamais un créneau déjà pris."
+        },
+        "hold": {
+          "title": "Le créneau est bloqué",
+          "body": "Pendant que le patient choisit, le créneau est bloqué quelques minutes pour que personne d’autre ne le prenne."
+        },
+        "confirm": {
+          "title": "Le patient confirme",
+          "body": "Il confirme son e-mail avec un code à 6 chiffres, relit le récapitulatif et valide."
+        },
+        "remind": {
+          "title": "Confirmation et rappels",
+          "body": "Il reçoit une confirmation, puis des rappels 24 heures et 1 heure avant, par e-mail ou WhatsApp."
+        }
+      }
+    },
+    "channels": {
+      "title": "Où les patients le trouvent",
+      "description": "Un seul assistant et un seul planning, quel que soit le moyen de contact.",
+      "channel": "Canal",
+      "web": "Chat web, sur la page de réservation de votre clinique",
+      "whatsapp": "WhatsApp, sur le numéro de votre clinique",
+      "phone": "Appels téléphoniques",
+      "yes": "Disponible",
+      "notYet": "Pas encore",
+      "note": "Pour l’instant, les appels sont pris en anglais et en français. Les patients peuvent aussi réserver avec un simple formulaire sur votre page, sans le chat."
+    },
+    "staff": {
+      "title": "Votre équipe garde la main",
+      "reception": {
+        "title": "Accueil",
+        "body": "Suit chaque conversation en direct et la reprend en un clic. L’assistant transmet de lui-même une conversation quand la demande est floue ou médicale."
+      },
+      "doctors": {
+        "title": "Médecins",
+        "body": "Fixent leurs horaires, pauses et congés, marquent les consultations comme honorées ou manquées, et valident les demandes si vous le souhaitez."
+      },
+      "admins": {
+        "title": "Administrateurs",
+        "body": "Gèrent les services, les médecins, le personnel et les règles de réservation, et suivent les réservations et le travail de l’assistant dans les rapports."
+      }
+    },
+    "limits": {
+      "title": "Il gère les rendez-vous. Il ne donne pas d’avis médical.",
+      "advice": "L’assistant ne pose pas de diagnostic, ne prescrit pas et ne propose pas de traitement. Ces questions vont à votre personnel.",
+      "emergency": "Quand un message évoque une urgence, le patient voit les consignes d’urgence et l’accueil est alerté.",
+      "privacy": "Conçu en tenant compte de la loi rwandaise sur la protection des données (loi n° 058/2021) : les patients donnent leur accord avant de réserver, et les administrateurs peuvent exporter ou effacer les données d’un patient."
+    },
+    "plans": {
+      "title": "Formules",
+      "description": "Chaque clinique commence avec 30 jours de Standard, gratuits. Ensuite, vous payez chaque mois par carte. Si vous résiliez, la formule reste active jusqu’à la fin du mois payé.",
+      "price": "Prix",
+      "doctors": "Médecins",
+      "conversations": "Conversations avec l’assistant par mois",
+      "included": "Inclus",
+      "notIncluded": "Non inclus",
+      "everyPlan": "La prise de rendez-vous à l’accueil, les tableaux de bord, les rappels par e-mail et les rapports sont inclus dans toutes les formules.",
+      "trial": "Votre essai de 30 jours",
+      "unlimited": "Sans limite",
+      "plan": "Formule"
+    },
+    "cta": {
+      "title": "Essayez avec votre propre planning",
+      "body": "Ajoutez vos services, vos médecins et vos horaires, puis partagez votre page de réservation avec vos patients."
+    },
+    "footer": {
+      "privacy": "Avis de confidentialité"
+    }
   },
   "notFound": {
     "title": "Page introuvable",

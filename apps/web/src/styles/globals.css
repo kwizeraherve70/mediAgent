@@ -42,4 +42,8 @@
   :focus-visible {
     @apply ring-2 ring-brand-700 ring-offset-2 outline-none;
   }
+
+  ::selection {
+    @apply bg-brand-700 text-white;
+  }
 }

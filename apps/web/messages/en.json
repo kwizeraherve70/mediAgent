@@ -39,11 +39,102 @@
     "description": "Book, reschedule, and manage hospital appointments with an AI assistant — on the web, WhatsApp, or by phone."
   },
   "home": {
-    "status": "In development",
     "title": "Hospital appointments, without the phone queue",
-    "description": "MediAgent AI helps patients book, reschedule, and cancel appointments at any time — on the web, WhatsApp, or by phone.",
-    "signup": "Create your clinic's account",
-    "signIn": "Staff sign in"
+    "description": "Patients book, change and cancel appointments with an assistant on your clinic's web page, WhatsApp number or phone line, in Kinyarwanda, English or French. Your reception team sees every conversation and can take over at any time.",
+    "signup": "Start a 30-day free trial",
+    "signIn": "Staff sign in",
+    "trialNote": "No card needed to start. Your booking page goes live once your doctors and hours are set up.",
+    "patientNote": "Here to book an appointment? Use your hospital's own booking page or WhatsApp number.",
+    "schedule": {
+      "caption": "Every channel books into the same schedule, and only one booking can ever take a time.",
+      "department": "Cardiology",
+      "day": "Tuesday morning",
+      "free": "Free",
+      "phoneFr": "Booked by phone, in French",
+      "frontDesk": "Booked at the front desk",
+      "whatsappEn": "Booked on WhatsApp, in English",
+      "held": "Held while the patient confirms",
+      "webRw": "Booked in web chat, in Kinyarwanda",
+      "conflict": "Someone on WhatsApp asked for 10:00 at the same moment. They were offered 10:30 and took it.",
+      "whatsappRw": "Booked on WhatsApp, in Kinyarwanda"
+    },
+    "how": {
+      "title": "How a booking happens",
+      "steps": {
+        "ask": {
+          "title": "The patient says what they need",
+          "body": "“A heart doctor, tomorrow morning.” The assistant matches the request to one of your departments, using the descriptions you write."
+        },
+        "offer": {
+          "title": "It offers times that are really free",
+          "body": "Times come from each doctor's working hours, breaks and days off, so the assistant never offers one that is taken."
+        },
+        "hold": {
+          "title": "The time is held",
+          "body": "While the patient decides, the time is held for a few minutes so nobody else can book it."
+        },
+        "confirm": {
+          "title": "The patient confirms",
+          "body": "They confirm their email with a 6-digit code, read the summary and say yes."
+        },
+        "remind": {
+          "title": "Confirmation and reminders",
+          "body": "They get a confirmation, then reminders 24 hours and 1 hour before, by email or WhatsApp."
+        }
+      }
+    },
+    "channels": {
+      "title": "Where patients reach it",
+      "description": "One assistant and one schedule, whichever way a patient gets in touch.",
+      "channel": "Channel",
+      "web": "Web chat, on your clinic's booking page",
+      "whatsapp": "WhatsApp, on your clinic's number",
+      "phone": "Phone calls",
+      "yes": "Available",
+      "notYet": "Not yet",
+      "note": "Phone calls are answered in English and French for now. Patients can also book through a simple form on your page, without the chat."
+    },
+    "staff": {
+      "title": "Your team stays in charge",
+      "reception": {
+        "title": "Reception",
+        "body": "Follows every conversation as it happens and takes over with one click. The assistant hands a conversation over by itself when a request is unclear or medical."
+      },
+      "doctors": {
+        "title": "Doctors",
+        "body": "Set their own working hours, breaks and days off, mark visits as attended or missed, and approve requests if you want them to."
+      },
+      "admins": {
+        "title": "Admins",
+        "body": "Manage departments, doctors, staff and booking rules, and follow bookings and the assistant's work in reports."
+      }
+    },
+    "limits": {
+      "title": "It schedules. It does not give medical advice.",
+      "advice": "The assistant does not diagnose, prescribe or suggest treatment. Those questions go to your staff.",
+      "emergency": "When a message sounds like an emergency, the patient sees emergency guidance and reception is alerted.",
+      "privacy": "Built with Rwanda's data protection law (Law No. 058/2021) in mind: patients agree before booking, and admins can export or erase a patient's data."
+    },
+    "plans": {
+      "title": "Plans",
+      "description": "Every clinic starts with 30 days of Standard, free. After that, pay monthly by card. If you cancel, the plan stays on until the end of the month you paid for.",
+      "price": "Price",
+      "doctors": "Doctors",
+      "conversations": "Assistant conversations a month",
+      "included": "Included",
+      "notIncluded": "Not included",
+      "everyPlan": "Reception booking, the dashboards, email reminders and reports come with every plan.",
+      "trial": "Your 30-day trial",
+      "unlimited": "No limit",
+      "plan": "Plan"
+    },
+    "cta": {
+      "title": "Try it with your own schedule",
+      "body": "Add your departments, doctors and hours, then share your booking page with patients."
+    },
+    "footer": {
+      "privacy": "Privacy notice"
+    }
   },
   "notFound": {
     "title": "Page not found",

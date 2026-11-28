@@ -1,0 +1,53 @@
+/*
+ * The hero's one orchestrated moment: a morning fills up, two patients reach for 10:00 at once,
+ * one is held then booked, the other is offered 10:30. The resting styles are the final state,
+ * so reduced motion (and no CSS animation support) simply shows the finished schedule.
+ * Delays come from the --at / --until custom properties set inline.
+ */
+
+/* Shown from --at onwards. */
+.appear {
+  animation: appear 360ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--at, 0ms) both;
+}
+
+/* Visible until --at, then gone. */
+.vanish {
+  opacity: 0;
+  animation: vanish 220ms ease-in var(--at, 0ms) both;
+}
+
+/* Visible between --at and --until only. */
+.flash {
+  opacity: 0;
+  animation:
+    appear 300ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--at, 0ms) both,
+    vanish 220ms ease-in var(--until, 0ms) forwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vanish {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appear,
+  .vanish,
+  .flash {
+    animation: none;
+  }
+}
