@@ -4,7 +4,15 @@ import { ArrowLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 
-import { PLAN_TIERS, planPrice, type PlanTier, type PlatformHospitalDto } from '@mediagent/shared';
+import {
+  BILLING_CURRENCY,
+  PLAN_TIERS,
+  planPrice,
+  toMajorUnits,
+  toMinorUnits,
+  type PlanTier,
+  type PlatformHospitalDto,
+} from '@mediagent/shared';
 
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
@@ -134,14 +142,17 @@ function ManualPaymentForm({ hospitalId }: { hospitalId: string }) {
   const record = useRecordPayment(hospitalId);
   const [plan, setPlan] = useState<PlanTier>('STANDARD');
   const [months, setMonths] = useState(1);
-  const [amount, setAmount] = useState<string>(String(planPrice('STANDARD', 1)));
+  // Typed in dollars (e.g. 32.97); sent in cents.
+  const dollars = (p: PlanTier, m: number) =>
+    String(toMajorUnits(planPrice(p, m), BILLING_CURRENCY));
+  const [amount, setAmount] = useState<string>(dollars('STANDARD', 1));
   const [note, setNote] = useState('');
 
-  const reprice = (p: PlanTier, m: number) => setAmount(String(planPrice(p, m)));
+  const reprice = (p: PlanTier, m: number) => setAmount(dollars(p, m));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     record.mutate(
-      { plan, months, amountRwf: Number(amount), note },
+      { plan, months, amountCents: toMinorUnits(Number(amount), BILLING_CURRENCY), note },
       { onSuccess: () => setNote('') },
     );
   };
@@ -186,7 +197,8 @@ function ManualPaymentForm({ hospitalId }: { hospitalId: string }) {
             <Input
               type="number"
               min={0}
-              inputMode="numeric"
+              step={0.01}
+              inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />

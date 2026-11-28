@@ -7,10 +7,12 @@ import type {
   PrismaClient,
 } from '@mediagent/db';
 import {
+  BILLING_CURRENCY,
   ENDING_SOON_DAYS,
   LIVE_CARD_SUBSCRIPTION_STATUSES,
   PLANS,
   PLAN_TIERS,
+  formatMoney,
   type BillingOverviewDto,
   type BillingPortalDto,
   type ChangePlanInput,
@@ -31,7 +33,6 @@ import {
 
 import type { Mailer } from '@/infra/messaging';
 import {
-  toMajorUnits,
   type PaymentGateway,
   type ProviderEvent,
   type ProviderPayment,
@@ -81,7 +82,8 @@ export function toPaymentDto(p: Payment): PaymentDto {
     id: p.id,
     plan: p.plan,
     months: p.months,
-    amountRwf: p.amountRwf,
+    amount: p.amount,
+    currency: p.currency,
     method: p.method,
     status: p.status,
     card:
@@ -206,14 +208,13 @@ export function createBillingService(deps: {
       dateStyle: 'long',
       timeZone,
     }).format(d);
-  const formatRwf = (amount: number) => `${new Intl.NumberFormat('en-US').format(amount)} RWF`;
 
   async function sendReceipt(hospital: Hospital, payment: Payment) {
     await emailAdmins(hospital, (t, locale) => ({
       subject: t.receiptSubject(hospital.name),
       text: t.receiptText(
         hospital.name,
-        formatRwf(payment.amountRwf),
+        formatMoney(payment.amount, payment.currency, locale === 'rw' ? 'en' : locale),
         payment.plan,
         formatDate(hospital.paidUntil ?? payment.periodEnd ?? clock(), locale, hospital.timezone),
       ),
@@ -366,14 +367,17 @@ export function createBillingService(deps: {
     }
   }
 
-  /** The RWF value of a charge (for totals). Checkout pins Rwanda, so it is normally RWF. */
-  function rwfOf(p: ProviderPayment) {
-    if (p.currency === 'RWF') return Math.round(toMajorUnits(p.totalAmount, 'RWF'));
-    if (p.settlementCurrency === 'RWF' && p.settlementAmount !== null) {
-      return Math.round(toMajorUnits(p.settlementAmount, 'RWF'));
+  /**
+   * What a charge is recorded as: USD, the plans' currency. A card that paid in another currency
+   * (Dodo's adaptive pricing) is recorded at Dodo's USD settlement, when Dodo reports one.
+   */
+  function recordedAmount(p: ProviderPayment) {
+    if (p.currency === BILLING_CURRENCY) return { amount: p.totalAmount, currency: p.currency };
+    if (p.settlementCurrency === BILLING_CURRENCY && p.settlementAmount !== null) {
+      return { amount: p.settlementAmount, currency: p.settlementCurrency };
     }
-    logger.warn({ paymentId: p.id, currency: p.currency }, 'dodo charge not in RWF');
-    return 0;
+    logger.warn({ paymentId: p.id, currency: p.currency }, 'dodo charge not in USD');
+    return { amount: p.totalAmount, currency: p.currency };
   }
 
   /**
@@ -402,9 +406,7 @@ export function createBillingService(deps: {
         p.status === 'succeeded' ? 'SUCCEEDED' : p.status === 'failed' ? 'FAILED' : 'PENDING';
       const data = {
         status,
-        currency: p.currency,
-        providerAmount: p.totalAmount,
-        amountRwf: rwfOf(p),
+        ...recordedAmount(p),
         network: p.cardNetwork,
         cardLast4: p.cardLast4,
         failureReason: p.failureReason,
@@ -446,7 +448,8 @@ export function createBillingService(deps: {
       entityId: payment.id,
       metadata: {
         plan: payment.plan,
-        amountRwf: payment.amountRwf,
+        amount: payment.amount,
+        currency: payment.currency,
         providerRef: p.id,
         ...(payment.failureReason && { reason: payment.failureReason }),
       },
@@ -859,24 +862,28 @@ export function createBillingService(deps: {
           0,
         ]),
       ) as Record<SubscriptionState, number>;
-      let monthlyRecurringRwf = 0;
+      let monthlyRecurringCents = 0;
       for (const row of rows) {
         byState[row.subscription.state] += 1;
         const paying =
           row.subscription.paidUntil !== null &&
           (row.subscription.state === 'ACTIVE' || row.subscription.state === 'GRACE');
-        if (paying) monthlyRecurringRwf += PLANS[row.subscription.plan].monthlyPriceRwf;
+        if (paying) monthlyRecurringCents += PLANS[row.subscription.plan].monthlyPriceCents;
       }
       const collected = await prisma.payment.aggregate({
-        where: { status: 'SUCCEEDED', processedAt: { gte: new Date(now.getTime() - 30 * DAY_MS) } },
-        _sum: { amountRwf: true },
+        where: {
+          status: 'SUCCEEDED',
+          currency: BILLING_CURRENCY,
+          processedAt: { gte: new Date(now.getTime() - 30 * DAY_MS) },
+        },
+        _sum: { amount: true },
       });
       return {
         hospitals: rows,
         totals: {
           byState,
-          monthlyRecurringRwf,
-          collectedLast30DaysRwf: collected._sum.amountRwf ?? 0,
+          monthlyRecurringCents,
+          collectedLast30DaysCents: collected._sum.amount ?? 0,
         },
       };
     },
@@ -950,8 +957,8 @@ export function createBillingService(deps: {
             hospitalId,
             plan: input.plan,
             months: input.months,
-            amountRwf: input.amountRwf,
-            currency: 'RWF',
+            amount: input.amountCents,
+            currency: BILLING_CURRENCY,
             method: 'MANUAL',
             status: 'SUCCEEDED',
             note: input.note,
@@ -974,7 +981,12 @@ export function createBillingService(deps: {
         hospitalId,
         entityType: 'payment',
         entityId: applied.payment.id,
-        metadata: { plan: input.plan, months: input.months, amountRwf: input.amountRwf },
+        metadata: {
+          plan: input.plan,
+          months: input.months,
+          amount: input.amountCents,
+          currency: BILLING_CURRENCY,
+        },
       });
       await sendReceipt(applied.hospital, applied.payment);
       return this.platformHospital(hospitalId);

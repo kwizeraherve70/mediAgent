@@ -48,10 +48,13 @@ export function PlatformConsole() {
         <div className="flex flex-col gap-6">
           <dl className="grid gap-4 sm:grid-cols-3">
             <Tile label={t('totals.hospitals')} value={f.number(overview.data.hospitals.length)} />
-            <Tile label={t('totals.mrr')} value={f.rwf(overview.data.totals.monthlyRecurringRwf)} />
+            <Tile
+              label={t('totals.mrr')}
+              value={f.money(overview.data.totals.monthlyRecurringCents)}
+            />
             <Tile
               label={t('totals.collected')}
-              value={f.rwf(overview.data.totals.collectedLast30DaysRwf)}
+              value={f.money(overview.data.totals.collectedLast30DaysCents)}
             />
           </dl>
           <ul className="flex flex-wrap gap-2" aria-label={t('totals.byState')}>

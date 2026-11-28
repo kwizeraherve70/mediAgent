@@ -5,6 +5,7 @@ import { Webhook } from 'standardwebhooks';
 import { z } from 'zod';
 
 import {
+  BILLING_CURRENCY,
   CARD_SUBSCRIPTION_STATUSES,
   PLANS,
   PLAN_TIERS,
@@ -94,19 +95,8 @@ export interface PaymentGateway {
 
 // ---------- amounts ----------
 
-/** ISO 4217 currencies without minor units (Dodo amounts are in the smallest unit). */
-const ZERO_DECIMAL = new Set([
-  'BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV',
-  'XAF', 'XOF', 'XPF',
-]); // prettier-ignore
-const THREE_DECIMAL = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND']);
-
-/** A Dodo amount (smallest unit) in whole units of its currency. */
-export function toMajorUnits(amount: number, currency: string) {
-  const code = currency.toUpperCase();
-  const decimals = ZERO_DECIMAL.has(code) ? 0 : THREE_DECIMAL.has(code) ? 3 : 2;
-  return amount / 10 ** decimals;
-}
+/** Dodo amounts are in the currency's smallest unit. */
+export { toMajorUnits } from '@mediagent/shared';
 
 // ---------- webhook payloads ----------
 
@@ -290,8 +280,8 @@ export function createDodoGateway(config: {
       const session = await client.checkoutSessions.create({
         product_cart: [{ product_id: config.products[plan], quantity: 1 }],
         customer: { customer_id: customerId },
-        // Set explicitly: otherwise the currency follows the payer's IP and is locked at the
-        // first charge. Rwandan clinics, priced in RWF.
+        // Set explicitly (Rwandan clinics); otherwise the country follows the payer's IP. The
+        // products are priced in USD, so the card pays USD unless adaptive pricing is on.
         billing_address: { country: 'RW' },
         allowed_payment_method_types: ['credit', 'debit'],
         ...(trialDays > 0 && { subscription_data: { trial_period_days: trialDays } }),
@@ -436,8 +426,8 @@ export function createFakePaymentGateway(options: { settleAfterMs?: number | nul
               subscriptionId: subscription.id,
               customerId: session.customerId,
               metadata: subscription.metadata,
-              totalAmount: PLANS[session.plan].monthlyPriceRwf,
-              currency: 'RWF',
+              totalAmount: PLANS[session.plan].monthlyPriceCents,
+              currency: BILLING_CURRENCY,
               settlementAmount: null,
               settlementCurrency: null,
               cardNetwork: 'VISA',

@@ -39,11 +39,102 @@
     "description": "Fata, uhindure kandi ucunge gahunda zo kwa muganga ukoresheje umufasha wa AI — kuri murandasi, WhatsApp, cyangwa kuri telefoni."
   },
   "home": {
-    "status": "Iri gutegurwa",
-    "title": "Gahunda zo kwa muganga, nta gutegereza kuri telefoni",
-    "description": "MediAgent AI ifasha abarwayi gufata, guhindura no guhagarika gahunda igihe icyo ari cyo cyose — kuri murandasi, WhatsApp, cyangwa kuri telefoni.",
-    "signup": "Fungura konti y’ivuriro ryawe",
-    "signIn": "Kwinjira kw’abakozi"
+    "title": "Gufata gahunda kwa muganga, nta gutegereza kuri telefoni",
+    "description": "Abarwayi bafata, bahindura cyangwa basubika gahunda bifashishije umufasha uri ku rubuga rw’ivuriro ryanyu, kuri nimero ya WhatsApp cyangwa kuri telefoni, mu Kinyarwanda, Icyongereza cyangwa Igifaransa. Abakira abarwayi babona ibiganiro byose kandi bashobora kubyikorera igihe icyo ari cyo cyose.",
+    "signup": "Gerageza iminsi 30 ku buntu",
+    "signIn": "Kwinjira ku bakozi",
+    "trialNote": "Nta karita isabwa kugira ngo utangire. Urupapuro rwo gufata gahunda rujya ahagaragara abaganga n’amasaha byamaze gushyirwamo.",
+    "patientNote": "Urashaka gufata gahunda? Koresha urupapuro cyangwa nimero ya WhatsApp by’ibitaro byawe.",
+    "schedule": {
+      "caption": "Inzira zose zandika gahunda mu ngengabihe imwe, kandi isaha imwe ntishobora gufatwa kabiri.",
+      "department": "Indwara z’umutima",
+      "day": "Ku wa kabiri mu gitondo",
+      "free": "Irimo ubusa",
+      "phoneFr": "Yafashwe kuri telefoni, mu Gifaransa",
+      "frontDesk": "Yafashwe ku bakira abarwayi",
+      "whatsappEn": "Yafashwe kuri WhatsApp, mu Cyongereza",
+      "held": "Ifashwe by’agateganyo umurwayi yemeza",
+      "webRw": "Yafashwe mu kiganiro ku rubuga, mu Kinyarwanda",
+      "conflict": "Mu kanya kamwe, umuntu kuri WhatsApp yasabye 10:00. Yahawe 10:30, arayemera.",
+      "whatsappRw": "Yafashwe kuri WhatsApp, mu Kinyarwanda"
+    },
+    "how": {
+      "title": "Uko gahunda ifatwa",
+      "steps": {
+        "ask": {
+          "title": "Umurwayi avuga icyo akeneye",
+          "body": "“Muganga w’umutima, ejo mu gitondo.” Umufasha ahuza icyifuzo n’imwe muri serivisi zanyu, akurikije ibisobanuro mwanditse."
+        },
+        "offer": {
+          "title": "Atanga amasaha arimo ubusa koko",
+          "body": "Amasaha ava ku masaha y’akazi, ikiruhuko n’iminsi y’ikiruhuko bya buri muganga, bityo ntatanga isaha yafashwe."
+        },
+        "hold": {
+          "title": "Isaha irafatirwa",
+          "body": "Mu gihe umurwayi agifata icyemezo, isaha ifatirwa iminota mike kugira ngo undi atayifata."
+        },
+        "confirm": {
+          "title": "Umurwayi aremeza",
+          "body": "Yemeza imeyili ye akoresheje kode y’imibare 6, agasoma incamake akemeza."
+        },
+        "remind": {
+          "title": "Kwemezwa no kwibutswa",
+          "body": "Ahabwa ubutumwa bwemeza, hanyuma akibutswa amasaha 24 n’isaha 1 mbere, kuri imeyili cyangwa WhatsApp."
+        }
+      }
+    },
+    "channels": {
+      "title": "Aho abarwayi bamusanga",
+      "description": "Umufasha umwe n’ingengabihe imwe, uko umurwayi yaba abahamagaye kose.",
+      "channel": "Inzira",
+      "web": "Ikiganiro ku rubuga, ku rupapuro rw’ivuriro ryanyu",
+      "whatsapp": "WhatsApp, kuri nimero y’ivuriro ryanyu",
+      "phone": "Guhamagara kuri telefoni",
+      "yes": "Birashoboka",
+      "notYet": "Ntibirashoboka",
+      "note": "Ubu, telefoni zitabwa mu Cyongereza no mu Gifaransa. Abarwayi bashobora no gufata gahunda bakoresheje ifishi yoroshye iri ku rupapuro rwanyu, badakoresheje ikiganiro."
+    },
+    "staff": {
+      "title": "Abakozi banyu ni bo bayobora",
+      "reception": {
+        "title": "Abakira abarwayi",
+        "body": "Bakurikirana buri kiganiro uko kiba kandi bakacyikorera bakanze rimwe. Umufasha abaha ikiganiro ubwe iyo icyifuzo kidasobanutse cyangwa kirebana n’ubuvuzi."
+      },
+      "doctors": {
+        "title": "Abaganga",
+        "body": "Bashyiraho amasaha yabo y’akazi, ikiruhuko n’iminsi y’ikiruhuko, bakerekana ko umurwayi yaje cyangwa ataje, kandi bakemeza ibyifuzo niba mubishaka."
+      },
+      "admins": {
+        "title": "Abayobozi",
+        "body": "Bacunga serivisi, abaganga, abakozi n’amategeko yo gufata gahunda, kandi bakurikirana gahunda n’akazi k’umufasha muri raporo."
+      }
+    },
+    "limits": {
+      "title": "Afata gahunda. Ntatanga inama z’ubuvuzi.",
+      "advice": "Umufasha ntasuzuma indwara, ntandika imiti kandi ntatanga inama zo kuvurwa. Ibyo bibazo bihabwa abakozi banyu.",
+      "emergency": "Iyo ubutumwa busa n’ubw’ibyihutirwa, umurwayi abona amabwiriza y’ibyihutirwa kandi abakira abarwayi bakamenyeshwa.",
+      "privacy": "Byubatswe hitawe ku itegeko ry’u Rwanda rirengera amakuru bwite (Itegeko No 058/2021): abarwayi babyemera mbere yo gufata gahunda, kandi abayobozi bashobora kohereza cyangwa gusiba amakuru y’umurwayi."
+    },
+    "plans": {
+      "title": "Ibiciro",
+      "description": "Buri vuriro ritangirana iminsi 30 ya Standard ku buntu. Nyuma yaho, mwishyura buri kwezi mukoresheje ikarita. Iyo muhagaritse, ifatabuguzi rikomeza kugeza ukwezi mwishyuye kurangiye.",
+      "price": "Igiciro",
+      "doctors": "Abaganga",
+      "conversations": "Ibiganiro n’umufasha ku kwezi",
+      "included": "Birimo",
+      "notIncluded": "Ntibirimo",
+      "everyPlan": "Gufata gahunda ku bakira abarwayi, imbonerahamwe, kwibutsa kuri imeyili na raporo biri muri buri fatabuguzi.",
+      "trial": "Igerageza ryawe ry’iminsi 30",
+      "unlimited": "Nta mupaka",
+      "plan": "Ifatabuguzi"
+    },
+    "cta": {
+      "title": "Bigerageze n’ingengabihe yanyu",
+      "body": "Shyiramo serivisi, abaganga n’amasaha byanyu, hanyuma musangize abarwayi urupapuro rwanyu rwo gufata gahunda."
+    },
+    "footer": {
+      "privacy": "Itangazo ryerekeye amakuru bwite"
+    }
   },
   "notFound": {
     "title": "Paji ntiyabonetse",
@@ -1094,7 +1185,7 @@
       "confirming": "Turimo kwemeza ubwishyu… Uru rupapuro ruhinduka rwonyine.",
       "confirmed": "Ifatabuguzi ryawe ry’ikarita rirakora.",
       "notConfirmed": "Urupapuro rwo kwishyura ntirurasubiza. Niba warishyuye, birigaragaza hano mu minota mike.",
-      "pricesDraft": "Ibiciro mu mafaranga y’u Rwanda. [Ibiciro bizemezwa]"
+      "pricesCurrency": "Ibiciro biri mu madolari y’Amerika, byishyurwa buri kwezi ku ikarita."
     },
     "card": {
       "title": "Ifatabuguzi ry’ikarita",
@@ -1189,7 +1280,7 @@
       "description": "Amafaranga yakiriwe atanyuze ku ikarita (banki, amafaranga mu ntoki). Byongera igihe cyishyuwe.",
       "plan": "Ubwoko",
       "months": "Amezi",
-      "amount": "Amafaranga yakiriwe (RWF)",
+      "amount": "Amafaranga yakiriwe (USD)",
       "note": "Indangamuntu y’ubwishyu",
       "noteHint": "Urugero: nimero y’ihererekanya rya banki.",
       "saved": "Ubwishyu bwanditswe.",

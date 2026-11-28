@@ -95,6 +95,16 @@ Composites (`components/common/`):
 
 - **Messages** (`/dashboard/reception/notifications`, reception + admin): a status filter, then a table of patient, message kind (with "Due …" for scheduled reminders or "Sent …"), appointment time, channel with the masked recipient, and a `NotificationStatusBadge` (Waiting / Sending / Sent / Failed / Not needed / Cancelled; text always shown). Messages for patients without an email show a "No email" badge (warning tone). Failed rows show the attempt count, the provider's reason in `text-danger`, and a "Send again" ghost button. The list refreshes every 30 s.
 
+## Home page (built 2026-11-28)
+
+`/` (`features/home/`) is for clinics deciding to join; patients are pointed to their hospital's own page. Built with the `frontend-design` skill's method (one bold element, everything else quiet) inside this theme.
+
+- **Hero:** left-aligned headline (`text-4xl` → `lg:text-[3.5rem]`, max 16ch), the description, "Start a 30-day free trial" + "Staff sign in", a trial note, and (below a hairline) a note for patients. Schedule entries are tinted blocks with a 1 px border (`brand-700/25` booked, `warning/40` held), no side accent bars. Right: `ScheduleDemo`, one clinic morning booked from every channel and language.
+- **The one animated moment** (`ScheduleDemo.module.css`, CSS only, no JS): 10:00 goes Free → Held (`warning`) → Booked, a note explains that a second WhatsApp request was offered 10:30, then 10:30 fills. Resting styles are the final state, so `prefers-reduced-motion` shows the finished schedule; transient layers are `aria-hidden`. No other entrance or hover animation on the page.
+- **Sections** (separated by `border-t border-line`, `py-16 sm:py-24`): booking sequence as a timeline (dots on one line, across from `lg`); channel × language table (phone calls: no Kinyarwanda yet; RW/EN/FR codes below `sm`); staff roles as a `dl`; "It schedules. It does not give medical advice." on a `surface` band; plans from `PLANS` (comparison table from `md`, one block per plan below), the trial plan tinted `brand-50/60`; closing call on `brand-50`; footer with the privacy link.
+- **Polished 2026-11-28 with impeccable:** side accent bars removed (detector clean), commitments capped at 40rem, staff text `text-base`, text selection themed app-wide (`::selection` = `brand-700` on white, in `globals.css` base layer), footer link underline offset.
+- **Avoided on purpose:** eyebrow labels, three-card feature grids, gradients, `→` in buttons, invented stats, logos or testimonials.
+
 ## Chat UI
 
 - Assistant messages sit on the left on `surface`, patient messages on the right on `brand-700` with white text.

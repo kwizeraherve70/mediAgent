@@ -71,8 +71,8 @@ const subscriptionData = (s: ProviderSubscription, over: object = {}) => ({
   previous_billing_date: new Date().toISOString(),
   cancel_at_next_billing_date: s.cancelAtPeriodEnd,
   metadata: s.metadata,
-  currency: 'RWF',
-  recurring_pre_tax_amount: 250_000,
+  currency: 'USD',
+  recurring_pre_tax_amount: 8_000,
   ...over,
 });
 
@@ -87,8 +87,8 @@ const paymentData = (p: ProviderPayment, over: object = {}) => ({
   metadata: p.metadata,
   total_amount: p.totalAmount,
   currency: p.currency,
-  settlement_amount: p.totalAmount,
-  settlement_currency: 'RWF',
+  settlement_amount: p.settlementAmount ?? p.totalAmount,
+  settlement_currency: p.settlementCurrency ?? 'USD',
   card_network: p.cardNetwork,
   card_last_four: p.cardLast4,
   charge_type: 'renewal',
@@ -160,6 +160,7 @@ describe('subscription state (computed from dates)', () => {
   });
 
   it('reads Dodo amounts in the currency’s smallest unit', () => {
+    expect(toMajorUnits(8_000, 'USD')).toBe(80);
     expect(toMajorUnits(250_000, 'RWF')).toBe(250_000); // no minor unit
     expect(toMajorUnits(1999, 'usd')).toBe(19.99);
     expect(toMajorUnits(1500, 'KWD')).toBe(1.5);
@@ -396,10 +397,10 @@ describe('card subscriptions (Dodo Payments)', () => {
       subscriptionId: subscription.id,
       customerId: subscription.customerId,
       metadata: subscription.metadata,
-      totalAmount: 250_000,
-      currency: 'RWF',
-      settlementAmount: 250_000,
-      settlementCurrency: 'RWF',
+      totalAmount: 8_000,
+      currency: 'USD',
+      settlementAmount: 8_000,
+      settlementCurrency: 'USD',
       cardNetwork: 'VISA',
       cardLast4: '4242',
       failureReason: null,
@@ -421,13 +422,16 @@ describe('card subscriptions (Dodo Payments)', () => {
         method: 'DODO',
         status: 'SUCCEEDED',
         plan: 'PRO',
-        amountRwf: 250_000,
+        amount: 8_000,
+        currency: 'USD',
         card: 'VISA •••• 4242',
         periodStart: subscription.nextBillingAt.toISOString(),
         periodEnd: periodEnd.toISOString(),
       },
     ]);
-    expect(ctx.mailer.sent.filter((m) => m.subject.includes('payment received'))).toHaveLength(1);
+    const receipts = ctx.mailer.sent.filter((m) => m.subject.includes('payment received'));
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0]!.text).toContain('$80');
     expect(
       await testPrisma.auditLog.count({ where: { action: 'billing.payment_succeeded' } }),
     ).toBe(1);
@@ -435,6 +439,34 @@ describe('card subscriptions (Dodo Payments)', () => {
     // Subscribed: change the plan instead of a second subscription.
     const again = await admin.post(`${path}/checkout`, { plan: 'STARTER' }).expect(409);
     expect(again.body.error.code).toBe('SUBSCRIPTION_EXISTS');
+  });
+
+  it('records a card that paid in another currency at its USD settlement', async () => {
+    const { subscription } = await subscribe('STARTER');
+    const charge = (id: string, settlementCurrency: string): ProviderPayment => ({
+      id,
+      status: 'succeeded',
+      subscriptionId: subscription.id,
+      customerId: subscription.customerId,
+      metadata: subscription.metadata,
+      totalAmount: 14_500, // Rwandan francs (no minor unit), Dodo's adaptive pricing
+      currency: 'RWF',
+      settlementAmount: 1_099,
+      settlementCurrency,
+      cardNetwork: 'VISA',
+      cardLast4: '4242',
+      failureReason: null,
+      servicePeriod: { startsAt: new Date(), endsAt: addMonths(new Date(), 1) },
+    });
+    await webhook('payment.succeeded', paymentData(charge('pay_rwf', 'USD'))).expect(200);
+    // No USD settlement reported: kept as charged, and left out of the USD totals.
+    await webhook('payment.succeeded', paymentData(charge('pay_eur', 'EUR'))).expect(200);
+
+    const payments = await testPrisma.payment.findMany({ orderBy: { providerRef: 'asc' } });
+    expect(payments.map((p) => [p.providerRef, p.amount, p.currency])).toEqual([
+      ['pay_eur', 14_500, 'RWF'],
+      ['pay_rwf', 1_099, 'USD'],
+    ]);
   });
 
   it('a declined renewal leaves the period behind (grace, then paused); old events are ignored', async () => {
@@ -448,8 +480,8 @@ describe('card subscriptions (Dodo Payments)', () => {
       subscriptionId: subscription.id,
       customerId: subscription.customerId,
       metadata: {},
-      totalAmount: 90_000,
-      currency: 'RWF',
+      totalAmount: 3_000,
+      currency: 'USD',
       settlementAmount: null,
       settlementCurrency: null,
       cardNetwork: 'MASTERCARD',
@@ -808,7 +840,7 @@ describe('platform console (super admin)', () => {
         admins: [{ email: 'admin@a.test' }],
       },
     );
-    expect(res.body.totals).toMatchObject({ byState: { EXEMPT: 2 }, monthlyRecurringRwf: 0 });
+    expect(res.body.totals).toMatchObject({ byState: { EXEMPT: 2 }, monthlyRecurringCents: 0 });
   });
 
   it('records a bank transfer, changes the plan, and suspends a hospital', async () => {
@@ -822,7 +854,7 @@ describe('platform console (super admin)', () => {
       .post(`${path}/payments`, {
         plan: 'STANDARD',
         months: 12,
-        amountRwf: 1_080_000,
+        amountCents: 36_000,
         note: 'Bank transfer BK-123',
       })
       .expect(201);
@@ -831,11 +863,13 @@ describe('platform console (super admin)', () => {
       method: 'MANUAL',
       status: 'SUCCEEDED',
       months: 12,
+      amount: 36_000,
+      currency: 'USD',
     });
     const overview = (await superAdmin.get('/api/v1/platform/hospitals')).body;
     expect(overview.totals).toMatchObject({
-      monthlyRecurringRwf: 90_000,
-      collectedLast30DaysRwf: 1_080_000,
+      monthlyRecurringCents: 3_000,
+      collectedLast30DaysCents: 36_000,
     });
 
     await superAdmin.patch(path, { isActive: false }).expect(200);
