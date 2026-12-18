@@ -1,4 +1,10 @@
-import type { InputHTMLAttributes, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type {
+  InputHTMLAttributes,
+  ReactNode,
+  Ref,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
 
 import { cn } from '@/lib/cn';
 
@@ -11,6 +17,36 @@ export function Input({
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input ref={ref} className={cn(control, 'min-h-11', className)} {...props} />;
+}
+
+/**
+ * An input inside one bordered box with a control after it (e.g. show password). The box shows
+ * the focus ring, so it isn't clipped.
+ */
+export function InputGroup({
+  className,
+  ref,
+  end,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & {
+  ref?: Ref<HTMLInputElement>;
+  end?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-h-11 w-full items-stretch overflow-hidden rounded-lg border border-line bg-surface has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-brand-700 has-[input:focus-visible]:ring-offset-2 has-[input[aria-invalid=true]]:border-danger',
+        className,
+      )}
+    >
+      <input
+        ref={ref}
+        className="min-w-0 flex-1 bg-transparent px-3 text-sm text-ink placeholder:text-ink-muted focus-visible:ring-0"
+        {...props}
+      />
+      {end}
+    </div>
+  );
 }
 
 export function Textarea({
@@ -35,11 +71,14 @@ export function Checkbox({
   hint,
   ref,
   id,
+  labelClassName,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string;
   ref?: Ref<HTMLInputElement>;
+  /** Defaults to `font-medium`; long consent sentences read better in normal weight. */
+  labelClassName?: string;
 }) {
   return (
     <div className={cn('flex items-start gap-3', className)}>
@@ -52,7 +91,7 @@ export function Checkbox({
         {...props}
       />
       <div>
-        <label htmlFor={id} className="text-sm font-medium text-ink">
+        <label htmlFor={id} className={cn('text-sm text-ink', labelClassName ?? 'font-medium')}>
           {label}
         </label>
         {hint && (

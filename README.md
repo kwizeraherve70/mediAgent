@@ -4,6 +4,8 @@ AI-powered appointment booking and patient communication for hospitals, clinics,
 
 > **The assistant does scheduling only.** It never diagnoses, prescribes, or gives treatment advice. Medical questions and emergency language are handed to a human receptionist, along with emergency guidance.
 
+![MediAgent AI home page: "Hospital appointments, without the phone queue", beside a clinic's morning schedule booked by phone, front desk, WhatsApp and web chat in three languages](docs/images/home.png)
+
 ---
 
 ## Contents
@@ -36,6 +38,8 @@ Hospitals in Rwanda lose time and patients to phone-based scheduling: repeated c
 | **Doctor**               | Set working hours, breaks, and blocked dates. Review the daily schedule, approve or reject pending requests, mark visits completed or no-show.              |
 | **Hospital admin**       | Hospital profile, departments, doctors, booking policies, operating hours and holidays, staff invitations, reports, and billing.                            |
 | **Platform super admin** | Console for all hospitals and their subscriptions.                                                                                                          |
+
+![The clinic sign-up page: the form on the right, and on the left what happens after signing up and what the 30-day trial includes](docs/images/signup.png)
 
 **Highlights**
 

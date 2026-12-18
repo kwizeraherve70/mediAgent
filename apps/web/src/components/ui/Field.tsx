@@ -37,7 +37,7 @@ export function Field({ id, label, hint, error, required, children }: FieldProps
       </label>
       {control}
       {hint && !error && (
-        <p id={`${id}-hint`} className="text-sm text-ink-muted">
+        <p id={`${id}-hint`} className="text-sm break-words text-ink-muted">
           {hint}
         </p>
       )}
