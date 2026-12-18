@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { LocaleSwitcher } from '@/components/common/LocaleSwitcher';
 import { Link } from '@/i18n/navigation';
 
-/** Centered card used by every sign-in screen. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+/** Centered card used by every sign-in screen. `wide` leaves the layout to the page (sign-up). */
+export function AuthLayout({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const t = useTranslations('common');
   return (
     <div className="flex min-h-dvh flex-col">
@@ -16,10 +16,20 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <LocaleSwitcher />
       </header>
       <main id="main" className="flex flex-1 items-start justify-center px-4 pt-8 pb-16 sm:pt-16">
-        <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 sm:p-8">
-          {children}
-        </div>
+        {wide ? (
+          <div className="w-full max-w-5xl">{children}</div>
+        ) : (
+          <AuthCard>{children}</AuthCard>
+        )}
       </main>
+    </div>
+  );
+}
+
+export function AuthCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 sm:p-8">
+      {children}
     </div>
   );
 }

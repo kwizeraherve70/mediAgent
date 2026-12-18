@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
@@ -8,6 +9,8 @@ import { buttonClasses } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/cn';
 
+// CC0 (public domain): "Midwife, Franca, hospital Ghana", https://www.rawpixel.com/image/8759393
+import clinicStaff from './assets/clinic-staff.webp';
 import { ScheduleDemo } from './ScheduleDemo';
 
 const container = 'mx-auto w-full max-w-7xl px-4 lg:px-8';
@@ -156,17 +159,34 @@ export function Channels() {
 
 const ROLES = ['reception', 'doctors', 'admins'] as const;
 
+/** Photo beside the roles from `lg`; below it, the photo sits between the title and the roles. */
 export function Staff() {
   const t = useTranslations('home.staff');
   return (
     <section className="border-t border-line py-16 sm:py-24">
-      <div className={container}>
-        <h2 className={sectionTitle}>{t('title')}</h2>
-        <dl className="mt-10 grid gap-8 sm:grid-cols-3 sm:gap-10">
+      <div
+        className={cn(
+          container,
+          'grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-x-16 lg:gap-y-8',
+        )}
+      >
+        <h2 className={cn(sectionTitle, 'lg:col-start-2 lg:row-start-1 lg:self-end')}>
+          {t('title')}
+        </h2>
+        <Image
+          src={clinicStaff}
+          alt={t('photoAlt')}
+          placeholder="blur"
+          sizes="(min-width: 1280px) 520px, (min-width: 1024px) 42vw, 100vw"
+          className="aspect-[4/3] w-full rounded-xl border border-line object-cover object-[60%_center] lg:col-start-1 lg:row-span-2 lg:row-start-1"
+        />
+        <dl className="grid gap-8 sm:grid-cols-3 sm:gap-10 lg:col-start-2 lg:grid-cols-1 lg:gap-6 lg:self-start">
           {ROLES.map((role) => (
             <div key={role}>
               <dt className="font-semibold text-ink">{t(`${role}.title`)}</dt>
-              <dd className="mt-2 max-w-[38ch] text-base text-ink-muted">{t(`${role}.body`)}</dd>
+              <dd className="mt-2 max-w-[38ch] text-base text-ink-muted lg:max-w-[52ch]">
+                {t(`${role}.body`)}
+              </dd>
             </div>
           ))}
         </dl>

@@ -96,6 +96,7 @@
     },
     "staff": {
       "title": "Your team stays in charge",
+      "photoAlt": "A nurse in teal scrubs and a stethoscope stands at a hospital ward desk.",
       "reception": {
         "title": "Reception",
         "body": "Follows every conversation as it happens and takes over with one click. The assistant hands a conversation over by itself when a request is unclear or medical."
@@ -283,21 +284,34 @@
         "PRO": "Pro"
       },
       "hospitalName": "Hospital or clinic name",
-      "slug": "Web address for patients",
-      "slugHint": "Patients book at {url}. Lowercase letters, digits and dashes.",
-      "slugInvalid": "Use 3–40 lowercase letters, digits and dashes.",
+      "slug": "Your booking page link",
+      "slugHint": "Patients will open {url} to book with you.",
+      "slugHintEmpty": "Patients open this link to book with you. We make it from your clinic's name.",
+      "slugInvalid": "Use 3–40 lowercase letters, numbers and dashes.",
       "slugReserved": "This address is reserved. Choose another one.",
+      "groupClinic": "Your clinic",
+      "groupYou": "About you",
       "fullName": "Your full name",
       "email": "Your work email",
       "password": "Password",
       "passwordHint": "At least 10 characters.",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
       "terms": "I agree to the terms of service and the data processing terms",
-      "termsHint": "[Terms text to confirm] Your clinic stays the controller of its patients' data.",
+      "termsHint": "Your clinic stays the controller of its patients' data.",
       "termsRequired": "Please agree to the terms to continue.",
-      "limits": "The trial includes up to {doctors, number} doctors and {conversations, number} assistant conversations a month.",
       "submit": "Create account",
       "haveAccount": "Already have an account?",
-      "signIn": "Sign in"
+      "signIn": "Sign in",
+      "aside": {
+        "title": "What happens after you sign up",
+        "create": "Create your account",
+        "now": "Now",
+        "trialTitle": "Your {days}-day {plan} trial",
+        "noCard": "No card needed",
+        "afterTrial": "After {days} days, choose a plan and pay monthly by card.",
+        "photoAlt": "A smiling health worker in a white coat and a coral headscarf."
+      }
     }
   },
   "dashboard": {

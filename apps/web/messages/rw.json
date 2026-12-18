@@ -96,6 +96,7 @@
     },
     "staff": {
       "title": "Abakozi banyu ni bo bayobora",
+      "photoAlt": "Umuforomokazi wambaye impuzankano y’icyatsi kibisi n’icyuma cyumva umutima, ahagaze iruhande rw’ameza mu bitaro.",
       "reception": {
         "title": "Abakira abarwayi",
         "body": "Bakurikirana buri kiganiro uko kiba kandi bakacyikorera bakanze rimwe. Umufasha abaha ikiganiro ubwe iyo icyifuzo kidasobanutse cyangwa kirebana n’ubuvuzi."
@@ -283,21 +284,34 @@
         "PRO": "Pro"
       },
       "hospitalName": "Izina ry’ibitaro cyangwa ivuriro",
-      "slug": "Aderesi y’urubuga y’abarwayi",
-      "slugHint": "Abarwayi bafata gahunda kuri {url}. Inyuguti nto, imibare n’udukoni.",
+      "slug": "Ihuza ry’urupapuro rwanyu rwo gufata gahunda",
+      "slugHint": "Abarwayi bazafungura {url} kugira ngo bafate gahunda.",
+      "slugHintEmpty": "Abarwayi bafungura iri huza kugira ngo bafate gahunda. Turikora duhereye ku izina ry’ivuriro ryawe.",
       "slugInvalid": "Koresha inyuguti nto, imibare n’udukoni, hagati ya 3 na 40.",
       "slugReserved": "Iyi aderesi irafashwe. Hitamo indi.",
+      "groupClinic": "Ivuriro ryawe",
+      "groupYou": "Ibikureba",
       "fullName": "Amazina yawe yose",
       "email": "Imeyili y’akazi",
       "password": "Ijambobanga",
       "passwordHint": "Nibura inyuguti 10.",
+      "showPassword": "Erekana ijambobanga",
+      "hidePassword": "Hisha ijambobanga",
       "terms": "Nemeye amabwiriza yo gukoresha n’amabwiriza yo gutunganya amakuru",
-      "termsHint": "[Inyandiko y’amabwiriza izemezwa] Ivuriro ryawe rikomeza kuba nyiri amakuru y’abarwayi baryo.",
+      "termsHint": "Ivuriro ryawe rikomeza kuba nyiri amakuru y’abarwayi baryo.",
       "termsRequired": "Emera amabwiriza kugira ngo ukomeze.",
-      "limits": "Igerageza ririmo abaganga bagera kuri {doctors, number} n’ibiganiro {conversations, number} n’umufasha buri kwezi.",
       "submit": "Fungura konti",
       "haveAccount": "Usanzwe ufite konti?",
-      "signIn": "Injira"
+      "signIn": "Injira",
+      "aside": {
+        "title": "Ibikurikira nyuma yo kwiyandikisha",
+        "create": "Fungura konti yawe",
+        "now": "Ubu",
+        "trialTitle": "Igerageza ry’iminsi {days} ku ifatabuguzi rya {plan}",
+        "noCard": "Nta karita isabwa",
+        "afterTrial": "Nyuma y’iminsi {days}, hitamo ifatabuguzi wishyure buri kwezi ukoresheje ikarita.",
+        "photoAlt": "Umukozi w’ubuzima umwenyura, wambaye ikoti ryera n’igitambaro cyo mu mutwe."
+      }
     }
   },
   "dashboard": {

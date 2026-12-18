@@ -41,11 +41,12 @@ apps/
 │       │   ├── (public)/        / (placeholder landing), /h/[slug] (hospital page), /h/[slug]/book (manual booking),
 │       │   │                    /h/[slug]/appointments (patient: my appointments); /h/[slug]/chat (Phase 6)
 │       │   ├── (auth)/          /login, /forgot-password, /reset-password, /verify-email, /accept-invitation
+│       │   ├── (onboarding)/    /signup (auth header, wide two-column page instead of the narrow card)
 │       │   └── (dashboard)/     /dashboard/admin|reception|doctor, /platform
 │       ├── features/<feature>/  auth, dashboard, hospital, departments, doctors, schedule, staff, appointments (shared
 │       │                        staff/patient hooks + board + dialogs), booking (public flow), patient-session, patients,
 │       │                        reception, chat, inbox (built) — UI + api.ts hooks
-│       ├── components/ui/       primitives: Button, Input/Textarea/Select/Checkbox, Field, Card, Badge, Alert, Dialog, Table, Spinner
+│       ├── components/ui/       primitives: Button, Input/InputGroup/Textarea/Select/Checkbox, Field, Card, Badge, Alert, Dialog, Table, Spinner
 │       ├── components/layout/   AppShell (sidebar + topbar), AuthLayout, PublicHeader
 │       ├── components/providers/ StaffProviders (QueryClient + AuthProvider), PatientProviders (QueryClient + PatientSessionProvider)
 │       ├── components/common/   PageHeader, States (Loading/Error/Empty), StaffStatusBadge, StatusBadge, SlotPicker,

@@ -96,6 +96,7 @@
     },
     "staff": {
       "title": "Votre équipe garde la main",
+      "photoAlt": "Une infirmière en blouse turquoise, stéthoscope au cou, debout près d’un poste de soins à l’hôpital.",
       "reception": {
         "title": "Accueil",
         "body": "Suit chaque conversation en direct et la reprend en un clic. L’assistant transmet de lui-même une conversation quand la demande est floue ou médicale."
@@ -283,21 +284,34 @@
         "PRO": "Pro"
       },
       "hospitalName": "Nom de l’hôpital ou de la clinique",
-      "slug": "Adresse web pour les patients",
-      "slugHint": "Les patients réservent sur {url}. Minuscules, chiffres et tirets.",
+      "slug": "Lien de votre page de réservation",
+      "slugHint": "Vos patients ouvriront {url} pour prendre rendez-vous.",
+      "slugHintEmpty": "Vos patients ouvrent ce lien pour prendre rendez-vous. Nous le créons à partir du nom de votre clinique.",
       "slugInvalid": "Utilisez 3 à 40 minuscules, chiffres et tirets.",
       "slugReserved": "Cette adresse est réservée. Choisissez-en une autre.",
+      "groupClinic": "Votre clinique",
+      "groupYou": "Vous",
       "fullName": "Votre nom complet",
       "email": "Votre e-mail professionnel",
       "password": "Mot de passe",
       "passwordHint": "Au moins 10 caractères.",
+      "showPassword": "Afficher le mot de passe",
+      "hidePassword": "Masquer le mot de passe",
       "terms": "J’accepte les conditions d’utilisation et les conditions de traitement des données",
-      "termsHint": "[Texte des conditions à confirmer] Votre clinique reste responsable des données de ses patients.",
+      "termsHint": "Votre clinique reste responsable des données de ses patients.",
       "termsRequired": "Veuillez accepter les conditions pour continuer.",
-      "limits": "L’essai comprend jusqu’à {doctors, number} médecins et {conversations, number} conversations avec l’assistant par mois.",
       "submit": "Créer le compte",
       "haveAccount": "Vous avez déjà un compte ?",
-      "signIn": "Se connecter"
+      "signIn": "Se connecter",
+      "aside": {
+        "title": "Après votre inscription",
+        "create": "Créer votre compte",
+        "now": "Maintenant",
+        "trialTitle": "Votre essai {plan} de {days} jours",
+        "noCard": "Aucune carte requise",
+        "afterTrial": "Après {days} jours, choisissez une formule et payez chaque mois par carte.",
+        "photoAlt": "Une soignante souriante en blouse blanche et foulard corail."
+      }
     }
   },
   "dashboard": {
