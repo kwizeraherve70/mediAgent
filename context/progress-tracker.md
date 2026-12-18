@@ -285,6 +285,7 @@ Phase numbers match `docs/PLAN.md`. Phases 0–7 are the MVP and the pilot gate.
   - **Verified:** web format, lint, typecheck, tests (message keys match in all three locales); headless Chrome screenshots at 1280 px and at a true 375 px in en, rw and fr (fixed: grid columns overflowing on phones, plans table → stacked blocks below `md`, short language codes below `sm`); reduced-motion final state checked.
   - **Polish pass (impeccable):** detector flagged the side-tab accent bars on schedule entries (and the patient note's 2 px bar breaks its floor): replaced with 1 px tinted borders / a hairline. Also: line length of the commitments, staff text size, app-wide `::selection`, footer underline offset. Detector clean afterwards; re-checked at 1280 px and 375 px in en/rw/fr.
   - **Not verified:** `pnpm build` (dev server was running), a real phone, native-speaker review of the new rw/fr copy.
+- 2026-12-05: **README rewritten** as full project documentation: features by role, architecture and booking flow, stack, layout, setup with migrate + seed, sample accounts, env groups, scripts, testing/evals/CI, API overview, plans, security, status, and links to `docs/`. Prettier-clean.
 
 ## In Progress
 
